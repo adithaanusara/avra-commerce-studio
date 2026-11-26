@@ -1,10 +1,10 @@
-import { AvatarStudio } from './avatar.js?v=preview11';
-import { PhotoAnalysis } from './analysis-client.js?v=preview11';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview11';
-import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview11';
+import { AvatarStudio } from './avatar.js?v=preview12';
+import { PhotoAnalysis } from './analysis-client.js?v=preview12';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview12';
+import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview12';
 
-import { installClothing } from './clothing-ui.js?v=preview11';
-import { FaceAnalysis } from './face-client.js?v=preview11';
+import { installClothing } from './clothing-ui.js?v=preview12';
+import { FaceAnalysis } from './face-client.js?v=preview12';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -99,7 +99,7 @@ document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('di
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
 $('#confirm').onclick=()=>{if(!state.bodyType){toast('Choose your avatar base first.');$('#body-type').focus();return;}if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
 $('#export').onclick=()=>{$('#export-dialog').showModal();};
-function profile(){return {app:'Avra Avatar Studio',version:5,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,faceAppearance:state.faceApplied?'photo approximation':'base',facePhotoSaved:false,garment:clothing?.profile()||null,skinTone:state.skinTone,skinSource:state.skinSource,notice:'Approximate fitted human base model with editable skin-tone estimate; not a calibrated body scan or facial reconstruction. Source photos are not embedded separately. Exported face/shirt textures contain image-derived detail when those features are applied.'};}
+function profile(){return {app:'Avra Avatar Studio',version:6,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,faceAppearance:state.faceApplied?'photo approximation':'base',facePhotoSaved:false,garment:clothing?.profile()||null,skinTone:state.skinTone,skinSource:state.skinSource,notice:'Approximate fitted human base model with editable skin-tone estimate; not a calibrated body scan or facial reconstruction. Source photos are not embedded separately. Exported face/shirt textures contain image-derived detail when those features are applied.'};}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 $('#export-json').onclick=()=>{download(new Blob([JSON.stringify(profile(),null,2)],{type:'application/json'}),'avra-measurements.json');toast('Measurement profile downloaded.');};
 $('#export-png').onclick=()=>{if(!studio){toast('3D preview is unavailable on this device.');return;}studio.snapshot(blob=>{if(blob){download(blob,'avra-avatar.png');toast('Studio snapshot downloaded.');}});};

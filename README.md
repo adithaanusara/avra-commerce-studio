@@ -20,7 +20,7 @@ This is an approximate anthropometric prototype, not a calibrated scanner or pho
 
 The app treats uncertain mask edge contact as a review warning rather than declaring a photograph cropped. **Check photo framing** displays the uploaded image with adjustable head and feet lines. Applying these lines recalibrates height-normalized estimates using the cached inference result. It cannot reconstruct genuinely missing body parts. Unreadable or out-of-range measurements remain blank and must be entered before confirmation or export; partial drafts preserve these fields as `null`. A separate manual measurement path remains available when pose detection fails.
 
-The avatar uses smooth unit normals, studio environment lighting, a camera fitted to the viewport, a three-quarter view, zoom controls and higher-resolution PNG snapshots. The renderer sleeps when the view is stationary, leaving resources available for analysis. First-party module URLs carry the `preview11` release tag to avoid loading an earlier validation worker from the browser cache; update that tag consistently on future releases.
+The avatar uses smooth unit normals, studio environment lighting, a camera fitted to the viewport, a three-quarter view, zoom controls and higher-resolution PNG snapshots. The renderer sleeps when the view is stationary, leaving resources available for analysis. First-party module URLs carry the `preview12` release tag to avoid loading an earlier validation worker from the browser cache; update that tag consistently on future releases.
 
 The mask reader validates array length, finite probabilities and foreground content. If the default red-channel readback is unusable, it tries an RGBA/FLOAT readback while restoring framebuffer bindings. Failed or misaligned readbacks are runtime errors rather than photo-framing errors. An explicitly requested GPU backend retries once on CPU after a mask readback failure. Front chest measurements also check nearby rows for a sharp separation from merged sleeves/upper arms, and surface a review warning when this correction is used.
 
@@ -94,3 +94,15 @@ Checks:
 - `node --experimental-vm-modules verify-garment-export.mjs /path/to/temporary-packages`: real Three.js shirt meshes, generated graphic test image, all three styles, body/garment GLB export with separate front/back textures, and automatic hiding after an incompatible body change. Generated checks do not prove real garment accuracy.
 
 Software rasterizer previews inspect actual model geometry and image projection. They are not browser screenshots. Live browser visual QA remains unavailable.
+
+## Shirt detail cleanup (Preview 12)
+
+Crop estimation now keeps the largest foreground object, rejects a narrow hanger above the shoulders, and trims detached marks and bright lower shadows. Checkerboard-style light backgrounds are treated as background. Crop percentages remain editable for ambiguous images.
+
+**Clean print** is the default for centred graphic T-shirts. It transfers the original central artwork onto a clean fabric base, excluding photographed necklines, outer borders and sleeve background. A hysteresis mask expands from bright/coloured ink and retains enclosed dark ink so black outlines are not erased. This mode is intended for central artwork; select **Full fabric photo** for all-over or off-centre patterns. Full-photo mode retains interior colour/pattern with neckline and edge cleanup. Neither mode reconstructs unseen garment detail.
+
+Shirt textures are 2048px with high-quality source sampling and 8× requested anisotropy; source uploads retain up to 2400px. This preserves available source information without claiming to create missing high-resolution detail. Lower specular/sheens reduce grey glare on dark fabric. Added print scale and vertical-position controls let the user align the design after inspection. Inspect shirt fits the camera to the actual garment so print detail can be reviewed close up. A template note explicitly distinguishes crew-neck from a polo collar/placket.
+
+Lower hem vertices are stabilised after fitting to prevent adjacent proxy weights creating pointed hem artifacts. This remains geometric fitting rather than fabric simulation.
+
+Regression checks include hanger/watermark exclusion, checkerboard cleanup, white print and enclosed black ink retention, and removal of duplicated neckline/white borders. The supplied black graphic T-shirt image was exercised locally through crop, 2048px texture generation, actual 3D geometry and textured GLB export. It is not bundled in the site or committed. The optional source-image argument to `verify-garment-export.mjs` reproduces this check; software-rasterized output is not a live browser screenshot.
