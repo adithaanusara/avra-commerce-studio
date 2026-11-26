@@ -1,6 +1,6 @@
-import { AvatarStudio } from './avatar.js?v=preview6';
-import { PhotoAnalysis } from './analysis-client.js?v=preview6';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview6';
+import { AvatarStudio } from './avatar.js?v=preview7';
+import { PhotoAnalysis } from './analysis-client.js?v=preview7';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview7';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -15,19 +15,19 @@ const icons = {
 export const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${icons[name] || icons.spark}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => el.innerHTML = icon(el.dataset.icon));
 const specs = [
- {id:'height', label:'Height', value:175,min:120,max:230},
- {id:'shoulders', label:'Shoulder width',value:42,min:28,max:62},
- {id:'chest',label:'Chest',value:94,min:60,max:155},
- {id:'waist',label:'Waist',value:78,min:45,max:150},
- {id:'hips',label:'Hips',value:96,min:65,max:160},
- {id:'arm',label:'Arm length',value:59,min:35,max:90},
- {id:'inseam',label:'Inseam',value:80,min:45,max:115}
+ {id:'height', label:'Height', value:170,min:120,max:230},
+ {id:'shoulders', label:'Shoulder width',value:38,min:28,max:62},
+ {id:'chest',label:'Chest',value:88,min:60,max:155},
+ {id:'waist',label:'Waist',value:68,min:45,max:150},
+ {id:'hips',label:'Hips',value:94,min:65,max:160},
+ {id:'arm',label:'Arm length',value:56,min:35,max:90},
+ {id:'inseam',label:'Inseam',value:78,min:45,max:115}
 ];
-const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#a7a3be'};
+const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#ffffff',bodyType:'female'};
 let analysisPhase='Preparing your photos…';
 const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
-let studio;
-try { studio = new AvatarStudio($('#viewport'),state.values); $('#viewer-loading').hidden=true; }
+let studio,avatarReady=false;
+try { studio = new AvatarStudio($('#viewport'),state.values);Promise.resolve(studio.ready).then(()=>{avatarReady=true;$('#viewer-loading').hidden=true;updateStatus();}).catch(e=>{console.error(e);$('#viewer-loading').hidden=true;$('#viewport').insertAdjacentHTML('beforeend','<div class="error-fallback">The detailed avatar could not load. Refresh the page to try again. Your measurements are still available.</div>');updateStatus();}); }
 catch(e) { console.error(e);$('#viewer-loading').hidden=true;$('#viewport').insertAdjacentHTML('beforeend','<div class="error-fallback">3D preview needs WebGL. Try a browser with hardware acceleration enabled. You can still review and export measurements.</div>'); }
 const waitFrame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,20)));
 let toastTimer;
@@ -57,7 +57,7 @@ function updateStatus(){
  $('#model-status').textContent=state.pending.size?'Draft · finish measurements':state.reviewed?'Reviewed avatar':state.mode==='sample'?'Sample avatar':state.mode==='estimated'?'Review your estimates':'Manual preview';
  $('#confirm').disabled=state.pending.size>0||state.busy;$('#export').disabled=state.pending.size>0||state.busy;
  $('#manual-button').disabled=state.busy;
- for(const id of ['export-glb','export-png','export-json'])$(`#${id}`).disabled=state.pending.size>0||state.busy;
+ for(const id of ['export-glb','export-png','export-json'])$(`#${id}`).disabled=state.pending.size>0||state.busy||(id!=='export-json'&&!avatarReady);
  $('#confirm span').textContent=state.reviewed?'Measurements confirmed':'Use these measurements';
  $('#confirm').classList.toggle('confirmed',state.reviewed);
  $('#measure-copy').textContent=state.mode==='estimated'?'Photo estimates are ready. Check every value.':state.mode==='manual'?'Your proportions, adjusted by you.':'Explore the sample, or upload your photos.';
@@ -66,7 +66,7 @@ function updateStatus(){
  else if(!state.reviewed&&state.warnings.length)$('#review-note').textContent=state.warnings.slice(0,2).join(' ');
  $('#framing-button').disabled=state.busy||!Object.values(state.photos).some(Boolean);
  for(let i=1;i<=3;i++){const el=$(`#step-${i}`);el.classList.toggle('active',i===(state.reviewed?3:state.mode==='sample'?1:2));el.classList.toggle('complete',i<(state.reviewed?3:state.mode==='sample'?1:2));}
- $('#export-description').textContent=state.mode==='sample'?'This is a sample mannequin. Upload photos or edit the measurements to make it yours.':state.reviewed?'Download your reviewed mannequin and measurement profile.':'These proportions have not been confirmed yet. You can export a draft or review them first.';
+ $('#export-description').textContent=state.mode==='sample'?'This is a sample avatar. Upload photos or edit the measurements to make it yours.':state.reviewed?'Download your reviewed avatar and measurement profile.':'These proportions have not been confirmed yet. You can export a draft or review them first.';
 }
 renderFields();updateStatus();
 document.querySelectorAll('[data-unit]').forEach(b=>b.onclick=()=>{state.unit=b.dataset.unit;document.querySelectorAll('[data-unit]').forEach(c=>c.classList.toggle('selected',c===b));renderFields();updateStatus();});
@@ -75,13 +75,14 @@ $('#rotate').onclick=()=>{const on=$('#rotate').getAttribute('aria-pressed')!=='
 $('#wireframe').onclick=()=>{const on=$('#wireframe').getAttribute('aria-pressed')!=='true';$('#wireframe').setAttribute('aria-pressed',on);studio?.wireframe(on);};
 $('#reset-view').onclick=()=>{$('[data-view="front"]').click();studio?.resetCamera();};
 $('#zoom-in').onclick=()=>studio?.zoom(.88);$('#zoom-out').onclick=()=>studio?.zoom(1.14);
+$('#body-type').onchange=e=>{state.bodyType=e.target.value;studio?.setBodyType?.(state.bodyType);};
 document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{state.color=b.dataset.color;studio?.setColor(state.color);document.querySelectorAll('[data-color]').forEach(c=>{c.classList.toggle('selected',c===b);c.setAttribute('aria-pressed',c===b);});$('#finish-name').textContent=b.getAttribute('aria-label');});
 document.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>$('#guide-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
 $('#confirm').onclick=()=>{if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
 $('#export').onclick=()=>{$('#export-dialog').showModal();};
-function profile(){return {app:'Avra Avatar Studio',version:2,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,notice:'Approximate parametric mannequin; not a calibrated body scan. Photos are not included.'};}
+function profile(){return {app:'Avra Avatar Studio',version:3,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,notice:'Approximate fitted human base model; not a calibrated body scan or facial reconstruction. Photos are not included.'};}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 $('#export-json').onclick=()=>{download(new Blob([JSON.stringify(profile(),null,2)],{type:'application/json'}),'avra-measurements.json');toast('Measurement profile downloaded.');};
 $('#export-png').onclick=()=>{if(!studio){toast('3D preview is unavailable on this device.');return;}studio.snapshot(blob=>{if(blob){download(blob,'avra-avatar.png');toast('Studio snapshot downloaded.');}});};
@@ -93,6 +94,7 @@ $('#drafts-nav').onclick=()=>{
   const pending=new Set((draft.pendingFields||[]).filter(id=>specs.some(s=>s.id===id))),values={};
   for(const s of specs){const v=draft.measurements[s.id];if(pending.has(s.id)){values[s.id]=s.value;continue;}if(!Number.isFinite(v)||v<s.min||v>s.max)throw new Error('invalid');values[s.id]=v;}
   state.values=values;state.pending=pending;state.warnings=[];state.mode=['manual','estimated','sample'].includes(draft.source)?draft.source:'manual';state.reviewed=!!draft.reviewed&&!pending.size;state.edited=new Set(draft.editedFields||[]);
+  state.bodyType=draft.bodyType==='male'?'male':'female';for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value===state.bodyType;studio?.setBodyType?.(state.bodyType);
   renderFields();updateStatus();studio?.update(state.values);const color=[...document.querySelectorAll('[data-color]')].find(b=>b.dataset.color===draft.finish);color?.click();toast('Saved measurement draft restored. Add photos to analyze again.');
  }catch{toast('No saved draft yet. Use Save draft to keep your measurements.');}
 };

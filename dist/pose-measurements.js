@@ -1,4 +1,4 @@
-import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview6';
+import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview7';
 
 export class PhotoInputError extends Error { constructor(message){super(message);this.name='PhotoInputError';} }
 

@@ -2,3 +2,6 @@ node_modules/
 *.tar.gz
 .DS_Store
 qa-output/
+output/
+source-assets/makehuman/system/skins/*special_suit/
+source-assets/makehuman/system/clothes/
