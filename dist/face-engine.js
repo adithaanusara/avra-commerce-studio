@@ -1,4 +1,4 @@
-import { assessFace } from './face-fit.js?v=preview10';
+import { assessFace } from './face-fit.js?v=preview11';
 let task;
 export async function analyzeFace(image,progress=()=>{}){
  if(!task)task=(async()=>{

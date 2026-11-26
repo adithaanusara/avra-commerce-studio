@@ -1,6 +1,6 @@
 // Classic worker: MediaPipe's WASM loader uses importScripts.
 let enginePromise;
-function engine(){return enginePromise??=(async()=>{const {createPoseEngine}=await import('./pose-engine.js?v=preview10');return createPoseEngine(message=>self.postMessage({type:'progress',message}));})().catch(error=>{enginePromise=null;throw error;});}
+function engine(){return enginePromise??=(async()=>{const {createPoseEngine}=await import('./pose-engine.js?v=preview11');return createPoseEngine(message=>self.postMessage({type:'progress',message}));})().catch(error=>{enginePromise=null;throw error;});}
 self.onmessage=async({data})=>{
  const {id,type,image,view}=data;
  try{

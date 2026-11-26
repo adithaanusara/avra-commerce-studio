@@ -12,10 +12,10 @@ window.HTMLElement.prototype.scrollIntoView=function(){};
 window.HTMLElement.prototype.focus=function(){};
 for(const dialog of document.querySelectorAll('dialog')){dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};}
 const originalCreate=document.createElement.bind(document);
-document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=image.src.includes('front')?'front':'side';},getImageData(){const data=new Uint8ClampedArray(el.width*el.height*4);for(let i=0;i<data.length;i+=4)data.set([170,120,85,255],i);return {width:el.width,height:el.height,data};}});return el;};
+document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=(image.src||'').includes('front')?'front':'side';},getImageData(){const data=new Uint8ClampedArray(el.width*el.height*4);for(let i=0;i<data.length;i+=4)data.set([170,120,85,255],i);return {width:el.width,height:el.height,data};}});return el;};
 class TestImage{constructor(){this.width=600;this.height=1000;}set src(value){this._src=value;queueMicrotask(()=>this.onload());}get src(){return this._src;}}
 class TestURL extends URL{static createObjectURL(file){return `blob:${file.name}`;}static revokeObjectURL(){}}
-class TestStudio{async setFace(){TestStudio.faceApplied=true;}clearFace(){TestStudio.faceApplied=false;}focusFace(){TestStudio.faceFocused=true;}update(){}setBodyType(type){TestStudio.lastType=type;}setSkinTone(hex){TestStudio.lastTone=hex;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
+class TestStudio{async setGarment(config){TestStudio.lastGarment=config;const fit={canApply:true,label:"Regular ease",message:"Entered garment sizes.",maxCorrection:0};this.onGarmentFit?.(fit);return fit;}clearGarment(){TestStudio.lastGarment=null;}async setFace(){TestStudio.faceApplied=true;}clearFace(){TestStudio.faceApplied=false;}focusFace(){TestStudio.faceFocused=true;}update(){}setBodyType(type){TestStudio.lastType=type;}setSkinTone(hex){TestStudio.lastTone=hex;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
 let frontChest=null;
 const common={arm:.337,inseam:.457,armVisible:true,skinTone:{hex:'#9b6949',regions:2,confidence:'medium',notice:'Photo estimate. Lighting affects colour.'}};
 class TestAnalysis{
@@ -72,5 +72,12 @@ assert.equal($('#match-face').disabled,false);await $('#match-face').onclick();a
 $('#save-draft').onclick();const faceDraft=JSON.parse(saved.get('avra-draft'));assert.equal(faceDraft.faceAppearance,'photo approximation');assert.equal(faceDraft.facePhotoSaved,false);assert(!('portrait' in faceDraft));
 $('#drafts-nav').onclick();assert.equal(TestStudio.faceApplied,false);assert($('#face-status').textContent.includes('face photos are not saved'));
 $('#remove-face').onclick();assert.equal($('#face-preview').hidden,true);
+for(const [key,value]of Object.entries({chest:94,waist:82,hips:98,arm:59,inseam:80})){$(`#number-${key}`).value=String(value);$(`#number-${key}`).dispatchEvent(new window.Event('change'));}
+const garmentFile=$('#garment-front-file');garmentFile.files=[{name:'shirt.jpg',type:'image/jpeg',size:10000}];garmentFile.dispatchEvent(new window.Event('change'));await until(()=>!$('#garment-front-frame').hidden);
+for(const [key,value]of Object.entries({chest:108,hem:110,shoulders:46,length:68,sleeve:24})){$(`#garment-${key}`).value=String(value);$(`#garment-${key}`).onchange();}
+assert.equal($('#apply-garment').disabled,false);await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment.style,'crew');assert.equal(TestStudio.lastGarment.measurements.chest,108);assert.equal($('#garment-view-status').hidden,false);
+$('#save-draft').onclick();const dressedDraft=JSON.parse(saved.get('avra-draft'));assert.equal(dressedDraft.garment.measurements.length,68);assert.equal(dressedDraft.garment.imageSaved,false);assert(!('front' in dressedDraft.garment));
+$('#garment-chest').value='60';$('#garment-chest').onchange();await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment,null);assert($('#garment-status').textContent.includes('Too small'));
+$('#drafts-nav').onclick();assert.equal($('#garment-chest').value,'108');assert($('#garment-status').textContent.includes('Clothing images are not saved'));
 await delay(120);
 console.log('PASS: app startup, photo inputs, partial results, missing-value guards, framing corrections and partial draft restore.');

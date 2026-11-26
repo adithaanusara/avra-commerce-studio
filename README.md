@@ -20,7 +20,7 @@ This is an approximate anthropometric prototype, not a calibrated scanner or pho
 
 The app treats uncertain mask edge contact as a review warning rather than declaring a photograph cropped. **Check photo framing** displays the uploaded image with adjustable head and feet lines. Applying these lines recalibrates height-normalized estimates using the cached inference result. It cannot reconstruct genuinely missing body parts. Unreadable or out-of-range measurements remain blank and must be entered before confirmation or export; partial drafts preserve these fields as `null`. A separate manual measurement path remains available when pose detection fails.
 
-The avatar uses smooth unit normals, studio environment lighting, a camera fitted to the viewport, a three-quarter view, zoom controls and higher-resolution PNG snapshots. The renderer sleeps when the view is stationary, leaving resources available for analysis. First-party module URLs carry the `preview10` release tag to avoid loading an earlier validation worker from the browser cache; update that tag consistently on future releases.
+The avatar uses smooth unit normals, studio environment lighting, a camera fitted to the viewport, a three-quarter view, zoom controls and higher-resolution PNG snapshots. The renderer sleeps when the view is stationary, leaving resources available for analysis. First-party module URLs carry the `preview11` release tag to avoid loading an earlier validation worker from the browser cache; update that tag consistently on future releases.
 
 The mask reader validates array length, finite probabilities and foreground content. If the default red-channel readback is unusable, it tries an RGBA/FLOAT readback while restoring framebuffer bindings. Failed or misaligned readbacks are runtime errors rather than photo-framing errors. An explicitly requested GPU backend retries once on CPU after a mask readback failure. Front chest measurements also check nearby rows for a sharp separation from merged sleeves/upper arms, and surface a review warning when this correction is used.
 
@@ -74,3 +74,23 @@ Validation:
 - `qa-native-face.py <images...>`: actual native model detection. Google's official test portrait was also checked; its open-mouth smile is rejected by the neutral-expression rule.
 
 Head previews use a software rasterizer, not browser screenshots. Browser visual QA remains unavailable; checks do not establish identity accuracy or mobile-browser performance.
+
+## Image-based shirt fitting (Preview 11)
+
+**Try on a shirt** accepts a front product photo and an optional back photo, each JPG/PNG/WebP up to 15 MB. Use the shirt alone on a plain background. A background-contrast heuristic estimates the crop; review or correct its percentage bounds. This heuristic does not reconstruct garment topology or infer physical dimensions. Edge-connected background pixels are replaced with the sampled fabric colour while enclosed print detail is preserved.
+
+Choose one of three actual CC0 garment meshes: crew-neck T-shirt, polo or long-sleeve top. Enter chest circumference, hem circumference, shoulder width, high-shoulder-to-hem length and shoulder-seam-to-cuff sleeve length in centimetres. Circumferences are flat width multiplied by two. Size labels such as S/M/L are intentionally insufficient because brands differ. Photo pixels alone do not establish scale.
+
+The shirt is a separate Three.js mesh with front/back image materials, sleeve topology and neckline/collar geometry. It follows the current avatar, entered garment dimensions and A-pose. Missing back design becomes a sampled solid colour, never a copied front logo. Cloth normals are smoothed across UV seams. The fitter first rejects chest, shoulder or hem sizes that are too small for the body. A selected knit assumption permits up to 6% negative circumference ease and is explicitly labelled as a stretch assumption. Radial torso and arm clearance reduce visible skin intersections; material clearance corrections are surfaced as review advice.
+
+This is an approximate geometric fitting preview, not cloth simulation, a validated size recommendation or a full garment reconstruction. It cannot recover hidden cut/seams, exact print placement, fabric stretch, thickness or drape from a front image. Currently supported clothing is limited to the three shirt templates. User images remain in memory; drafts/JSON keep entered garment data but no clothing photo. Restore requires reapplying a photo. GLB and PNG downloads include the visible shirt appearance. Changing body measurements refits the current shirt; an incompatible size hides it with an explicit warning. Changing garment settings removes the previous shirt until it is applied again.
+
+Rebuild with `python3 build-shirt-assets.py` (NumPy/Pillow). Sources, licenses and authors are in `ASSET-SOURCES.md`. This builder reuses this project's human fitting preparation, not MakeHuman program code. It emits about 1.6 MB of subdivided geometry, fitting weights and calibration data; image textures are generated locally at runtime.
+
+Checks:
+
+- `node --test verify-garment.mjs`: entered fit constraints, knit allowance, crop ambiguity, enclosed print preservation, real meshes for both body bases and size-driven geometry changes.
+- `node --experimental-vm-modules verify-app.mjs /path/to/temporary-packages`: clothing upload, manual values, application, rejected undersize and draft restoration with mocked rendering.
+- `node --experimental-vm-modules verify-garment-export.mjs /path/to/temporary-packages`: real Three.js shirt meshes, generated graphic test image, all three styles, body/garment GLB export with separate front/back textures, and automatic hiding after an incompatible body change. Generated checks do not prove real garment accuracy.
+
+Software rasterizer previews inspect actual model geometry and image projection. They are not browser screenshots. Live browser visual QA remains unavailable.

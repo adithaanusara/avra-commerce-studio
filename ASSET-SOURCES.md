@@ -33,3 +33,19 @@ Official guide: https://developers.google.com/edge/mediapipe/solutions/vision/fa
 Model card (Apache License 2.0): https://storage.googleapis.com/mediapipe-assets/Model%20Card%20MediaPipe%20Face%20Mesh%20V2.pdf
 
 The model is bundled for local, optional portrait analysis. Face-map references are generated from software-rendered generic CC0 heads, rather than from user photographs. Source portraits are not part of the published site. Google's official portrait test asset was used only for transient native QA and is not bundled or distributed.
+
+
+## Shirt meshes
+
+Official MakeHuman Community Shirts 01 CC0 pack:
+https://static.makehumancommunity.org/assets/assetpacks/shirts01.html
+
+Download: https://files.makehumancommunity.org/asset_packs/shirts01/shirts01_cc0.zip
+
+Selected original mesh and fitting definitions are kept in `source-assets/garments`:
+
+- `toigo_basic_tucked_t-shirt` by MargaretToigo (MRT): crew-neck template.
+- `namuhekam_male_polo_shirt` by namuhekam: collared polo template.
+- `toigo_fisherman_sweater` by MargaretToigo (MRT): long-sleeve template.
+
+Each selected MHCLO explicitly declares CC0. `build-shirt-assets.py` fits both base body shapes, subdivides the garment and packages coordinates, weights and sizing calibration. No original garment diffuse image is published; front/back textures come from the user's local clothing images. Runtime sizing and photo projection are this project's code. The published garment directory includes the core CC0 license text.

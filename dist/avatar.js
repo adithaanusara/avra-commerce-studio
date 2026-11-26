@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DetailedHuman } from './detailed-human.js?v=preview10';
+import { DetailedHuman } from './detailed-human.js?v=preview11';
 
 export class AvatarStudio {
  constructor(container,values){
@@ -27,7 +27,7 @@ export class AvatarStudio {
  resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.frameCamera();}
  update(values){
   const heightChanged=this.values?.height!==values.height;this.values={...values};const H=values.height/100;
-  if(this.model){const bounds=this.model.update(values,this.type);this.bodyDiameter=Math.max(bounds.max[0]-bounds.min[0],bounds.max[2]-bounds.min[2]);}
+  if(this.model){const bounds=this.model.update(values,this.type);this.bodyDiameter=Math.max(bounds.max[0]-bounds.min[0],bounds.max[2]-bounds.min[2]);if(this.garment)this.onGarmentFit?.(this.garment.update(values,this.type,this.model.asset.parts[0]));}
   this.heightLine.geometry.setFromPoints([new THREE.Vector3(-.57,0,0),new THREE.Vector3(-.57,H,0)]);this.heightLine.computeLineDistances();
   if(heightChanged)this.frameCamera();this.needsRender=true;
  }
@@ -42,11 +42,13 @@ export class AvatarStudio {
  wireframe(on){this.wireframeOn=on;this.model?.wireframe(on);this.needsRender=true;}
  setColor(color){this.color=color;this.model?.setColor(color);this.needsRender=true;}
  setSkinTone(hex){this.skinTone=hex;this.color='#ffffff';this.model?.setSkinTone(hex);this.needsRender=true;}
+ async setGarment(config){await this.ready;const {DetailedGarment}=await import('./garment.js?v=preview11');const next=await DetailedGarment.load(config);try{const fit=next.update(this.values,this.type,this.model.asset.parts[0]);if(!fit.canApply)throw new Error(fit.message);this.clearGarment();this.garment=next;this.scene.add(next.group);this.onGarmentFit?.(fit);this.needsRender=true;return fit;}catch(error){next.dispose();throw error;}}
+ clearGarment(){if(this.garment){this.scene.remove(this.garment.group);this.garment.dispose();this.garment=null;}this.needsRender=true;}
  zoom(factor){const offset=this.camera.position.clone().sub(this.controls.target),distance=THREE.MathUtils.clamp(offset.length()*factor,this.controls.minDistance,this.controls.maxDistance);offset.setLength(distance);this.camera.position.copy(this.controls.target).add(offset);this.controls.update();this.needsRender=true;}
  snapshot(callback){if(!this.model){callback(null);return;}const ratio=this.renderer.getPixelRatio();this.renderer.setPixelRatio(Math.max(ratio,Math.min(3,2048/this.container.clientHeight)));this.renderer.render(this.scene,this.camera);this.renderer.domElement.toBlob(blob=>{this.renderer.setPixelRatio(ratio);this.needsRender=true;callback(blob);},'image/png');}
  async exportGLB(profile){
   await this.ready;const {GLTFExporter}=await import('./vendor/GLTFExporter.js');
-  const copy=this.model.group.clone(true);copy.userData={...profile,bodyModel:this.type,assetSource:'MakeHuman Community CC0 base assets'};
+  const copy=this.model.group.clone(true);if(this.garment?.group.visible)copy.add(this.garment.group.clone(true));copy.userData={...profile,bodyModel:this.type,assetSource:'MakeHuman Community CC0 base assets'};
   const materials=[];copy.traverse(node=>{if(node.isMesh){node.material=Array.isArray(node.material)?node.material.map(m=>m.clone()):node.material.clone();for(const m of Array.isArray(node.material)?node.material:[node.material]){m.wireframe=false;materials.push(m);}}});
   try{return await new GLTFExporter().parseAsync(copy,{binary:true,onlyVisible:true});}finally{materials.forEach(m=>m.dispose());}
  }
