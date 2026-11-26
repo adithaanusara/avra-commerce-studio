@@ -48,7 +48,7 @@ export class AvatarStudio {
   const lineMat=new THREE.LineDashedMaterial({color:0xb8abc9,dashSize:.018,gapSize:.025,transparent:true,opacity:.6});this.heightLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.43,0,0),new THREE.Vector3(-.43,1.75,0)]),lineMat);this.heightLine.computeLineDistances();this.scene.add(this.heightLine);
   this.caps=[];for(const y of [0,1.75]){const cap=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.455,y,0),new THREE.Vector3(-.405,y,0)]),new THREE.LineBasicMaterial({color:0xb8abc9,transparent:true,opacity:.6}));this.scene.add(cap);this.caps.push(cap);}
   this.update(values);this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(container);this.resize();
-  const animate=()=>{this.frame=requestAnimationFrame(animate);this.controls.update();this.renderer.render(this.scene,this.camera);};animate();
+  const animate=()=>{this.frame=requestAnimationFrame(animate);if(this.analysisBusy)return;this.controls.update();this.renderer.render(this.scene,this.camera);};animate();
  }
  resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
  update(v){
@@ -115,6 +115,7 @@ export class AvatarStudio {
  }
  setView(view){this.controls.autoRotate=false;const H=this.values.height/100,r=H*2.07;this.camera.position.set(view==='side'?r:0,H*.58,view==='back'?-r:view==='side'?0:r);this.controls.target.set(0,H*.535,0);this.controls.update();}
  resetCamera(){this.setView('front');}
+ setAnalysisBusy(on){this.analysisBusy=on;}
  autoRotate(on){this.controls.autoRotate=on;}
  wireframe(on){this.material.wireframe=on;}
  setColor(color){this.material.color.set(color);}

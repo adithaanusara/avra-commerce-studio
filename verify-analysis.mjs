@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { PhotoAnalysis } from './dist/analysis-client.js';
+import { measurePose, scaleMeasurements, PhotoInputError } from './dist/pose-measurements.js';
+import fs from 'node:fs/promises';
+import vm from 'node:vm';
+import { pathToFileURL } from 'node:url';
+import path from 'node:path';
+
+test('warmup is shared; unchanged photos and new heights reuse inference',async()=>{
+ let loads=0,calls=0,active=0,maximum=0;
+ const ratios={chest:.54,waist:.45,hips:.55,shoulders:.24,arm:.34,inseam:.46,armVisible:true};
+ const client=new PhotoAnalysis({backend:async()=>{loads++;return {kind:'worker',async analyze(){calls++;active++;maximum=Math.max(active,maximum);await new Promise(r=>setTimeout(r,5));active--;return ratios;},close(){}};}});
+ await Promise.all([client.warmup(),client.warmup()]);assert.equal(loads,1);
+ const front={},side={};const [a,b]=await Promise.all([client.analyze(front,'front'),client.analyze(side,'side')]);assert.equal(maximum,1,'Model calls must be serialized');assert.equal(calls,2);
+ assert.equal(await client.analyze(front,'front'),a);assert.equal(await client.analyze(side,'side'),b);assert.equal(calls,2);
+ assert.equal(scaleMeasurements(a,175).shoulders,42);assert.equal(scaleMeasurements(a,200).shoulders,48);assert.equal(scaleMeasurements(a,175).armVisible,true);assert.equal(calls,2);
+ await client.analyze({},'front');assert.equal(calls,3,'A replaced photo needs a fresh inference');
+});
+
+test('invalid photos do not trigger runtime fallback and can be retried',async()=>{
+ let calls=0,fallbacks=0;const image={};
+ const client=new PhotoAnalysis({backend:async()=>({kind:'worker',analyze:async()=>{calls++;const e=new Error('No person');e.kind='photo';throw e;},close(){}}),fallback:async()=>{fallbacks++;}});
+ await assert.rejects(client.analyze(image,'front'),/No person/);await assert.rejects(client.analyze(image,'front'),/No person/);assert.equal(calls,2);assert.equal(fallbacks,0);
+});
+
+test('worker runtime failure falls back once and reuses the compatible model',async()=>{
+ let closed=0,fallbacks=0,calls=0;
+ const client=new PhotoAnalysis({backend:async()=>({kind:'worker',analyze:async()=>{throw new Error('WebGL unavailable');},close(){closed++;}}),fallback:async()=>{fallbacks++;return {kind:'main',analyze:async()=>{calls++;return {shoulders:.24};},close(){}};}});
+ await client.analyze({},'front');await client.analyze({},'side');assert.equal(closed,1);assert.equal(fallbacks,1);assert.equal(calls,2);
+});
+
+test('failed warmup can retry without leaving the session stuck',async()=>{
+ let loads=0;const client=new PhotoAnalysis({backend:async()=>{if(++loads===1)throw new Error('Connection lost');return {kind:'main',analyze:async()=>({}),close(){}};}});
+ await assert.rejects(client.warmup(),/Connection lost/);await client.warmup();assert.equal(loads,2);
+});
+
+test('browser worker adapter forwards progress, transfers a bitmap and closes cleanly',async()=>{
+ const original={Worker:globalThis.Worker,OffscreenCanvas:globalThis.OffscreenCanvas,createImageBitmap:globalThis.createImageBitmap};
+ let terminated=0,transferred=0;const stages=[];
+ globalThis.OffscreenCanvas=class{};globalThis.createImageBitmap=async()=>({close(){}});
+ globalThis.Worker=class{
+  constructor(url){assert(url.pathname.endsWith('/analysis-worker.js'));}
+  postMessage(payload,transfer){queueMicrotask(()=>{if(payload.type==='init'){this.onmessage({data:{type:'progress',message:'AI ready'}});this.onmessage({data:{id:payload.id,result:null}});}else{assert.equal(transfer[0],payload.image);transferred++;this.onmessage({data:{id:payload.id,result:{shoulders:.24}}});}});}
+  terminate(){terminated++;}
+ };
+ try{const client=new PhotoAnalysis({progress:s=>stages.push(s)});await client.warmup();const result=await client.analyze({},'front');assert.equal(result.shoulders,.24);assert.equal(transferred,1);assert.deepEqual(stages,['AI ready']);client.close();assert.equal(terminated,1);}
+ finally{for(const [key,value]of Object.entries(original)){if(value===undefined)delete globalThis[key];else globalThis[key]=value;}}
+});
+
+function pose(){
+ const w=120,h=240,mask=new Float32Array(w*h);for(let y=20;y<220;y++)for(let x=45;x<75;x++)mask[y*w+x]=1;
+ const p=Array.from({length:33},()=>({x:.5,y:.5,visibility:1}));
+ for(const [i,x,y]of [[11,.4,.3],[12,.6,.3],[13,.35,.45],[14,.65,.45],[15,.3,.6],[16,.7,.6],[23,.43,.56],[24,.57,.56],[27,.45,.9],[28,.55,.9]])p[i]={x,y,visibility:1};
+ return {landmarks:[p],segmentationMasks:[{width:w,height:h,getAsFloat32Array:()=>mask}],mask};
+}
+test('silhouette ratios preserve scale and do not copy or retain image data',()=>{
+ const input=pose(),result=measurePose(input,'front');assert(Math.abs(result.chest-31/199)<1e-12);assert(Math.abs(result.shoulders-(24/199+.025))<1e-12);
+ assert.equal(result.armVisible,true);assert.deepEqual(Object.keys(result).sort(),['arm','armVisible','chest','hips','inseam','shoulders','waist']);
+ assert(Math.abs(scaleMeasurements(result,180).chest/scaleMeasurements(result,150).chest-1.2)<1e-12);
+});
+test('no person, multiple people and cropped photos still fail clearly',()=>{
+ assert.throws(()=>measurePose({landmarks:[]},'front'),PhotoInputError);
+ const multiple=pose();multiple.landmarks.push(multiple.landmarks[0]);assert.throws(()=>measurePose(multiple,'front'),/only one person/);
+ const cropped=pose();cropped.mask[120*100]=1;assert.throws(()=>measurePose(cropped,'side'),/cropped/);
+});
+
+test('model and WASM download in parallel, persist in cache, and retry GPU on CPU',{timeout:3000},async()=>{
+ const storage=new Map(),network=[],delegates=[];let release;
+ const bothStarted=new Promise(resolve=>release=resolve);
+ const cache={async match(url){return storage.get(url)?.clone();},async put(url,response){storage.set(url,new Response(await response.arrayBuffer()));}};
+ const context=vm.createContext({URL,Blob,Uint8Array,AbortController,setTimeout,clearTimeout,Date,Error,OffscreenCanvas:class{},caches:{open:async()=>cache},fetch:async url=>{
+  network.push(url);if(network.length===2)release();await bothStarted;
+  return new Response(new Uint8Array([0,1,2,3]),{status:200});
+ }});
+ const modules=new Map();
+ const mockVision=new vm.SyntheticModule(['FilesetResolver','PoseLandmarker'],function(){
+  this.setExport('FilesetResolver',{forVisionTasks:async root=>({wasmLoaderPath:`${root}/vision_wasm_internal.js`,wasmBinaryPath:`${root}/vision_wasm_internal.wasm`})});
+  this.setExport('PoseLandmarker',{createFromOptions:async(files,options)=>{delegates.push(options.baseOptions.delegate);assert(files.wasmBinaryPath.startsWith('blob:'));assert.equal(options.baseOptions.modelAssetBuffer.byteLength,4);if(options.baseOptions.delegate==='GPU')throw new Error('GPU unavailable');return {detect(){},close(){}};}});
+ },{context});
+ await mockVision.link(()=>{});await mockVision.evaluate();
+ async function load(file){
+  file=path.resolve(file);if(modules.has(file))return modules.get(file);
+  const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file,initializeImportMeta(meta){meta.url=pathToFileURL(file).href;},importModuleDynamically:async spec=>{assert.equal(spec,'./vendor/vision_bundle.mjs');return mockVision;}});modules.set(file,m);await m.link((name,parent)=>load(path.resolve(path.dirname(parent.identifier),name)));return m;
+ }
+ const module=await load('dist/pose-engine.js');await module.evaluate();const stages=[];
+ const first=await module.namespace.createPoseEngine(s=>stages.push(s));first.close();
+ assert.equal(network.length,2);assert.deepEqual(delegates,['GPU','CPU']);assert(stages.some(s=>s.includes('MB ready')));
+ // Allow asynchronous Cache.put response bodies to finish, then simulate reopening.
+ for(let i=0;i<30&&storage.size<2;i++)await new Promise(r=>setTimeout(r,5));assert.equal(storage.size,2);
+ const second=await module.namespace.createPoseEngine();second.close();assert.equal(network.length,2,'Cached AI assets must not download again');
+});

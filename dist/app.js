@@ -1,4 +1,6 @@
 import { AvatarStudio } from './avatar.js';
+import { PhotoAnalysis } from './analysis-client.js';
+import { scaleMeasurements } from './pose-measurements.js';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -22,6 +24,8 @@ const specs = [
  {id:'inseam',label:'Inseam',value:80,min:45,max:115}
 ];
 const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), unit:'cm', photos:{front:null,side:null}, busy:false,color:'#a7a3be'};
+let analysisPhase='Preparing your photos…';
+const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
 let studio;
 try { studio = new AvatarStudio($('#viewport'),state.values); $('#viewer-loading').hidden=true; }
 catch(e) { console.error(e);$('#viewer-loading').hidden=true;$('#viewport').insertAdjacentHTML('beforeend','<div class="error-fallback">3D preview needs WebGL. Try a browser with hardware acceleration enabled. You can still review and export measurements.</div>'); }
@@ -85,9 +89,11 @@ async function loadPhoto(view,file){
  if(file.size>15*1024*1024){uploadMessage('Use an image smaller than 15 MB.',true);return;}
  const url=URL.createObjectURL(file),img=new Image();
  try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});if(img.width<240||img.height<400)throw new Error('Choose a larger photo (at least 240 × 400 pixels).');
-  const canvas=document.createElement('canvas');const ratio=Math.min(1,1400/Math.max(img.width,img.height));canvas.width=Math.round(img.width*ratio);canvas.height=Math.round(img.height*ratio);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  const canvas=document.createElement('canvas');const ratio=Math.min(1,1024/Math.max(img.width,img.height));canvas.width=Math.round(img.width*ratio);canvas.height=Math.round(img.height*ratio);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
   const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]={url,canvas};$(`#${view}-preview`).src=url;$(`#${view}-preview`).hidden=false;$(`#${view}-placeholder`).hidden=true;$(`[data-remove="${view}"]`).hidden=false;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('check')} Added`;
   $('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage(state.photos.front&&state.photos.side?'Photos added. Enter your height, then analyze.':'Great. Now add the other view.');
+  // Prepare local AI while the user selects the second photo and enters height.
+  void analysis.warmup().catch(()=>{});
  }catch(e){URL.revokeObjectURL(url);uploadMessage(e.message||'This image could not be opened.',true);}
 }
 ['front','side'].forEach(view=>{
@@ -95,51 +101,28 @@ async function loadPhoto(view,file){
  card.addEventListener('dragover',e=>{e.preventDefault();card.classList.add('dragging');});card.addEventListener('dragleave',()=>card.classList.remove('dragging'));card.addEventListener('drop',e=>{e.preventDefault();card.classList.remove('dragging');loadPhoto(view,e.dataTransfer.files[0]);});
  $(`[data-remove="${view}"]`).onclick=()=>{if(state.busy)return;const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]=null;input.value='';$(`#${view}-preview`).hidden=true;$(`#${view}-placeholder`).hidden=false;$(`[data-remove="${view}"]`).hidden=true;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('upload')} Add photo`;$('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage('Add both photos and your height to analyze.');};
 });
-let poseModel;
-async function getModel(){
- if(!poseModel){uploadMessage('Loading the on-device AI model…');await waitFrame();const {FilesetResolver,PoseLandmarker}=await import('./vendor/vision_bundle.mjs');const vision=await FilesetResolver.forVisionTasks('./vendor');poseModel=await PoseLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'./vendor/pose_landmarker_lite.task',delegate:'CPU'},runningMode:'IMAGE',numPoses:2,outputSegmentationMasks:true,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5});}
- return poseModel;
-}
-async function inspect(view,model){
- uploadMessage(`Finding your ${view} silhouette…`);await waitFrame();const canvas=state.photos[view].canvas;
- return new Promise((resolve,reject)=>{
-  try{model.detect(canvas,result=>{
-   try{
-    if(result.landmarks.length!==1)throw new Error(result.landmarks.length?'Use a photo with only one person.':`No clear person found in the ${view} photo. Try a brighter, full-body photo.`);
-    const points=result.landmarks[0],required=[11,12,23,24,27,28];
-    if(required.some(i=>points[i].y<.01||points[i].y>.99)||Math.max(points[27].visibility,points[28].visibility)<.4)throw new Error(`Include your head and both feet in the ${view} photo.`);
-    const m=result.segmentationMasks?.[0];if(!m)throw new Error('The body silhouette could not be read. Try another photo.');
-    const mask=new Float32Array(m.getAsFloat32Array());const w=m.width,h=m.height;
-    let top=h,bottom=0,edge=false;
-    for(let y=0;y<h;y++){let count=0;for(let x=0;x<w;x++){if(mask[y*w+x]>.65){count++;if(x<2||x>w-3)edge=true;}}if(count>Math.max(2,w*.005)){top=Math.min(top,y);bottom=y;}}
-    if(bottom-top<h*.35||top<2||bottom>h-3||edge)throw new Error(`Your ${view} photo is cropped or too far away. Leave space around your whole body.`);
-    const span=(bottom-top)/h;const pxScale=state.referenceHeight/(bottom-top);
-    const midpoint=(a,b)=>({x:(points[a].x+points[b].x)/2,y:(points[a].y+points[b].y)/2});const shoulder=midpoint(11,12),hip=midpoint(23,24);
-    const widthAt=(fraction)=>{
-     const yy=(shoulder.y+(hip.y-shoulder.y)*fraction)*h;const cx=(shoulder.x+(hip.x-shoulder.x)*fraction)*w;let widths=[];
-     for(let dy=-2;dy<=2;dy++){const y=Math.min(h-1,Math.max(0,Math.round(yy+dy)));let x=Math.round(cx);if(mask[y*w+x]<.5){let found=false;for(let d=1;d<w*.08;d++){if(mask[y*w+x-d]>.5){x-=d;found=true;break;}if(mask[y*w+x+d]>.5){x+=d;found=true;break;}}if(!found)continue;}let l=x,r=x;while(l>0&&mask[y*w+l]>.5)l--;while(r<w-1&&mask[y*w+r]>.5)r++;widths.push((r-l)*pxScale);}
-     if(!widths.length)throw new Error(`Could not measure the ${view} silhouette. Use a plain background.`);return widths.sort((a,b)=>a-b)[Math.floor(widths.length/2)];
-    };
-    const dist=(a,b)=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)*pxScale;
-    resolve({points,shoulder,hip,span,chest:widthAt(.27),waist:widthAt(.72),hips:widthAt(1),shoulders:dist(11,12)+state.referenceHeight*.025,arm:(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2,inseam:((points[27].y+points[28].y)/2-hip.y)*h*pxScale-state.referenceHeight*.035,armVisible:Math.min(...[11,12,13,14,15,16].map(i=>points[i].visibility))>.6});
-   }catch(e){reject(e);}
-  });}catch(e){reject(e);}
- });
+async function inspect(view){
+ analysisPhase=`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`;
+ await waitFrame();
+ const ratios=await analysis.analyze(state.photos[view].canvas,view);
+ return scaleMeasurements(ratios,state.referenceHeight);
 }
 function ellipseCircumference(width,depth){const a=width/2,b=depth/2;return Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b)));}
 $('#analyze').onclick=async()=>{
  if(state.busy)return;
  if(!state.photos.front||!state.photos.side){uploadMessage('Add one front photo and one side photo first.',true);return;}
  const height=+$('#reference-height').value;if(!height||height<120||height>230){uploadMessage('Enter your height between 120 and 230 cm.',true);$('#reference-height').focus();return;}
- state.referenceHeight=height;state.busy=true;$('#analyze').disabled=true;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=true);$('#analyze span').textContent='Analyzing your photos…';$('#analyze .icon').classList.add('spinning');
+ state.referenceHeight=height;state.busy=true;analysisPhase='Preparing your photos…';studio?.setAnalysisBusy(true);$('#analyze').disabled=true;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=true);$('#analyze span').textContent='Analyzing your photos…';$('#analyze .icon').classList.add('spinning');
+ const started=performance.now();const showProgress=()=>uploadMessage(`${analysisPhase} · ${Math.floor((performance.now()-started)/1000)}s`);showProgress();const progressTimer=setInterval(showProgress,500);
  try{
-  const model=await getModel(),front=await inspect('front',model),side=await inspect('side',model);
+  const front=await inspect('front'),side=await inspect('side');
+  analysisPhase='Shaping your avatar…';showProgress();await waitFrame();
   if(side.shoulders>front.shoulders*.9)throw new Error('The side photo looks too similar to the front. Turn 90° and take a true side view.');
   const values={height,shoulders:front.shoulders,chest:ellipseCircumference(front.chest,side.chest),waist:ellipseCircumference(front.waist,side.waist),hips:ellipseCircumference(front.hips,side.hips),arm:front.arm,inseam:front.inseam};
   for(const s of specs){if(!Number.isFinite(values[s.id])||values[s.id]<s.min||values[s.id]>s.max)throw new Error(`The ${s.label.toLowerCase()} estimate is outside the supported range. Check photo angle and fitted clothing, or adjust measurements manually.`);values[s.id]=Math.round(values[s.id]*2)/2;}
   state.values=values;state.mode='estimated';state.reviewed=false;state.edited.clear();renderFields();updateStatus();studio?.update(values);uploadMessage('Analysis complete. Review and correct the values on the right.');toast('Your photo estimates are ready for review.');
   if(!front.armVisible){$('#source-arm').textContent='Check this';$('#review-note').textContent='Arm landmarks were partly obscured. Check arm length carefully. All circumference estimates also need your review.';}
  }catch(e){console.error(e);uploadMessage(e.message||'Analysis failed. Try clearer photos or edit measurements manually.',true);}
- finally{state.busy=false;$('#analyze').disabled=false;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=false);$('#analyze span').textContent='Analyze my photos';$('#analyze .icon').classList.remove('spinning');}
+ finally{clearInterval(progressTimer);studio?.setAnalysisBusy(false);state.busy=false;$('#analyze').disabled=false;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=false);$('#analyze span').textContent='Analyze my photos';$('#analyze .icon').classList.remove('spinning');}
 };
-window.addEventListener('beforeunload',()=>Object.values(state.photos).forEach(p=>p&&URL.revokeObjectURL(p.url)));
+window.addEventListener('beforeunload',()=>{analysis.close();Object.values(state.photos).forEach(p=>p&&URL.revokeObjectURL(p.url));});
