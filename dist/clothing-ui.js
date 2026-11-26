@@ -1,4 +1,4 @@
-import {analyzeGarmentImage,evaluateGarment,garmentFields} from './garment-fit.js?v=preview12';
+import {analyzeGarmentImage,evaluateGarment,garmentFields} from './garment-fit.js?v=preview13';
 export function installClothing({getBody,getStudio,setBusy,notify}){
  const $=s=>document.querySelector(s),photos={},state={applied:false,fit:null};
  const message=(text,error=false)=>{$('#garment-status').textContent=text;$('#garment-status').classList.toggle('error',error);};

@@ -1,10 +1,10 @@
-import { AvatarStudio } from './avatar.js?v=preview12';
-import { PhotoAnalysis } from './analysis-client.js?v=preview12';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview12';
-import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview12';
+import { AvatarStudio } from './avatar.js?v=preview13';
+import { PhotoAnalysis } from './analysis-client.js?v=preview13';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview13';
+import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview13';
 
-import { installClothing } from './clothing-ui.js?v=preview12';
-import { FaceAnalysis } from './face-client.js?v=preview12';
+import { installClothing } from './clothing-ui.js?v=preview13';
+import { FaceAnalysis } from './face-client.js?v=preview13';
 
 const $ = (s) => document.querySelector(s);
 const icons = {

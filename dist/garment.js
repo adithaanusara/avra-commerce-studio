@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { decodeHuman } from './human-shape.js?v=preview12';
-import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview12';
+import { decodeHuman } from './human-shape.js?v=preview13';
+import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview13';
 
 export class DetailedGarment{
  static async load(config){

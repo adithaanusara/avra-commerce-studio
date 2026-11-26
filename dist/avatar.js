@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DetailedHuman } from './detailed-human.js?v=preview12';
+import { DetailedHuman } from './detailed-human.js?v=preview13';
 
 export class AvatarStudio {
  constructor(container,values){
@@ -9,7 +9,7 @@ export class AvatarStudio {
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.setClearColor(0x000000,0);this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.05;
   container.appendChild(this.renderer.domElement);this.renderer.domElement.setAttribute('aria-label','Detailed human avatar. Drag to rotate and scroll to zoom.');
   this.camera=new THREE.PerspectiveCamera(32,1,.01,50);this.camera.position.set(0,1.05,3.6);
-  this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.set(0,.9,0);this.controls.enableDamping=true;this.controls.enablePan=false;this.controls.minDistance=1.2;this.controls.maxDistance=7;this.controls.minPolarAngle=Math.PI*.2;this.controls.maxPolarAngle=Math.PI*.64;this.controls.autoRotateSpeed=1.1;
+  this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.set(0,.9,0);this.controls.enableDamping=true;this.controls.enablePan=false;this.controls.minDistance=1.2;this.controls.maxDistance=7;this.controls.minPolarAngle=Math.PI*.2;this.controls.maxPolarAngle=Math.PI*.49;this.controls.autoRotateSpeed=1.1;
   this.controls.addEventListener('change',()=>{this.needsRender=true;});
   this.scene.add(new THREE.HemisphereLight(0xf7f8ff,0x857e93,1.1));
   const key=new THREE.DirectionalLight(0xfff2e4,2.8);key.position.set(-2.5,4,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-1.5,right:1.5,top:2.7,bottom:-.5});key.shadow.normalBias=.003;key.shadow.bias=-.0002;this.scene.add(key);
@@ -42,7 +42,7 @@ export class AvatarStudio {
  wireframe(on){this.wireframeOn=on;this.model?.wireframe(on);this.needsRender=true;}
  setColor(color){this.color=color;this.model?.setColor(color);this.needsRender=true;}
  setSkinTone(hex){this.skinTone=hex;this.color='#ffffff';this.model?.setSkinTone(hex);this.needsRender=true;}
- async setGarment(config){await this.ready;const {DetailedGarment}=await import('./garment.js?v=preview12');const next=await DetailedGarment.load(config);try{const fit=next.update(this.values,this.type,this.model.asset.parts[0]);if(!fit.canApply)throw new Error(fit.message);this.clearGarment();this.garment=next;this.scene.add(next.group);this.onGarmentFit?.(fit);this.needsRender=true;return fit;}catch(error){next.dispose();throw error;}}
+ async setGarment(config){await this.ready;const {DetailedGarment}=await import('./garment.js?v=preview13');const next=await DetailedGarment.load(config);try{const fit=next.update(this.values,this.type,this.model.asset.parts[0]);if(!fit.canApply)throw new Error(fit.message);this.clearGarment();this.garment=next;this.scene.add(next.group);this.onGarmentFit?.(fit);this.needsRender=true;return fit;}catch(error){next.dispose();throw error;}}
  clearGarment(){if(this.garment){this.scene.remove(this.garment.group);this.garment.dispose();this.garment=null;}this.needsRender=true;}
  focusGarment(){if(!this.garment?.group.visible)return;const box=new THREE.Box3().setFromObject(this.garment.group),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),tan=Math.tan(this.camera.fov*Math.PI/360),distance=Math.max(size.y*.6/tan,size.x*.6/(tan*this.camera.aspect));this.controls.autoRotate=false;this.controls.minDistance=this.values.height/100*.22;this.controls.target.copy(center);this.camera.position.set(center.x,center.y,center.z+distance);this.controls.update();this.needsRender=true;}
  zoom(factor){const offset=this.camera.position.clone().sub(this.controls.target),distance=THREE.MathUtils.clamp(offset.length()*factor,this.controls.minDistance,this.controls.maxDistance);offset.setLength(distance);this.camera.position.copy(this.controls.target).add(offset);this.controls.update();this.needsRender=true;}

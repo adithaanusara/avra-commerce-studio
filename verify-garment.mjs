@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import {analyzeGarmentImage,evaluateGarment,fillGarmentBackground,fitShirt,cleanGarmentTexture} from './dist/garment-fit.js';
+import {analyzeGarmentImage,evaluateGarment,fillGarmentBackground,fitShirt,cleanGarmentTexture,makeSleeveMapper} from './dist/garment-fit.js';
 import {decodeHuman,deformHuman} from './dist/human-shape.js';
 const body={height:175,chest:94,waist:82,hips:98,shoulders:42,arm:59,inseam:80},shirt={chest:108,hem:110,shoulders:46,length:68,sleeve:24,fabric:'woven'};
 test('fit compares entered chest, lower body, shoulders and limited knit stretch',()=>{
@@ -27,5 +27,11 @@ test('clean print keeps bright artwork and enclosed black ink, removing neckline
 async function readAsset(root,name){const meta=JSON.parse(await fs.readFile(`${root}/${name}.json`,'utf8')),file=await fs.readFile(`${root}/${name}.bin`);return decodeHuman(meta,file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength));}
 test('real garment styles fit both bases and respond to measured length and sleeve changes',async()=>{
  const asset=await readAsset('dist/assets/garments','shirts'),human=await readAsset('dist/assets/human','human');
- for(const type of ['female','male'])for(const part of asset.parts){deformHuman(human,body,type);const fit=fitShirt(asset,part,body,shirt,type,human.parts[0]);assert(fit.canApply);assert([...part.position].every(Number.isFinite));const before=part.position.slice();fitShirt(asset,part,body,{...shirt,length:80,sleeve:40},type,human.parts[0]);let difference=0;for(let i=0;i<before.length;i++)difference+=Math.abs(before[i]-part.position[i]);assert(difference>1,'Measurements must change the 3D surface');assert(part.index.every(i=>i<part.count));}
+ for(const type of ['female','male'])for(const part of asset.parts){deformHuman(human,body,type);const fit=fitShirt(asset,part,body,shirt,type,human.parts[0]);assert(fit.canApply);assert([...part.position].every(Number.isFinite));const welded=new Map();for(let i=0;i<part.count;i++){const point=[...part.position.slice(i*3,i*3+3)],old=welded.get(part.weld[i]);if(old)assert(Math.hypot(...point.map((v,k)=>v-old[k]))<1e-7,'UV seams must not split the shirt surface');else welded.set(part.weld[i],point);}const before=part.position.slice();fitShirt(asset,part,body,{...shirt,length:80,sleeve:40},type,human.parts[0]);let difference=0;for(let i=0;i<before.length;i++)difference+=Math.abs(before[i]-part.position[i]);assert(difference>1,'Measurements must change the 3D surface');assert(part.index.every(i=>i<part.count));}
+});
+
+test('oversized long sleeves follow the small avatar elbow and wrist, not a straight shoulder extension',async()=>{
+ const asset=await readAsset('dist/assets/human','human'),b={height:148,chest:71.5,waist:56,hips:77.5,shoulders:31.5,arm:39.5,inseam:58},frames=deformHuman({models:asset.models,parts:[]},b,'female').armFrames,j=asset.models.female.joints;
+ for(const side of ['L','R']){const points=[j[`shoulder.${side}`],j[`elbow.${side}`],j[`wrist.${side}`]],part={count:3,female:new Float32Array(points.flat()),regions:new Uint8Array(12),weights:new Float32Array(12)};for(let i=0;i<3;i++){part.regions[i*4]=side==='L'?2:5;part.weights[i*4]=1;}
+ const mapper=makeSleeveMapper(part,'female',j,frames,.54,148/175,1.45),mapped=mapper(points[2],side==='L'?3:6),r=frames[side],d=r.wrist.map((v,i)=>v-r.elbow[i]),l=Math.hypot(...d),expected=r.wrist.map((v,i)=>v+d[i]/l*(.54-.395));assert(Math.hypot(...mapped.map((v,i)=>v-expected[i]))<.0001,'Cuff must remain centred on the actual bent arm extension');}
 });

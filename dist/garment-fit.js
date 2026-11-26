@@ -1,4 +1,4 @@
-import { deformHuman } from './human-shape.js?v=preview12';
+import { deformHuman } from './human-shape.js?v=preview13';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lowerBodySize=(body,g)=>g.length>body.height*.31?Math.max(body.waist,body.hips):body.waist;
 export const garmentFields={chest:[60,180],hem:[60,190],shoulders:[28,70],length:[35,100],sleeve:[8,75]};
@@ -38,19 +38,25 @@ export function analyzeGarmentImage(pixels){
 export function garmentPhotoUV(positions,bodyHalfWidth,neckY,hemY,side='front'){
  const uv=new Float32Array(positions.length/3*2);for(let i=0;i<positions.length/3;i++){let x=positions[i*3];if(side==='back')x=-x;uv[i*2]=clamp(.5+x/(bodyHalfWidth*2),0,1);uv[i*2+1]=clamp((positions[i*3+1]-hemY)/(neckY-hemY),0,1);}return uv;
 }
+export function makeSleeveMapper(part,type,joints,rigs,sleeveLength,scale,ease=1){
+ const sub=(a,b)=>a.map((v,i)=>v-b[i]),dot=(a,b)=>a.reduce((n,v,i)=>n+v*b[i],0),unit=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n);};
+ const segment=(a,b)=>{const u=unit(sub(b,a)),v=unit([-u[1],u[0],0]),w=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];return {a,u,v,w,length:Math.hypot(...sub(b,a))};};
+ const sides={};for(const side of ['L','R']){const old=[segment(joints[`shoulder.${side}`],joints[`elbow.${side}`]),segment(joints[`elbow.${side}`],joints[`wrist.${side}`])],r=rigs[side],next=[segment(r.shoulder,r.elbow),segment(r.elbow,r.wrist)];let cuff=0;
+  const regions=side==='L'?[2,3,4]:[5,6,7];for(let i=0;i<part.count;i++){let weight=0;for(let q=0;q<4;q++)if(regions.includes(part.regions[i*4+q]))weight+=part.weights[i*4+q];if(weight<.65)continue;const point=[...part[type].slice(i*3,i*3+3)],t0=dot(sub(point,old[0].a),old[0].u);let along=t0;if(t0>old[0].length)along=old[0].length+dot(sub(point,old[1].a),old[1].u);cuff=Math.max(cuff,along);}
+  sides[side]={old,next,cuff:Math.max(.06,cuff)};
+ }
+ return (point,region)=>{const s=sides[region<5?'L':'R'],t0=dot(sub(point,s.old[0].a),s.old[0].u),which=t0>s.old[0].length?1:0,old=s.old[which],local=sub(point,old.a),along=which?s.old[0].length+dot(local,old.u):t0,target=Math.max(0,along)*sleeveLength/s.cuff,segmentIndex=target>s.next[0].length?1:0,next=s.next[segmentIndex],t=target-(segmentIndex?s.next[0].length:0),radiusScale=scale*Math.min(1.2,ease**.2),v=dot(local,old.v)*radiusScale,w=dot(local,old.w)*radiusScale;return next.a.map((x,i)=>x+next.u[i]*t+next.v[i]*v+next.w[i]*w);};
+}
 export function fitShirt(asset,part,body,garment,type='female',bodyPart=null){
  const fit=evaluateGarment(body,garment);if(!fit.canApply)return fit;
  const model=asset.models[type],reference=part.reference[type],models={...asset.models,[type]:{...model,base:part.bases[type]}};
- const chest=Math.max(garment.chest,body.chest+(fit.stretch>0?0:0));
- deformHuman({models,parts:[part]},{...body,chest,waist:(chest+garment.hem)/2,hips:Math.max(garment.hem,lowerBodySize(body,garment)),shoulders:garment.shoulders},type);
- const p=part.position,S=body.height/175,top=reference.top*S,baseHem=reference.hem*S,anchor=model.levels.chest*S,lengthScale=(anchor-(top-garment.length/100))/Math.max(.05,anchor-baseHem);
- const j=model.joints,dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i])),baseArm=dist(j['shoulder.L'],j['elbow.L'])+dist(j['elbow.L'],j['wrist.L']);
- const armScale=(garment.sleeve/100)/(reference.sleeve*(body.arm/100)/baseArm);
- for(let i=0;i<part.count;i++){
-  const k=i*3;let torso=0,arm=0,side=p[k]>=0?1:-1;for(let j=0;j<4;j++){const r=part.regions[i*4+j],w=part.weights[i*4+j];if(r===0)torso+=w;if(r>=2&&r<=7)arm+=w;}
-  if(p[k+1]<anchor)p[k+1]+=(anchor-p[k+1])*(1-lengthScale)*torso;
-  if(arm>.001){const shoulderX=side*(garment.shoulders/200-.025),shoulderY=model.levels.shoulder*S,dx=p[k]-shoulderX,dy=p[k+1]-shoulderY,dz=p[k+2]-.01,along=Math.max(0,dx*side*.55-dy*.835+dz*.025);const amount=(armScale-1)*arm; p[k]+=side*.55*along*amount;p[k+1]-=.835*along*amount;p[k+2]+=.025*along*amount;}
- }
+ const chest=Math.max(garment.chest,body.chest),S=body.height/175,j=model.joints;
+ const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+ const rigs=deformHuman({models:asset.models,parts:[]},body,type).armFrames;
+ const mapper=makeSleeveMapper(part,type,j,rigs,Math.min(garment.sleeve,body.arm*.98)/100,S,Math.max(1,garment.chest/body.chest));
+ deformHuman({models,parts:[part]},{...body,chest,waist:(chest+garment.hem)/2,hips:Math.max(garment.hem,lowerBodySize(body,garment)),shoulders:body.shoulders},type,null,mapper);
+ const p=part.position,top=reference.top*S,baseHem=reference.hem*S,anchor=model.levels.chest*S,lengthScale=(anchor-(top-garment.length/100))/Math.max(.05,anchor-baseHem);
+ for(let i=0;i<part.count;i++){const k=i*3;let torso=0;for(let q=0;q<4;q++)if(part.regions[i*4+q]===0)torso+=part.weights[i*4+q];if(p[k+1]<anchor)p[k+1]+=(anchor-p[k+1])*(1-lengthScale)*torso;}
  // A radial torso envelope prevents visible skin intersections. Size eligibility
  // is checked first; the preview never silently accepts an undersized shirt.
  let maxCorrection=0;
@@ -60,18 +66,26 @@ export function fitShirt(asset,part,body,garment,type='female',bodyPart=null){
   for(let i=0;i<part.count;i++){let torso=0;for(let j=0;j<4;j++)if(part.regions[i*4+j]===0)torso+=part.weights[i*4+j];if(torso<.55)continue;const k=i*3,x=p[k],y=p[k+1],z=p[k+2],radius=Math.hypot(x,z);if(radius<.03||y>model.levels.shoulder*S-.03)continue;const row=clamp(Math.round(y/height*(rows-1)),0,rows-1),a=clamp(Math.round((Math.atan2(z,x)+Math.PI)/(2*Math.PI)*(angles-1)),0,angles-1),required=grid[row*angles+a]+.004;if(required>radius&&required<radius+.055){const scale=required/radius;p[k]*=scale;p[k+2]*=scale;maxCorrection=Math.max(maxCorrection,required-radius);}}
   for(const [side,sign,regions]of [['L',1,[2,3,4]],['R',-1,[5,6,7]]]){
    const oldShoulder=j[`shoulder.${side}`],upper=dist(oldShoulder,j[`elbow.${side}`]),lower=dist(j[`elbow.${side}`],j[`wrist.${side}`]),length=body.arm/100;
-   const start=[oldShoulder[0]*body.shoulders/100/model.base.shoulders,oldShoulder[1]*S,oldShoulder[2]*S],elbow=start.map((v,c)=>v+[sign*.55,-.835,.025][c]*length*upper/(upper+lower)),wrist=elbow.map((v,c)=>v+[sign*.5,-.862,-.075][c]*length*lower/(upper+lower));
-   const segments=[[start,elbow],[elbow,wrist]].map(([a,b])=>{const d=b.map((v,c)=>v-a[c]),l=d.reduce((s,v)=>s+v*v,0);return {a,d,l,radii:new Float32Array(20)};});
-   const project=(v,s)=>{const t=clamp(v.reduce((sum,x,c)=>sum+(x-s.a[c])*s.d[c],0)/s.l,0,1),center=s.a.map((x,c)=>x+s.d[c]*t),radial=v.map((x,c)=>x-center[c]);return {t,center,radial,radius:Math.hypot(...radial)};};
-   for(let i=0;i<bodyPart.count;i++){let weight=0;for(let q=0;q<4;q++)if(regions.slice(0,2).includes(bodyPart.regions[i*4+q]))weight+=bodyPart.weights[i*4+q];if(weight<.6)continue;const v=[...bodyPart.position.slice(i*3,i*3+3)],candidates=segments.map(s=>project(v,s)),which=candidates[0].radius<candidates[1].radius?0:1,c=candidates[which],bin=Math.round(c.t*19);if(c.radius>.1)continue;for(let d=-1;d<=1;d++){const b=clamp(bin+d,0,19);segments[which].radii[b]=Math.max(segments[which].radii[b],c.radius);}}
-   for(let i=0;i<part.count;i++){let weight=0;for(let q=0;q<4;q++)if(regions.includes(part.regions[i*4+q]))weight+=part.weights[i*4+q];if(weight<.45)continue;const k=i*3,v=[p[k],p[k+1],p[k+2]],candidates=segments.map(s=>project(v,s)),which=candidates[0].radius<candidates[1].radius?0:1,c=candidates[which],required=segments[which].radii[Math.round(c.t*19)]+.004;if(c.radius>.005&&c.radius<required&&c.t>.06){const scale=required/c.radius;for(let q=0;q<3;q++)p[k+q]=c.center[q]+c.radial[q]*scale;maxCorrection=Math.max(maxCorrection,required-c.radius);}}
+   const {shoulder:start,elbow,wrist}=rigs[side];
+   const segments=[[start,elbow],[elbow,wrist]].map(([a,b],index)=>{const d=b.map((v,c)=>v-a[c]),l=d.reduce((s,v)=>s+v*v,0);return {a,d,l,limit:index===1?2:1,radii:new Float32Array(20)};});
+   const project=(v,s)=>{const t=clamp(v.reduce((sum,x,c)=>sum+(x-s.a[c])*s.d[c],0)/s.l,0,s.limit),center=s.a.map((x,c)=>x+s.d[c]*t),radial=v.map((x,c)=>x-center[c]);return {t,center,radial,radius:Math.hypot(...radial)};};
+   for(let i=0;i<bodyPart.count;i++){let weight=0;for(let q=0;q<4;q++)if(regions.slice(0,2).includes(bodyPart.regions[i*4+q]))weight+=bodyPart.weights[i*4+q];if(weight<.6)continue;const v=[...bodyPart.position.slice(i*3,i*3+3)],candidates=segments.map(s=>project(v,s)),which=candidates[0].radius<candidates[1].radius?0:1,c=candidates[which],bin=Math.round(c.t/segments[which].limit*19);if(c.radius>.1)continue;for(let d=-1;d<=1;d++){const b=clamp(bin+d,0,19);segments[which].radii[b]=Math.max(segments[which].radii[b],c.radius);}}
+   for(let i=0;i<part.count;i++){let weight=0;for(let q=0;q<4;q++)if(regions.includes(part.regions[i*4+q]))weight+=part.weights[i*4+q];if(weight<.45)continue;const k=i*3,v=[p[k],p[k+1],p[k+2]],candidates=segments.map(s=>project(v,s)),which=candidates[0].radius<candidates[1].radius?0:1,c=candidates[which],required=segments[which].radii[Math.round(c.t/segments[which].limit*19)]+.004;if(c.radius>.005&&c.radius<required&&c.t>.06){const scale=required/c.radius;for(let q=0;q<3;q++)p[k+q]=c.center[q]+c.radial[q]*scale;maxCorrection=Math.max(maxCorrection,required-c.radius);}}
   }
+ }
+ if(bodyPart){
+  const step=.012,ceiling=new Map(),sy=model.levels.shoulder*S,ny=model.levels.neck*S,key=(x,z)=>Math.round(x/step)+','+Math.round(z/step);
+  for(let i=0;i<bodyPart.count;i++){const k=i*3,x=bodyPart.position[k],y=bodyPart.position[k+1],z=bodyPart.position[k+2];if(y<sy-.025||y>ny||Math.abs(x)<.045)continue;let covered=0;for(let q=0;q<4;q++)if([0,2,5].includes(bodyPart.regions[i*4+q]))covered+=bodyPart.weights[i*4+q];if(covered<.5)continue;for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const id=key(x+a*step,z+b*step);ceiling.set(id,Math.max(ceiling.get(id)||0,y+.005));}}
+  const lift=new Float32Array(part.count);for(let i=0;i<part.count;i++){const k=i*3;if(p[k+1]<sy-.015||Math.abs(p[k])<.045)continue;const y=ceiling.get(key(p[k],p[k+2]));if(y&&p[k+1]<y&&p[k+1]>y-.08)lift[i]=y-p[k+1];}
+  const original=lift.slice();for(let pass=0;pass<4;pass++){const sum=new Float32Array(part.count),count=new Uint8Array(part.count);for(let t=0;t<part.index.length;t+=3)for(let a=0;a<3;a++){const i=part.index[t+a];for(let b=0;b<3;b++)if(b!==a){sum[i]+=lift[part.index[t+b]];count[i]++;}}for(let i=0;i<part.count;i++)if(count[i])lift[i]=Math.max(original[i]*.88,lift[i]*.3+sum[i]/count[i]*.7);}
+  for(let i=0;i<part.count;i++)p[i*3+1]+=lift[i]+(original[i]>.001?.002:0);
  }
  // Keep the shirt hem continuous when proxy weights and body clearance pull
  // adjacent lower vertices to different heights. Preserve the upper drape.
- const rest=part[type],targetHem=top-garment.length/100;
- for(let i=0;i<part.count;i++){const k=i*3;if(rest[k+1]>reference.hem+.055)continue;let torso=0;for(let q=0;q<4;q++)if(part.regions[i*4+q]===0)torso+=part.weights[i*4+q];if(torso<.8)continue;const t=clamp((reference.hem+.055-rest[k+1])/.045,0,1),blend=t*t*(3-2*t),y=targetHem+Math.max(0,rest[k+1]-reference.hem)*S*lengthScale;p[k+1]=p[k+1]*(1-blend)+y*blend;}
- return {...fit,maxCorrection,notice:maxCorrection>.015?'The geometric preview needed extra collision clearance. Verify this size in real life.':fit.message};
+ const rest=part[type],targetHem=top-garment.length/100,ratio=.62,unitPerimeter=Math.PI*(3*(1+ratio)-Math.sqrt((3+ratio)*(1+3*ratio))),hemX=garment.hem/100/unitPerimeter,hemZ=hemX*ratio;
+ for(let i=0;i<part.count;i++){const k=i*3;if(rest[k+1]>reference.hem+.08)continue;let torso=0,arm=0;for(let q=0;q<4;q++){const region=part.regions[i*4+q];if(region===0)torso+=part.weights[i*4+q];if(region>=2&&region<=7)arm+=part.weights[i*4+q];}if(torso<.35||arm>.3)continue;const t=clamp((reference.hem+.08-rest[k+1])/.055,0,1),blend=t*t*(3-2*t),y=targetHem+Math.max(0,rest[k+1]-reference.hem-.018)*S*lengthScale,angle=Math.atan2(p[k+2]/hemZ,p[k]/hemX);p[k+1]=p[k+1]*(1-blend)+y*blend;p[k]=p[k]*(1-blend)+Math.cos(angle)*hemX*blend;p[k+2]=p[k+2]*(1-blend)+Math.sin(angle)*hemZ*blend;}
+ const sums=new Float64Array((Math.max(...part.weld)+1)*4);for(let i=0;i<part.count;i++){const w=part.weld[i]*4,k=i*3;sums[w]+=p[k];sums[w+1]+=p[k+1];sums[w+2]+=p[k+2];sums[w+3]++;}for(let i=0;i<part.count;i++){const w=part.weld[i]*4,k=i*3;for(let c=0;c<3;c++)p[k+c]=sums[w+c]/sums[w+3];}
+ return {...fit,message:fit.message+(garment.sleeve>body.arm?' Sleeve preview ends at the wrist; extra fabric length is not simulated.':''),maxCorrection,notice:maxCorrection>.015?'The geometric preview needed extra collision clearance. Verify this size in real life.':fit.message};
 }
 export function fillGarmentBackground(pixels,color,backgroundMask=null){
  const {width:w,height:h,data}=pixels,out=new Uint8ClampedArray(data),seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;

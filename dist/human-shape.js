@@ -22,7 +22,7 @@ function matrix(start,end,newStart,newEnd,radius){
 }
 function translateScale(origin,target,scale){return new Float64Array([scale,0,0,target[0]-origin[0]*scale,0,scale,0,target[1]-origin[1]*scale,0,0,scale,target[2]-origin[2]*scale]);}
 
-export function deformHuman(asset,measurements,type='female',faceShape=null){
+export function deformHuman(asset,measurements,type='female',faceShape=null,armMapper=null){
  const model=asset.models[type],base=model.base,joints=model.joints,lv=model.levels,H=measurements.height/100,S=H/model.height;
  const hipScale=measurements.hips/100/base.hip,waistScale=measurements.waist/100/base.waist,chestScale=measurements.chest/100/base.chest,shoulderScale=measurements.shoulders/100/base.shoulders;
  const oldHipY=(joints['hip.L'][1]+joints['hip.R'][1])*.5,ankleY=(joints['ankle.L'][1]+joints['ankle.R'][1])*.5*S;
@@ -34,11 +34,13 @@ export function deformHuman(asset,measurements,type='female',faceShape=null){
  function torso(x,y,z){const center=curve(y,[[oldHipY,centerHipZ],[lv.shoulder,centerShoulderZ]],false);return [x*curve(y,xNodes),curve(y,yNodes,false),(z-center)*curve(y,zNodes)+center*S];}
  const transforms=Array(14);transforms[1]=translateScale([0,0,0],[0,0,0],S);
  if(faceShape){const width=clamp(faceShape.width,.92,1.08),height=clamp(faceShape.height,.94,1.06);transforms[1][0]=S*width;transforms[1][5]=S*height;transforms[1][7]=H*(1-height);}
+ const armFrames={};
  for(const [side,offset,sign]of [['L',0,1],['R',3,-1]]){
   const shoulder=joints[`shoulder.${side}`],elbow=joints[`elbow.${side}`],wrist=joints[`wrist.${side}`];
   const upperLength=Math.hypot(...sub(elbow,shoulder)),lowerLength=Math.hypot(...sub(wrist,elbow)),armLength=measurements.arm/100;
   const newShoulder=torso(...shoulder),upperDirection=norm([sign*.55,-.835,.025]),lowerDirection=norm([sign*.5,-.862,-.075]);
   const newElbow=add(newShoulder,mul(upperDirection,armLength*upperLength/(upperLength+lowerLength))),newWrist=add(newElbow,mul(lowerDirection,armLength*lowerLength/(upperLength+lowerLength)));
+  armFrames[side]={shoulder:newShoulder,elbow:newElbow,wrist:newWrist};
   const armRadius=S**.6*clamp(chestScale,.6,1.8)**.4;
   transforms[2+offset]=matrix(shoulder,elbow,newShoulder,newElbow,armRadius);
   transforms[3+offset]=matrix(elbow,wrist,newElbow,newWrist,armRadius);
@@ -61,11 +63,12 @@ export function deformHuman(asset,measurements,type='female',faceShape=null){
    for(let j=0;j<4;j++){
     const weight=part.weights[w+j];if(weight<1e-7)continue;const region=part.regions[w+j];
     if(region===0){const v=torso(x,y,z);ox+=v[0]*weight;oy+=v[1]*weight;oz+=v[2]*weight;}
+    else if(armMapper&&region>=2&&region<=7){const v=armMapper([x,y,z],region);ox+=v[0]*weight;oy+=v[1]*weight;oz+=v[2]*weight;}
     else{const A=transforms[region];ox+=(A[0]*x+A[1]*y+A[2]*z+A[3])*weight;oy+=(A[4]*x+A[5]*y+A[6]*z+A[7])*weight;oz+=(A[8]*x+A[9]*y+A[10]*z+A[11])*weight;}
    }
    out[p]=ox;out[p+1]=oy;out[p+2]=oz;
    if(part.visibleNow){min[0]=Math.min(min[0],ox);min[1]=Math.min(min[1],oy);min[2]=Math.min(min[2],oz);max[0]=Math.max(max[0],ox);max[1]=Math.max(max[1],oy);max[2]=Math.max(max[2],oz);}
   }
  }
- return {min,max,hipY,parts:asset.parts};
+ return {min,max,hipY,parts:asset.parts,armFrames};
 }
