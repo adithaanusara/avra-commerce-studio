@@ -2,8 +2,35 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { MarchingCubes } from './vendor/MarchingCubes.js';
 
-// Smooth union of ellipsoids produces a single watertight, neutral mannequin.
+// Continuous body profiles blend into one closed, anatomically neutral surface.
 function smoothMin(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25;}
+function profileAt(nodes,y){
+ const first=nodes[0],last=nodes[nodes.length-1],clamped=Math.max(first[0],Math.min(last[0],y));
+ let i=0;while(i<nodes.length-2&&clamped>nodes[i+1][0])i++;
+ const a=nodes[i],b=nodes[i+1],span=b[0]-a[0],t=(clamped-a[0])/span,t2=t*t,t3=t2*t;
+ const sample=[];
+ for(let c=1;c<5;c++){
+  const slope=(left,right)=>(nodes[right][c]-nodes[left][c])/(nodes[right][0]-nodes[left][0]);
+  const tangent=(j)=>{
+   if(j===0)return slope(0,1);if(j===nodes.length-1)return slope(j-1,j);
+   const before=slope(j-1,j),after=slope(j,j+1);
+   // Monotone radii prevent rings and pinched joints between profile stations.
+   return before*after<=0?0:2*before*after/(before+after);
+  };
+  sample.push((2*t3-3*t2+1)*a[c]+(t3-2*t2+t)*span*tangent(i)+(-2*t3+3*t2)*b[c]+(t3-t2)*span*tangent(i+1));
+ }
+ return {x:sample[0],z:sample[1],rx:sample[2],rz:sample[3],dy:y-clamped};
+}
+function softenField(field,n,scratch){
+ // A small separable Gaussian filter smooths voxel transitions without shrinking
+ // the mesh with repeated vertex averaging or disturbing its closed topology.
+ for(const stride of [1,n,n*n]){
+  scratch.set(field);
+  for(let z=1;z<n-1;z++)for(let y=1;y<n-1;y++)for(let x=1;x<n-1;x++){
+   const i=z*n*n+y*n+x;field[i]=(scratch[i-stride]+2*scratch[i]+scratch[i+stride])*.25;
+  }
+ }
+}
 export class AvatarStudio {
  constructor(container,values){
   this.container=container;this.values={...values};this.scene=new THREE.Scene();
@@ -13,8 +40,8 @@ export class AvatarStudio {
   this.scene.add(new THREE.HemisphereLight(0xfefbff,0xaaa0b4,2.5));
   const key=new THREE.DirectionalLight(0xfffaff,4);key.position.set(-2,4,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.5;key.shadow.camera.bottom=-.5;key.shadow.normalBias=.015;key.shadow.bias=-.0005;this.scene.add(key);
   const fill=new THREE.DirectionalLight(0xc9c8f3,1.5);fill.position.set(3,1,-1);this.scene.add(fill);const rim=new THREE.DirectionalLight(0xffffff,2);rim.position.set(1,3,-3);this.scene.add(rim);
-  this.material=new THREE.MeshStandardMaterial({color:0xa7a3be,roughness:.53,metalness:.08});
-  this.body=new MarchingCubes(96,this.material,false,false,150000);this.body.isolation=0;this.body.castShadow=true;this.body.receiveShadow=true;this.body.name='Avra neutral mannequin';this.scene.add(this.body);
+  this.material=new THREE.MeshPhysicalMaterial({color:0xa7a3be,roughness:.46,metalness:0,clearcoat:.14,clearcoatRoughness:.6});
+  this.body=new MarchingCubes(128,this.material,false,false,180000);this.body.isolation=0;this.body.castShadow=true;this.body.receiveShadow=true;this.body.name='Avra neutral mannequin';this.scene.add(this.body);
   const platform=new THREE.Mesh(new THREE.CylinderGeometry(.49,.5,.025,96),new THREE.MeshStandardMaterial({color:0xe4deec,roughness:.85}));platform.position.y=-.019;platform.receiveShadow=true;this.scene.add(platform);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.13}));ground.rotation.x=-Math.PI/2;ground.position.y=-.034;ground.receiveShadow=true;this.scene.add(ground);
   const ring=new THREE.Mesh(new THREE.RingGeometry(.39,.391,100),new THREE.MeshBasicMaterial({color:0xc9bfd7,transparent:true,opacity:.4,side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=-.004;this.scene.add(ring);
@@ -29,50 +56,64 @@ export class AvatarStudio {
   const chestWidth=v.chest/Math.PI/100*1.08,waistWidth=v.waist/Math.PI/100*1.06,hipWidth=v.hips/Math.PI/100*1.08;
   const shoulder=v.shoulders/100,leg=Math.min(H*.55,Math.max(H*.36,v.inseam/100+H*.025)),hipY=leg+.04*sc;
   const shoulderY=H*.815,neckY=H*.866,headY=H*.929,torsoHeight=shoulderY-hipY;
-  const parts=[];const ell=(x,y,z,rx,ry,rz,k=.025)=>parts.push({x,y,z,rx,ry,rz,k,min:Math.min(rx,ry,rz)});
+  const parts=[],profiles=[];const ell=(x,y,z,rx,ry,rz,k=.025)=>parts.push({x,y,z,rx,ry,rz,k:k*sc,min:Math.min(rx,ry,rz)});
+  const sweep=(nodes,cap,k)=>profiles.push({nodes:nodes.sort((a,b)=>a[0]-b[0]),cap:cap*sc,k:k*sc});
   ell(0,headY,0,.086*sc,.12*sc,.093*sc,.018); // head
   ell(0,headY-.043*sc,.031*sc,.066*sc,.064*sc,.07*sc,.025); // jaw
   ell(0,headY+.005*sc,.088*sc,.017*sc,.027*sc,.022*sc,.014); // understated nose
-  ell(0,neckY,0,.051*sc,.068*sc,.05*sc,.035);
-  ell(0,shoulderY-.04*sc,0,shoulder*.405,.085*sc,chestWidth*.35,.04);
-  ell(0,hipY+torsoHeight*.69,0,chestWidth/2,torsoHeight*.36,chestWidth*.37,.045);
-  ell(0,hipY+torsoHeight*.32,0,waistWidth/2,torsoHeight*.32,waistWidth*.37,.04);
-  ell(0,hipY+.015*sc,-.003*sc,hipWidth/2,.122*sc,hipWidth*.36,.035);
+  ell(0,neckY,0,.048*sc,.074*sc,.049*sc,.038);
+  ell(0,shoulderY+.003*sc,0,shoulder*.31,.057*sc,.075*sc,.04);
+  sweep([
+   [hipY-.078*sc,0,0,hipWidth*.3,hipWidth*.28],
+   [hipY-.022*sc,0,0,hipWidth*.46,hipWidth*.33],
+   [hipY+.036*sc,0,-.005*sc,hipWidth*.5,hipWidth*.35],
+   [hipY+torsoHeight*.34,0,0,waistWidth*.5,waistWidth*.37],
+   [hipY+torsoHeight*.68,0,0,chestWidth*.5,chestWidth*.37],
+   [shoulderY-.062*sc,0,0,shoulder*.385,chestWidth*.32],
+   [shoulderY-.015*sc,0,0,shoulder*.31,.074*sc]
+  ],.064,.038);
   for(const sign of [-1,1]){
    ell(sign*.087*sc,headY-.004*sc,0,.014*sc,.032*sc,.019*sc,.012); // ears
    const hipX=hipWidth*.23,kneeX=hipX*.91,ankleX=hipX*.91;
-   const kneeY=leg*.49;const thighR=hipWidth*.225;
-   ell(sign*hipX,hipY-.095*sc,.002*sc,thighR,.155*sc,thighR*1.03,.026);
-   ell(sign*((hipX+kneeX)/2),hipY-(hipY-kneeY)*.52,.005*sc,thighR*.8,(hipY-kneeY)*.38,thighR*.83,.03);
-   ell(sign*kneeX,kneeY,.012*sc,.052*sc,.065*sc,.054*sc,.025);
-   ell(sign*ankleX,kneeY*.59,-.008*sc,.053*sc,kneeY*.36,.064*sc,.028);
-   ell(sign*ankleX,.09*sc,0,.033*sc,.09*sc,.037*sc,.023);
-   ell(sign*ankleX,.036*sc,.047*sc,.044*sc,.034*sc,.103*sc,.022);
-   const sx=shoulder*.5-.052*sc,sy=shoulderY-.025*sc,armLength=v.arm/100;
-   const elbowX=sx+armLength*.17,elbowY=sy-armLength*.47,handX=sx+armLength*.29,wristY=sy-armLength*.89;
-   ell(sign*sx,sy,0,.067*sc,.077*sc,.065*sc,.04);
-   this.addLimb(parts,sign*sx,sy,sign*elbowX,elbowY,.048*sc,.055*sc,.025);
-   ell(sign*elbowX,elbowY,-.006*sc,.04*sc,.045*sc,.042*sc,.02);
-   this.addLimb(parts,sign*elbowX,elbowY,sign*handX,wristY,.036*sc,.044*sc,.023);
-   ell(sign*handX,wristY-.036*sc,.005*sc,.032*sc,.065*sc,.022*sc,.015);
-   ell(sign*(handX-.024*sc),wristY-.015*sc,.019*sc,.014*sc,.035*sc,.018*sc,.013);
+   const kneeY=leg*.49,thighR=hipWidth*.225;
+   sweep([
+    [.078*sc,sign*ankleX,0,.029*sc,.035*sc],
+    [kneeY*.43,sign*ankleX,-.008*sc,.039*sc,.049*sc],
+    [kneeY*.66,sign*ankleX,-.011*sc,.049*sc,.061*sc],
+    [kneeY,sign*kneeX,.008*sc,.043*sc,.048*sc],
+    [kneeY+(hipY-kneeY)*.23,sign*((hipX+kneeX)/2),.004*sc,thighR*.7,thighR*.83],
+    [kneeY+(hipY-kneeY)*.65,sign*hipX,0,thighR*.94,thighR*1.04],
+    [hipY-.054*sc,sign*hipX,0,thighR,thighR*1.06]
+   ],.075,.028);
+   ell(sign*ankleX,.034*sc,.046*sc,.041*sc,.032*sc,.101*sc,.024);
+   const sx=shoulder*.5-.048*sc,sy=shoulderY-.025*sc,armLength=v.arm/100;
+   const elbowX=sx+armLength*.13,elbowY=sy-armLength*.47,handX=sx+armLength*.25,wristY=sy-armLength*.89;
+   sweep([
+    [wristY,sign*handX,.004*sc,.025*sc,.029*sc],
+    [wristY+(elbowY-wristY)*.58,sign*(handX+(elbowX-handX)*.58),0,.039*sc,.042*sc],
+    [elbowY,sign*elbowX,0,.035*sc,.038*sc],
+    [elbowY+(sy-elbowY)*.6,sign*(elbowX+(sx-elbowX)*.6),0,.05*sc,.054*sc],
+    [sy,sign*sx,0,.059*sc,.06*sc]
+   ],.056,.033);
+   ell(sign*(handX+.004*sc),wristY-.039*sc,.008*sc,.03*sc,.06*sc,.023*sc,.017);
+   ell(sign*(handX-.02*sc),wristY-.014*sc,.022*sc,.014*sc,.033*sc,.017*sc,.016);
   }
   const n=this.body.resolution,field=this.body.field;
   this.body.reset();
   this.body.position.y=H*.5;this.body.scale.set(.78,H*.6,.5);
-  // Bound checks keep distant ellipsoids out of the expensive distance calculation.
+  const rows=Array.from({length:n},(_,y)=>{const py=(y/n*2-1)*H*.6+H*.5;return profiles.map(p=>({...profileAt(p.nodes,py),cap:p.cap,k:p.k})).filter(p=>Math.abs(p.dy)<p.cap+.08*sc);});
   for(let z=0;z<n;z++){const pz=(z/n*2-1)*.5;for(let y=0;y<n;y++){const py=(y/n*2-1)*H*.6+H*.5;for(let x=0;x<n;x++){
    const px=(x/n*2-1)*.78;let d=.5;
    for(const p of parts){const dx=(px-p.x)/p.rx,dy=(py-p.y)/p.ry,dz=(pz-p.z)/p.rz;if(Math.abs(px-p.x)>p.rx+.12||Math.abs(py-p.y)>p.ry+.12||Math.abs(pz-p.z)>p.rz+.12)continue;const sd=(Math.sqrt(dx*dx+dy*dy+dz*dz)-1)*p.min;d=smoothMin(d,sd,p.k);}
+   for(const p of rows[y]){const dx=px-p.x,dz=pz-p.z;if(Math.abs(dx)>p.rx+.08*sc||Math.abs(dz)>p.rz+.08*sc)continue;const sd=(Math.sqrt((dx/p.rx)**2+(dz/p.rz)**2+(p.dy/p.cap)**2)-1)*Math.min(p.rx,p.rz,p.cap);d=smoothMin(d,sd,p.k);}
    field[z*n*n+y*n+x]=-d;
   }}}
-  this.body.update();
-  // The marching-cubes field uses a fixed world height; match the top marker to height.
+  this.fieldScratch??=new Float32Array(field.length);softenField(field,n,this.fieldScratch);this.body.update();
+  // Keep the measurement guide aligned with the current body height.
   this.heightLine.geometry.setFromPoints([new THREE.Vector3(-.43,0,0),new THREE.Vector3(-.43,H,0)]);this.heightLine.computeLineDistances();this.caps[1].position.y=H-1.75;
   if(this.lastHeight!==H){const angle=this.controls?.getAzimuthalAngle()||0;const distance=H*2.07;this.camera?.position.set(Math.sin(angle)*distance,H*.58,Math.cos(angle)*distance);this.controls?.target.set(0,H*.535,0);this.lastHeight=H;}
  }
- addLimb(parts,x1,y1,x2,y2,rx,rz,k){const steps=5;for(let i=0;i<=steps;i++){const t=i/steps,r=rx*(1-.18*t);parts.push({x:x1+(x2-x1)*t,y:y1+(y2-y1)*t,z:0,rx:r,ry:Math.abs(y2-y1)/steps*.85,rz:rz*(1-.25*t),k,min:Math.min(r,Math.abs(y2-y1)/steps*.85,rz*(1-.25*t))});}}
- setView(view){this.controls.autoRotate=false;const r=3.6;this.camera.position.set(view==='side'?r:0,1.02,view==='back'?-r:view==='side'?0:r);this.controls.target.set(0,.94,0);this.controls.update();}
+ setView(view){this.controls.autoRotate=false;const H=this.values.height/100,r=H*2.07;this.camera.position.set(view==='side'?r:0,H*.58,view==='back'?-r:view==='side'?0:r);this.controls.target.set(0,H*.535,0);this.controls.update();}
  resetCamera(){this.setView('front');}
  autoRotate(on){this.controls.autoRotate=on;}
  wireframe(on){this.material.wireframe=on;}

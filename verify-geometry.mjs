@@ -17,7 +17,7 @@ const THREE=cache.get(path.join(root,'vendor/three.module.js')).namespace;
 const {MarchingCubes}=cache.get(path.join(root,'vendor/MarchingCubes.js')).namespace;
 const {AvatarStudio}=avatar.namespace;
 const instance=Object.create(AvatarStudio.prototype);
-instance.body=new MarchingCubes(96,new THREE.MeshStandardMaterial(),false,false,150000);instance.body.isolation=0;
+instance.body=new MarchingCubes(128,new THREE.MeshPhysicalMaterial(),false,false,180000);instance.body.isolation=0;
 instance.material=instance.body.material;
 instance.heightLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineDashedMaterial());instance.caps=[new THREE.Object3D(),new THREE.Object3D()];
 const base={height:175,shoulders:42,chest:94,waist:78,hips:96,arm:59,inseam:80};
@@ -47,6 +47,7 @@ const key=i=>[0,1,2].map(k=>Math.round(vertices[i*3+k]*100000)).join(',');
 for(let i=0;i<count;i+=3){const v=[key(i),key(i+1),key(i+2)];for(let j=0;j<3;j++){const a=v[j],b=v[(j+1)%3];if(a===b)continue;const e=[a,b].sort().join('|');edges.set(e,(edges.get(e)||0)+1);if(!adjacency.has(a))adjacency.set(a,new Set());if(!adjacency.has(b))adjacency.set(b,new Set());adjacency.get(a).add(b);adjacency.get(b).add(a);}}
 let components=0;const seen=new Set();for(const start of adjacency.keys()){if(seen.has(start))continue;components++;const stack=[start];while(stack.length){const a=stack.pop();if(seen.has(a))continue;seen.add(a);for(const b of adjacency.get(a)||[])if(!seen.has(b))stack.push(b);}}
 assert.equal(components,1,'Mannequin should be a single connected surface');
+assert.equal([...edges.values()].filter(n=>n===1).length,0,'Mannequin should have no open boundary edges');
 await fs.mkdir('qa-output',{recursive:true});
 await fs.writeFile('qa-output/mesh.json',JSON.stringify({vertices:[...vertices],scale:instance.body.scale.toArray(),position:instance.body.position.toArray()}));
 console.log(JSON.stringify({connectedComponents:components,openEdges:[...edges.values()].filter(n=>n===1).length}));
