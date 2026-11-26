@@ -15,9 +15,9 @@ const originalCreate=document.createElement.bind(document);
 document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=image.src.includes('front')?'front':'side';}});return el;};
 class TestImage{constructor(){this.width=600;this.height=1000;}set src(value){this._src=value;queueMicrotask(()=>this.onload());}get src(){return this._src;}}
 class TestURL extends URL{static createObjectURL(file){return `blob:${file.name}`;}static revokeObjectURL(){}}
-class TestStudio{update(){}setBodyType(type){TestStudio.lastType=type;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
+class TestStudio{update(){}setBodyType(type){TestStudio.lastType=type;}setSkinTone(hex){TestStudio.lastTone=hex;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
 let frontChest=null;
-const common={arm:.337,inseam:.457,armVisible:true};
+const common={arm:.337,inseam:.457,armVisible:true,skinTone:{hex:'#9b6949',regions:2,confidence:'medium',notice:'Photo estimate. Lighting affects colour.'}};
 class TestAnalysis{
  warmup(){return Promise.resolve();}
  async analyze(canvas){return canvas.testView==='front'?{...common,shoulders:.24,chest:frontChest,waist:.16,hips:.205,quality:{messages:['front: outline reaches the photo edge. Check framing.'],frame:{top:.05,bottom:.95}}}:{...common,shoulders:.1,chest:.14,waist:.125,hips:.15,quality:{messages:[],frame:{top:.05,bottom:.95}}};}
@@ -45,6 +45,8 @@ for(const option of $('#body-type').querySelectorAll('option'))option.selected=o
 $('#body-type').onchange({target:{value:'male'}});assert.equal(TestStudio.lastType,'male');
 await $('#analyze').onclick();
 assert.equal(TestStudio.lastType,'male','Photo analysis must preserve the selected base');
+assert.equal(TestStudio.lastTone,'#9b6949');assert.equal($('#match-photo-tone').disabled,false);assert.equal($('#pick-photo-tone').disabled,false);
+$('#skin-color').onchange({target:{value:'#805333'}});assert.equal(TestStudio.lastTone,'#805333');
 assert.equal($('#number-chest').value,'','Missing AI measurements must not inherit sample values');
 assert.equal($('#number-shoulders').value,'42');assert.equal($('#source-chest').textContent,'Enter value');
 assert.equal($('#confirm').disabled,true);assert.equal($('#export').disabled,true);assert($('#model-status').textContent.startsWith('Draft'));
@@ -54,10 +56,11 @@ frontChest=.2;$('#framing-button').onclick();assert.equal($('#framing-dialog').o
 $('#frame-top').value='2';$('#frame-top').oninput({target:$('#frame-top')});$('#frame-bottom').value='98';$('#frame-bottom').oninput({target:$('#frame-bottom')});
 $('#apply-framing').onclick();await until(()=>!$('#analyze').disabled);
 assert.equal($('#framing-dialog').open,false);assert.equal($('#number-shoulders').value,'39.5','Marked head/feet bounds must change scale');
+assert.equal(TestStudio.lastTone,'#805333','Framing corrections must preserve a manually adjusted tone');
 assert.equal($('#confirm').disabled,false);
 $('#manual-button').onclick();assert.equal($('#number-shoulders').value,'');assert.equal($('#confirm').disabled,true);
 $('#number-shoulders').value='42';$('#number-shoulders').dispatchEvent(new window.Event('change'));$('#save-draft').onclick();
-const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.bodyType,'male');assert.equal(draft.measurements.shoulders,42);assert.equal(draft.measurements.chest,null);assert(draft.pendingFields.includes('chest'));
+const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.skinTone,'#805333');assert.equal(draft.bodyType,'male');assert.equal(draft.measurements.shoulders,42);assert.equal(draft.measurements.chest,null);assert(draft.pendingFields.includes('chest'));
 $('#body-type').onchange({target:{value:'female'}});assert.equal(TestStudio.lastType,'female');
 $('#drafts-nav').onclick();assert.equal($('#number-shoulders').value,'42');assert.equal($('#number-chest').value,'');assert.equal($('#confirm').disabled,true);
 assert.equal(TestStudio.lastType,'male','Draft restore must restore the selected base');

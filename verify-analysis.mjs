@@ -57,7 +57,7 @@ function pose(){
 }
 test('silhouette ratios preserve scale and do not copy or retain image data',()=>{
  const input=pose(),result=measurePose(input,'front');assert(Math.abs(result.chest-31/199)<1e-12);assert(Math.abs(result.shoulders-(24/199+.025))<1e-12);
- assert.equal(result.armVisible,true);assert.deepEqual(Object.keys(result).sort(),['arm','armVisible','chest','hips','inseam','quality','shoulders','waist']);
+ assert.equal(result.armVisible,true);assert.equal(result.skinTone,null);assert.deepEqual(Object.keys(result).sort(),['arm','armVisible','chest','hips','inseam','quality','shoulders','skinTone','waist']);
  assert(Math.abs(scaleMeasurements(result,180).chest/scaleMeasurements(result,150).chest-1.2)<1e-12);
 });
 test('no person and multiple people fail; edge contact requests review instead of rejecting',()=>{

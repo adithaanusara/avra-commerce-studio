@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { decodeHuman, deformHuman } from './human-shape.js?v=preview8';
+import { decodeHuman, deformHuman } from './human-shape.js?v=preview9';
+import { recolorSkinPixels } from './skin-tone.js?v=preview9';
 
 export class DetailedHuman {
  static async load(){
@@ -13,7 +14,7 @@ export class DetailedHuman {
   return new DetailedHuman(decodeHuman(metadata,binary),textures);
  }
  constructor(asset,textures){
-  this.asset=asset;this.textures=textures;this.group=new THREE.Group();this.group.name='Avra detailed human';this.type='female';
+  this.asset=asset;this.textures=textures;this.group=new THREE.Group();this.group.name='Avra detailed human';this.type='female';this.skinSources=new Map();
   this.skin=new THREE.MeshPhysicalMaterial({map:textures.get('female-skin.webp'),color:0xffffff,roughness:.78,metalness:0,clearcoat:0,specularIntensity:.35,sheen:.04,sheenColor:0xd6a68d});
   this.meshes=[];
   for(const part of asset.parts){
@@ -31,7 +32,7 @@ export class DetailedHuman {
   }
  }
  update(values,type=this.type){
-  this.type=type;const nextTexture=this.textures.get(type==='female'?'female-skin.webp':'male-skin.webp');if(this.skin.map!==nextTexture){this.skin.map=nextTexture;this.skin.needsUpdate=true;}
+  this.type=type;this.refreshSkin();
   this.bounds=deformHuman(this.asset,values,type);
   for(let k=0;k<this.asset.parts.length;k++){
    const part=this.asset.parts[k],mesh=this.meshes[k],geometry=mesh.geometry;mesh.visible=part.visibleNow;
@@ -48,5 +49,17 @@ export class DetailedHuman {
   return this.bounds;
  }
  setColor(color){this.skin.color.set(color);}
+ setSkinTone(hex){this.skinTone=hex;this.skin.color.set(0xffffff);this.refreshSkin();}
+ refreshSkin(){
+  const key=`${this.type}:${this.skinTone||'original'}`;if(this.skinKey===key)return;
+  const original=this.textures.get(this.type==='female'?'female-skin.webp':'male-skin.webp');
+  let next=original;
+  if(this.skinTone){
+   let source=this.skinSources.get(this.type);
+   if(!source){const canvas=document.createElement('canvas'),image=original.image;const ratio=Math.min(1,1024/Math.max(image.width,image.height));canvas.width=Math.round(image.width*ratio);canvas.height=Math.round(image.height*ratio);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,canvas.width,canvas.height);source={width:canvas.width,height:canvas.height,pixels:ctx.getImageData(0,0,canvas.width,canvas.height).data};this.skinSources.set(this.type,source);}
+   const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;const ctx=canvas.getContext('2d'),image=ctx.createImageData(source.width,source.height);image.data.set(recolorSkinPixels(source.pixels,this.skinTone));ctx.putImageData(image,0,0);next=new THREE.CanvasTexture(canvas);next.colorSpace=THREE.SRGBColorSpace;next.anisotropy=4;
+  }
+  this.recoloredTexture?.dispose();this.recoloredTexture=next===original?null:next;this.skin.map=next;this.skin.needsUpdate=true;this.skinKey=key;
+ }
  wireframe(on){for(const mesh of this.meshes)for(const material of Array.isArray(mesh.material)?mesh.material:[mesh.material])material.wireframe=on;}
 }

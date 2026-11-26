@@ -1,4 +1,5 @@
-import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview8';
+import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview9';
+import { estimateSkinTone } from './skin-tone.js?v=preview9';
 
 export class PhotoInputError extends Error { constructor(message){super(message);this.name='PhotoInputError';} }
 
@@ -19,7 +20,7 @@ function bodyComponent(mask,w,h,points){
 }
 
 // Return ratios relative to height, so changing height never needs another AI run.
-export function measurePose(result,view){
+export function measurePose(result,view,pixels=null){
  const fail=message=>{throw new PhotoInputError(message);};
  if(result.landmarks.length!==1)fail(result.landmarks.length?'Use a photo with only one person.':`No clear person found in the ${view} photo. Try a brighter, full-body photo.`);
  const points=result.landmarks[0],required=[11,12,23,24,27,28];
@@ -60,7 +61,7 @@ export function measurePose(result,view){
   // nearby row where that merge separates; never clamp a person's body width.
   for(const fraction of [.32,.35,.38,.42]){const candidate=widthAt(fraction,'chest');if(Number.isFinite(candidate)&&candidate<chest*.8){chest=candidate;messages.push('front: sleeves or arms overlap the upper chest line. Check the chest estimate with a tape measure.');break;}}
  }
- return {chest,waist:widthAt(.72,'waist'),hips:widthAt(1,'hips'),shoulders,arm:(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2,inseam:((points[27].y+points[28].y)/2-hip.y)*h*pxScale-.035,armVisible:Math.min(...[11,12,13,14,15,16].map(i=>points[i].visibility))>.6,quality:{messages,frame:{top:top/h,bottom:bottom/h}}};
+ return {chest,waist:widthAt(.72,'waist'),hips:widthAt(1,'hips'),shoulders,arm:(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2,inseam:((points[27].y+points[28].y)/2-hip.y)*h*pxScale-.035,armVisible:Math.min(...[11,12,13,14,15,16].map(i=>points[i].visibility))>.6,skinTone:pixels?estimateSkinTone(pixels,points,{data:mask,width:w,height:h}):null,quality:{messages,frame:{top:top/h,bottom:bottom/h}}};
 }
 export function scaleMeasurements(ratios,height){return Object.fromEntries(Object.entries(ratios).map(([key,value])=>[key,typeof value==='number'?value*height:value]));}
 

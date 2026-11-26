@@ -1,6 +1,7 @@
-import { AvatarStudio } from './avatar.js?v=preview8';
-import { PhotoAnalysis } from './analysis-client.js?v=preview8';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview8';
+import { AvatarStudio } from './avatar.js?v=preview9';
+import { PhotoAnalysis } from './analysis-client.js?v=preview9';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview9';
+import { combineSkinTones, samplePhotoTone, hexRGB } from './skin-tone.js?v=preview9';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -23,7 +24,7 @@ const specs = [
  {id:'arm',label:'Arm length',value:56,min:35,max:90},
  {id:'inseam',label:'Inseam',value:78,min:45,max:115}
 ];
-const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#ffffff',bodyType:null};
+const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#ffffff',bodyType:null,skinTone:null,skinSource:'sample',photoTone:null,photoRevision:0,toneRevision:0};
 let analysisPhase='Preparing your photos…';
 const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
 let studio,avatarReady=false;
@@ -57,6 +58,7 @@ function updateStatus(){
  $('#model-status').textContent=state.pending.size?'Draft · finish measurements':state.reviewed?'Reviewed avatar':state.mode==='sample'?'Sample avatar':state.mode==='estimated'?'Review your estimates':'Manual preview';
  $('#confirm').disabled=state.pending.size>0||state.busy||!state.bodyType;$('#export').disabled=state.pending.size>0||state.busy||!state.bodyType;$('#body-type').disabled=state.busy;
  $('#manual-button').disabled=state.busy;
+ $('#skin-color').disabled=state.busy;$('#match-photo-tone').disabled=state.busy||!state.photoTone;$('#pick-photo-tone').disabled=state.busy||!Object.values(state.photos).some(Boolean);
  for(const id of ['export-glb','export-png','export-json'])$(`#${id}`).disabled=state.pending.size>0||state.busy||!state.bodyType||(id!=='export-json'&&!avatarReady);
  $('#confirm span').textContent=state.reviewed?'Measurements confirmed':'Use these measurements';
  $('#confirm').classList.toggle('confirmed',state.reviewed);
@@ -76,13 +78,22 @@ $('#wireframe').onclick=()=>{const on=$('#wireframe').getAttribute('aria-pressed
 $('#reset-view').onclick=()=>{$('[data-view="front"]').click();studio?.resetCamera();};
 $('#zoom-in').onclick=()=>studio?.zoom(.88);$('#zoom-out').onclick=()=>studio?.zoom(1.14);
 $('#body-type').onchange=e=>{state.bodyType=['male','female'].includes(e.target.value)?e.target.value:null;state.reviewed=false;if(state.bodyType)studio?.setBodyType?.(state.bodyType);updateStatus();};
-document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{state.color=b.dataset.color;studio?.setColor(state.color);document.querySelectorAll('[data-color]').forEach(c=>{c.classList.toggle('selected',c===b);c.setAttribute('aria-pressed',c===b);});$('#finish-name').textContent=b.getAttribute('aria-label');});
+function applySkinTone(hex,source,message){
+ if(!hexRGB(hex))return;state.skinTone=hex;state.skinSource=source;state.toneRevision=state.photoRevision;state.color='#ffffff';studio?.setSkinTone?.(hex);$('#skin-color').value=hex;$('#finish-name').textContent=source==='photo'?'Photo estimate':source==='picked'?'Picked from photo':'Your adjustment';$('#skin-tone-status').textContent=message||'Tone updated. Lighting can affect the match; adjust it until it looks right.';
+}
+$('#skin-color').onchange=e=>applySkinTone(e.target.value,'manual');
+$('#match-photo-tone').onclick=()=>{if(state.photoTone)applySkinTone(state.photoTone.hex,'photo',state.photoTone.notice);};
+let toneView='front';
+function showTonePhoto(){const photo=state.photos[toneView];if(!photo)return;$('#tone-photo').src=photo.url;document.querySelectorAll('[data-tone-view]').forEach(b=>{b.disabled=!state.photos[b.dataset.toneView];b.classList.toggle('selected',b.dataset.toneView===toneView);});}
+$('#pick-photo-tone').onclick=()=>{toneView=state.photos.front?'front':'side';showTonePhoto();$('#tone-dialog').showModal();};
+document.querySelectorAll('[data-tone-view]').forEach(b=>b.onclick=()=>{toneView=b.dataset.toneView;showTonePhoto();});
+$('#tone-photo').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect(),photo=state.photos[toneView];if(!photo||!rect.width||!rect.height)return;const canvas=photo.canvas;const pixels=canvas.getContext('2d',{willReadFrequently:true}).getImageData(0,0,canvas.width,canvas.height);const picked=samplePhotoTone(pixels,(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,Math.max(2,canvas.width*.006));if(!picked){$('#tone-pick-status').textContent='Try another area of skin.';return;}applySkinTone(picked.hex,'picked');$('#tone-pick-status').textContent='Colour applied to your avatar. Click another area to compare, or select Done.';};
 document.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>$('#guide-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
 $('#confirm').onclick=()=>{if(!state.bodyType){toast('Choose your avatar base first.');$('#body-type').focus();return;}if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
 $('#export').onclick=()=>{$('#export-dialog').showModal();};
-function profile(){return {app:'Avra Avatar Studio',version:3,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,notice:'Approximate fitted human base model; not a calibrated body scan or facial reconstruction. Photos are not included.'};}
+function profile(){return {app:'Avra Avatar Studio',version:4,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,skinTone:state.skinTone,skinSource:state.skinSource,notice:'Approximate fitted human base model with editable skin-tone estimate; not a calibrated body scan or facial reconstruction. Photos are not included.'};}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 $('#export-json').onclick=()=>{download(new Blob([JSON.stringify(profile(),null,2)],{type:'application/json'}),'avra-measurements.json');toast('Measurement profile downloaded.');};
 $('#export-png').onclick=()=>{if(!studio){toast('3D preview is unavailable on this device.');return;}studio.snapshot(blob=>{if(blob){download(blob,'avra-avatar.png');toast('Studio snapshot downloaded.');}});};
@@ -95,7 +106,7 @@ $('#drafts-nav').onclick=()=>{
   for(const s of specs){const v=draft.measurements[s.id];if(pending.has(s.id)){values[s.id]=s.value;continue;}if(!Number.isFinite(v)||v<s.min||v>s.max)throw new Error('invalid');values[s.id]=v;}
   state.values=values;state.pending=pending;state.warnings=[];state.mode=['manual','estimated','sample'].includes(draft.source)?draft.source:'manual';state.reviewed=!!draft.reviewed&&!pending.size;state.edited=new Set(draft.editedFields||[]);
   state.bodyType=['male','female'].includes(draft.bodyType)?draft.bodyType:null;for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value===state.bodyType;if(state.bodyType)studio?.setBodyType?.(state.bodyType);
-  renderFields();updateStatus();studio?.update(state.values);const color=[...document.querySelectorAll('[data-color]')].find(b=>b.dataset.color===draft.finish);color?.click();toast('Saved measurement draft restored. Add photos to analyze again.');
+  renderFields();updateStatus();studio?.update(state.values);if(hexRGB(draft.skinTone||''))applySkinTone(draft.skinTone,'manual','Saved skin tone restored. You can adjust it or match new photos.');else{state.skinTone=null;state.skinSource='sample';studio?.setSkinTone?.(null);if(hexRGB(draft.finish||''))studio?.setColor(draft.finish);$('#finish-name').textContent='Original sample';$('#skin-tone-status').textContent='Analyze photos or choose a skin tone.';}toast('Saved measurement draft restored. Add photos to analyze again.');
  }catch{toast('No saved draft yet. Use Save draft to keep your measurements.');}
 };
 
@@ -107,7 +118,7 @@ async function loadPhoto(view,file){
  const url=URL.createObjectURL(file),img=new Image();
  try{await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;});if(img.width<240||img.height<400)throw new Error('Choose a larger photo (at least 240 × 400 pixels).');
   const canvas=document.createElement('canvas');const ratio=Math.min(1,1024/Math.max(img.width,img.height));canvas.width=Math.round(img.width*ratio);canvas.height=Math.round(img.height*ratio);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-  const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]={url,canvas};$(`#${view}-preview`).src=url;$(`#${view}-preview`).hidden=false;$(`#${view}-placeholder`).hidden=true;$(`[data-remove="${view}"]`).hidden=false;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('check')} Added`;
+  const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photoRevision++;state.photoTone=null;state.photos[view]={url,canvas};$(`#${view}-preview`).src=url;$(`#${view}-preview`).hidden=false;$(`#${view}-placeholder`).hidden=true;$(`[data-remove="${view}"]`).hidden=false;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('check')} Added`;
   $('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage(state.photos.front&&state.photos.side?'Photos added. Enter your height, then analyze.':'Great. Now add the other view.');
   updateStatus();
   // Prepare local AI while the user selects the second photo and enters height.
@@ -117,7 +128,7 @@ async function loadPhoto(view,file){
 ['front','side'].forEach(view=>{
  const input=$(`#${view}-file`),card=$(`#${view}-card`);input.addEventListener('change',()=>loadPhoto(view,input.files[0]));
  card.addEventListener('dragover',e=>{e.preventDefault();card.classList.add('dragging');});card.addEventListener('dragleave',()=>card.classList.remove('dragging'));card.addEventListener('drop',e=>{e.preventDefault();card.classList.remove('dragging');loadPhoto(view,e.dataTransfer.files[0]);});
- $(`[data-remove="${view}"]`).onclick=()=>{if(state.busy)return;const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]=null;input.value='';$(`#${view}-preview`).hidden=true;$(`#${view}-placeholder`).hidden=false;$(`[data-remove="${view}"]`).hidden=true;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('upload')} Add photo`;$('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage('Add both photos and your height to analyze.');updateStatus();};
+ $(`[data-remove="${view}"]`).onclick=()=>{if(state.busy)return;const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photoRevision++;state.photoTone=null;state.photos[view]=null;input.value='';$(`#${view}-preview`).hidden=true;$(`#${view}-placeholder`).hidden=false;$(`[data-remove="${view}"]`).hidden=true;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('upload')} Add photo`;$('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage('Add both photos and your height to analyze.');updateStatus();};
 });
 async function inspect(view){
  analysisPhase=`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`;
@@ -136,6 +147,8 @@ $('#analyze').onclick=async()=>{
  updateStatus();const started=performance.now();const showProgress=()=>uploadMessage(`${analysisPhase} · ${Math.floor((performance.now()-started)/1000)}s`);showProgress();const progressTimer=setInterval(showProgress,500);
  try{
   const front=await inspect('front'),side=await inspect('side');
+  state.photoTone=combineSkinTones(front.skinTone,side.skinTone);
+  if(state.photoTone){if(!['manual','picked'].includes(state.skinSource)||state.toneRevision!==state.photoRevision)applySkinTone(state.photoTone.hex,'photo',state.photoTone.notice);}else{$('#skin-tone-status').textContent='Skin tone could not be estimated reliably. The current tone is kept; use Pick from photo or choose a colour.';}
   analysisPhase='Shaping your avatar…';showProgress();await waitFrame();
   state.warnings=[...(front.quality?.messages||[]),...(side.quality?.messages||[])];
   if(side.shoulders>front.shoulders*.9)state.warnings.push('The side angle may not be 90°. Review chest, waist and hips carefully.');

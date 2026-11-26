@@ -1,5 +1,5 @@
-import { measurePose } from './pose-measurements.js?v=preview8';
-import { MaskReadbackError } from './pose-mask.js?v=preview8';
+import { measurePose } from './pose-measurements.js?v=preview9';
+import { MaskReadbackError } from './pose-mask.js?v=preview9';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';
@@ -36,7 +36,11 @@ export async function createPoseEngine(progress=()=>{},{delegate='CPU'}={}){
  progress('Starting photo analysis…');
  try{await initialize(delegate);}catch(error){if(delegate!=='GPU')throw error;progress('Preparing compatible analysis…');await initialize('CPU');}
  progress('AI ready');
- function detect(image,view){let measured;model.detect(image,result=>{measured=measurePose(result,view);});return measured;}
+ const colorCanvas=canvas();
+ function detect(image,view){
+  let pixels=null;try{const ratio=Math.min(1,512/Math.max(image.width,image.height));colorCanvas.width=Math.round(image.width*ratio);colorCanvas.height=Math.round(image.height*ratio);const ctx=colorCanvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,colorCanvas.width,colorCanvas.height);pixels=ctx.getImageData(0,0,colorCanvas.width,colorCanvas.height);}catch{/* Colour is optional; measurements still work. */}
+  let measured;model.detect(image,result=>{measured=measurePose(result,view,pixels);});return measured;
+ }
  return {async analyze(image,view){
   progress(`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`);
   try{return detect(image,view);}catch(error){

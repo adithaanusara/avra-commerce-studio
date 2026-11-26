@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DetailedHuman } from './detailed-human.js?v=preview8';
+import { DetailedHuman } from './detailed-human.js?v=preview9';
 
 export class AvatarStudio {
  constructor(container,values){
@@ -19,7 +19,7 @@ export class AvatarStudio {
   const floor=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.ShadowMaterial({opacity:.17}));floor.rotation.x=-Math.PI/2;floor.position.y=-.035;floor.receiveShadow=true;this.scene.add(floor);
   const guideMaterial=new THREE.LineDashedMaterial({color:0xb0a3c1,dashSize:.016,gapSize:.025,transparent:true,opacity:.5});this.heightLine=new THREE.Line(new THREE.BufferGeometry(),guideMaterial);this.scene.add(this.heightLine);
   this.update(values);this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(container);this.resize();
-  this.ready=DetailedHuman.load().then(model=>{this.model=model;this.scene.add(model.group);model.setColor(this.color);model.wireframe(!!this.wireframeOn);this.update(this.values);this.resize();return model;});
+  this.ready=DetailedHuman.load().then(model=>{this.model=model;this.scene.add(model.group);model.setColor(this.color);if(this.skinTone)model.setSkinTone(this.skinTone);model.wireframe(!!this.wireframeOn);this.update(this.values);this.resize();return model;});
   const animate=()=>{this.frame=requestAnimationFrame(animate);if(this.analysisBusy)return;const changed=this.controls.update();if(changed||this.needsRender){this.renderer.render(this.scene,this.camera);this.needsRender=false;}};animate();
  }
  fitDistance(){const H=this.values.height/100,fov=this.camera.fov*Math.PI/180;return Math.max(H*1.95,(this.bodyDiameter||H*.65)*.56/(Math.tan(fov/2)*(this.camera.aspect||1)));}
@@ -38,6 +38,7 @@ export class AvatarStudio {
  autoRotate(on){this.controls.autoRotate=on;this.needsRender=true;}
  wireframe(on){this.wireframeOn=on;this.model?.wireframe(on);this.needsRender=true;}
  setColor(color){this.color=color;this.model?.setColor(color);this.needsRender=true;}
+ setSkinTone(hex){this.skinTone=hex;this.color='#ffffff';this.model?.setSkinTone(hex);this.needsRender=true;}
  zoom(factor){const offset=this.camera.position.clone().sub(this.controls.target),distance=THREE.MathUtils.clamp(offset.length()*factor,this.controls.minDistance,this.controls.maxDistance);offset.setLength(distance);this.camera.position.copy(this.controls.target).add(offset);this.controls.update();this.needsRender=true;}
  snapshot(callback){if(!this.model){callback(null);return;}const ratio=this.renderer.getPixelRatio();this.renderer.setPixelRatio(Math.max(ratio,Math.min(3,2048/this.container.clientHeight)));this.renderer.render(this.scene,this.camera);this.renderer.domElement.toBlob(blob=>{this.renderer.setPixelRatio(ratio);this.needsRender=true;callback(blob);},'image/png');}
  async exportGLB(profile){
