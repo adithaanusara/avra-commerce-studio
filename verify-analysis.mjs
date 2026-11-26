@@ -62,7 +62,23 @@ test('silhouette ratios preserve scale and do not copy or retain image data',()=
 test('no person, multiple people and cropped photos still fail clearly',()=>{
  assert.throws(()=>measurePose({landmarks:[]},'front'),PhotoInputError);
  const multiple=pose();multiple.landmarks.push(multiple.landmarks[0]);assert.throws(()=>measurePose(multiple,'front'),/only one person/);
- const cropped=pose();cropped.mask[120*100]=1;assert.throws(()=>measurePose(cropped,'side'),/cropped/);
+ const cropped=pose();for(let y=0;y<20;y++)for(let x=45;x<75;x++)cropped.mask[y*120+x]=1;assert.throws(()=>measurePose(cropped,'side'),/cut off/);
+});
+
+test('isolated edge pixels and detached background patches do not reject a full body',()=>{
+ const clean=measurePose(pose(),'front'),noisy=pose();noisy.mask[120*100]=1;
+ for(let y=0;y<30;y++)for(let x=0;x<15;x++)noisy.mask[y*120+x]=1;
+ assert.deepEqual(measurePose(noisy,'front'),clean);
+});
+test('a thin segmentation strand at the edge is not a cropped body',()=>{
+ const input=pose();for(let x=0;x<46;x++)input.mask[100*120+x]=1;
+ assert.doesNotThrow(()=>measurePose(input,'front'));
+});
+test('genuine horizontal cropping and a tiny subject receive distinct framing advice',()=>{
+ const cropped=pose();for(let y=72;y<132;y++)for(let x=0;x<46;x++)cropped.mask[y*120+x]=1;
+ assert.throws(()=>measurePose(cropped,'front'),/cut off/);
+ const tiny=pose();tiny.mask.fill(0);for(let y=95;y<140;y++)for(let x=50;x<70;x++)tiny.mask[y*120+x]=1;
+ assert.throws(()=>measurePose(tiny,'front'),/too small/);
 });
 
 test('model and WASM download in parallel, persist in cache, and retry GPU on CPU',{timeout:3000},async()=>{
