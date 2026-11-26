@@ -1,6 +1,6 @@
-import { AvatarStudio } from './avatar.js?v=preview5';
-import { PhotoAnalysis } from './analysis-client.js?v=preview5';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview5';
+import { AvatarStudio } from './avatar.js?v=preview6';
+import { PhotoAnalysis } from './analysis-client.js?v=preview6';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview6';
 
 const $ = (s) => document.querySelector(s);
 const icons = {

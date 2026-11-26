@@ -1,4 +1,5 @@
-import { measurePose } from './pose-measurements.js?v=preview5';
+import { measurePose } from './pose-measurements.js?v=preview6';
+import { MaskReadbackError } from './pose-mask.js?v=preview6';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';
@@ -15,22 +16,32 @@ async function download(url,onBytes){
  }catch(error){if(error.name==='AbortError')throw new Error('AI download timed out. Check your connection and try again.');throw error;}
  finally{clearTimeout(timeout);}
 }
-export async function createPoseEngine(progress=()=>{}){
+export async function createPoseEngine(progress=()=>{},{delegate='CPU'}={}){
  progress('Preparing on-device AI…');
  const {FilesetResolver,PoseLandmarker}=await import('./vendor/vision_bundle.mjs');
  const files=await FilesetResolver.forVisionTasks(new URL('./vendor',import.meta.url).href);
  let loaded=0,lastProgress=0;const onBytes=count=>{loaded+=count;const now=Date.now();if(now-lastProgress>150){lastProgress=now;progress(`Loading AI · ${(loaded/1048576).toFixed(1)} MB ready`);}};
  // Download the two large assets together instead of waiting for WASM first.
  const [modelBytes,wasmBytes]=await Promise.all([download(asset('pose_landmarker_lite.task'),onBytes),download(files.wasmBinaryPath,onBytes)]);
- const wasmURL=URL.createObjectURL(new Blob([wasmBytes],{type:'application/wasm'}));
  const settings={runningMode:'IMAGE',numPoses:2,outputSegmentationMasks:true,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5};
  const canvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
- let model;
- try{
-  progress('Starting accelerated analysis…');
-  try{model=await PoseLandmarker.createFromOptions({...files,wasmBinaryPath:wasmURL},{...settings,canvas:canvas(),baseOptions:{modelAssetBuffer:modelBytes,delegate:'GPU'}});}
-  catch{progress('Preparing compatible analysis…');model=await PoseLandmarker.createFromOptions({...files,wasmBinaryPath:wasmURL},{...settings,canvas:canvas(),baseOptions:{modelAssetBuffer:modelBytes,delegate:'CPU'}});}
- }finally{URL.revokeObjectURL(wasmURL);}
+ let model,activeDelegate;
+ async function initialize(nextDelegate){
+  const wasmURL=URL.createObjectURL(new Blob([wasmBytes],{type:'application/wasm'}));
+  try{model=await PoseLandmarker.createFromOptions({...files,wasmBinaryPath:wasmURL},{...settings,canvas:canvas(),baseOptions:{modelAssetBuffer:modelBytes,delegate:nextDelegate}});activeDelegate=nextDelegate;}
+  finally{URL.revokeObjectURL(wasmURL);}
+ }
+ // This task consumes the full mask on the CPU. CPU inference avoids the
+ // device-dependent GPU readback path and runs in the background worker.
+ progress('Starting photo analysis…');
+ try{await initialize(delegate);}catch(error){if(delegate!=='GPU')throw error;progress('Preparing compatible analysis…');await initialize('CPU');}
  progress('AI ready');
- return {analyze(image,view){progress(`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`);let measured;model.detect(image,result=>{measured=measurePose(result,view);});return measured;},close(){model.close();}};
+ function detect(image,view){let measured;model.detect(image,result=>{measured=measurePose(result,view);});return measured;}
+ return {async analyze(image,view){
+  progress(`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`);
+  try{return detect(image,view);}catch(error){
+   if(!(error instanceof MaskReadbackError)||activeDelegate!=='GPU')throw error;
+   progress('Retrying the outline in compatible mode…');model.close();await initialize('CPU');return detect(image,view);
+  }
+ },close(){model.close();}};
 }

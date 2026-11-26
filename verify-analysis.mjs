@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhotoAnalysis } from './dist/analysis-client.js';
 import { measurePose, scaleMeasurements, adjustPhotoFrame, PhotoInputError } from './dist/pose-measurements.js';
-import fs from 'node:fs/promises';
+import { readPoseMask, MaskReadbackError } from './dist/pose-mask.js';
+import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -92,7 +93,7 @@ test('manual head and feet lines adjust scale without changing landmark offsets'
  for(const invalid of [{top:.9,bottom:1},{top:-.1,bottom:.8},{top:0,bottom:1.1},{top:NaN,bottom:.9}])assert.throws(()=>adjustPhotoFrame(base,invalid),PhotoInputError);
 });
 test('unclear masks and non-finite landmarks still fail instead of producing measurements',()=>{
- const empty=pose();empty.mask.fill(0);assert.throws(()=>measurePose(empty,'front'),/outline is unclear/);
+ const empty=pose();empty.mask.fill(0);assert.throws(()=>measurePose(empty,'front'),error=>error.name==='MaskReadbackError'&&error.kind==='runtime');
  const invalid=pose();invalid.landmarks[0][11].x=NaN;assert.throws(()=>measurePose(invalid,'front'),/landmarks could not be read/);
 });
 test('an unreadable circumference stays missing without discarding usable landmarks',()=>{
@@ -100,9 +101,29 @@ test('an unreadable circumference stays missing without discarding usable landma
  const result=measurePose(input,'front');assert.equal(result.chest,null);assert(Number.isFinite(result.arm));assert(result.quality.messages.some(s=>s.includes('chest outline is unclear')));
  assert.equal(adjustPhotoFrame(result,{top:.05,bottom:.95}).chest,null);
 });
+test('joined upper arms do not inflate the chest when a nearby torso row separates',()=>{
+ const input=pose();for(let y=85;y<94;y++)for(let x=20;x<100;x++)input.mask[y*120+x]=1;
+ const result=measurePose(input,'front');assert(Math.abs(result.chest-31/199)<1e-12);assert(result.quality.messages.some(s=>s.includes('arms overlap')));
+});
 
-test('model and WASM download in parallel, persist in cache, and retry GPU on CPU',{timeout:3000},async()=>{
- const storage=new Map(),network=[],delegates=[];let release;
+test('empty GPU red-channel readback is recovered through RGBA and GL state is restored',()=>{
+ const input=pose(),restored=[],readBinding={},drawBinding={};let deleted=0;
+ const gl={READ_FRAMEBUFFER_BINDING:1,DRAW_FRAMEBUFFER_BINDING:2,READ_FRAMEBUFFER:3,DRAW_FRAMEBUFFER:4,FRAMEBUFFER:5,COLOR_ATTACHMENT0:6,TEXTURE_2D:7,FRAMEBUFFER_COMPLETE:8,NO_ERROR:0,RGBA:9,FLOAT:10,
+  getParameter:key=>key===1?readBinding:drawBinding,createFramebuffer:()=>({}),bindFramebuffer:(kind,value)=>restored.push([kind,value]),framebufferTexture2D(){},checkFramebufferStatus:()=>8,getError:()=>0,
+  readPixels(x,y,w,h,format,type,out){assert.equal(format,9);for(let i=0;i<input.mask.length;i++)out[i*4]=input.mask[i];},deleteFramebuffer(){deleted++;}
+ };
+ const mask={width:120,height:240,getAsFloat32Array:()=>new Float32Array(120*240),hasWebGLTexture:()=>true,getAsWebGLTexture:()=>({}),canvas:{getContext:()=>gl}};
+ assert.deepEqual(readPoseMask(mask),input.mask);assert.equal(deleted,1);assert.deepEqual(restored.slice(-2),[[3,readBinding],[4,drawBinding]]);
+ assert.doesNotThrow(()=>measurePose({...input,segmentationMasks:[mask]},'front'));
+});
+test('unusable mask buffers are runtime failures, not photo-framing failures',()=>{
+ for(const values of [new Float32Array(4),new Float32Array(120*240),new Float32Array(120*240).fill(NaN)]){
+  assert.throws(()=>readPoseMask({width:120,height:240,getAsFloat32Array:()=>values}),MaskReadbackError);
+ }
+});
+
+test('parallel cached downloads, CPU default, GPU-init fallback and empty-mask CPU retry',{timeout:3000},async()=>{
+ const storage=new Map(),network=[],delegates=[];let release,failGPU=true;
  const bothStarted=new Promise(resolve=>release=resolve);
  const cache={async match(url){return storage.get(url)?.clone();},async put(url,response){storage.set(url,new Response(await response.arrayBuffer()));}};
  const context=vm.createContext({URL,Blob,Uint8Array,AbortController,setTimeout,clearTimeout,Date,Error,OffscreenCanvas:class{},caches:{open:async()=>cache},fetch:async url=>{
@@ -112,17 +133,19 @@ test('model and WASM download in parallel, persist in cache, and retry GPU on CP
  const modules=new Map();
  const mockVision=new vm.SyntheticModule(['FilesetResolver','PoseLandmarker'],function(){
   this.setExport('FilesetResolver',{forVisionTasks:async root=>({wasmLoaderPath:`${root}/vision_wasm_internal.js`,wasmBinaryPath:`${root}/vision_wasm_internal.wasm`})});
-  this.setExport('PoseLandmarker',{createFromOptions:async(files,options)=>{delegates.push(options.baseOptions.delegate);assert(files.wasmBinaryPath.startsWith('blob:'));assert.equal(options.baseOptions.modelAssetBuffer.byteLength,4);if(options.baseOptions.delegate==='GPU')throw new Error('GPU unavailable');return {detect(){},close(){}};}});
+  this.setExport('PoseLandmarker',{createFromOptions:async(files,options)=>{const delegate=options.baseOptions.delegate;delegates.push(delegate);assert(files.wasmBinaryPath.startsWith('blob:'));assert.equal(options.baseOptions.modelAssetBuffer.byteLength,4);if(delegate==='GPU'&&failGPU)throw new Error('GPU unavailable');return {detect(image,callback){const input=pose();if(delegate==='GPU')input.mask.fill(0);callback(input);},close(){}};}});
  },{context});
  await mockVision.link(()=>{});await mockVision.evaluate();
  async function load(file){
   file=path.resolve(file.split('?')[0]);if(modules.has(file))return modules.get(file);
-  const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file,initializeImportMeta(meta){meta.url=pathToFileURL(file).href;},importModuleDynamically:async spec=>{assert.equal(spec,'./vendor/vision_bundle.mjs');return mockVision;}});modules.set(file,m);await m.link((name,parent)=>load(path.resolve(path.dirname(parent.identifier),name)));return m;
+  const m=new vm.SourceTextModule(readFileSync(file,'utf8'),{context,identifier:file,initializeImportMeta(meta){meta.url=pathToFileURL(file).href;},importModuleDynamically:async spec=>{assert.equal(spec,'./vendor/vision_bundle.mjs');return mockVision;}});modules.set(file,m);await m.link((name,parent)=>load(path.resolve(path.dirname(parent.identifier),name)));return m;
  }
  const module=await load('dist/pose-engine.js');await module.evaluate();const stages=[];
  const first=await module.namespace.createPoseEngine(s=>stages.push(s));first.close();
- assert.equal(network.length,2);assert.deepEqual(delegates,['GPU','CPU']);assert(stages.some(s=>s.includes('MB ready')));
+ assert.equal(network.length,2);assert.deepEqual(delegates,['CPU']);assert(stages.some(s=>s.includes('MB ready')));
  // Allow asynchronous Cache.put response bodies to finish, then simulate reopening.
  for(let i=0;i<30&&storage.size<2;i++)await new Promise(r=>setTimeout(r,5));assert.equal(storage.size,2);
- const second=await module.namespace.createPoseEngine();second.close();assert.equal(network.length,2,'Cached AI assets must not download again');
+ const second=await module.namespace.createPoseEngine(()=>{},{delegate:'GPU'});second.close();assert.deepEqual(delegates,['CPU','GPU','CPU']);assert.equal(network.length,2,'Cached AI assets must not download again');
+ failGPU=false;const retryStages=[];const third=await module.namespace.createPoseEngine(s=>retryStages.push(s),{delegate:'GPU'});const measured=await third.analyze({},'front');third.close();
+ assert(measured.chest>0);assert(retryStages.some(s=>s.includes('Retrying the outline')));assert.deepEqual(delegates,['CPU','GPU','CPU','GPU','CPU']);assert.equal(network.length,2);
 });

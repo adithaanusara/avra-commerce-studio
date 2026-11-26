@@ -1,3 +1,5 @@
+import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview6';
+
 export class PhotoInputError extends Error { constructor(message){super(message);this.name='PhotoInputError';} }
 
 function bodyComponent(mask,w,h,points){
@@ -26,13 +28,13 @@ export function measurePose(result,view){
  if(required.some(i=>points[i].y<.01||points[i].y>.99)||Math.max(points[27].visibility,points[28].visibility)<.4)messages.push(`${view}: AI is unsure about the feet. Check the head and feet lines before using these estimates.`);
  const m=result.segmentationMasks?.[0];if(!m)fail('The body silhouette could not be read. Try another photo.');
  // Consume the mask inside MediaPipe's callback; no full-resolution mask copy.
- const mask=m.getAsFloat32Array(),w=m.width,h=m.height;
+ const mask=readPoseMask(m),w=m.width,h=m.height;
  const component=bodyComponent(mask,w,h,points);
  let top=h,bottom=0,topContact=0,bottomContact=0,leftContact=0,rightContact=0;
  for(let y=0;y<h;y++){let count=0;for(let x=0;x<w;x++){
   const i=y*w+x;if(component[i]&&mask[i]>.65){count++;if(y<2)topContact++;if(y>=h-2)bottomContact++;if(x<2)leftContact++;if(x>=w-2)rightContact++;}
  }if(count>Math.max(2,w*.005)){top=Math.min(top,y);bottom=y;}}
- if(bottom<=top)fail(`The ${view} body outline is unclear. Try even lighting and a plain background.`);
+ if(bottom<=top)throw new MaskReadbackError('The body outline did not line up with the detected pose. Compatible analysis is needed on this device.');
  // Edge contact can also come from shadows, clothing or a body that fills the
  // frame. Let the person review the detected bounds instead of declaring a crop.
  if(topContact>Math.max(8,w*.06)||bottomContact>Math.max(8,w*.06)||leftContact>Math.max(8,h*.06)||rightContact>Math.max(8,h*.06))messages.push(`${view}: the outline reaches the photo edge. Check the head and feet lines; this does not necessarily mean the photo is cropped.`);
@@ -51,7 +53,14 @@ export function measurePose(result,view){
   return widths.sort((a,b)=>a-b)[Math.floor(widths.length/2)];
  };
  const dist=(a,b)=>Math.hypot((points[a].x-points[b].x)*w,(points[a].y-points[b].y)*h)*pxScale;
- return {chest:widthAt(.27,'chest'),waist:widthAt(.72,'waist'),hips:widthAt(1,'hips'),shoulders:dist(11,12)+.025,arm:(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2,inseam:((points[27].y+points[28].y)/2-hip.y)*h*pxScale-.035,armVisible:Math.min(...[11,12,13,14,15,16].map(i=>points[i].visibility))>.6,quality:{messages,frame:{top:top/h,bottom:bottom/h}}};
+ const shoulders=dist(11,12)+.025;
+ let chest=widthAt(.27,'chest');
+ if(view==='front'&&Number.isFinite(chest)&&chest>shoulders*1.12){
+  // Upper arms and sleeves can merge into the chest silhouette. Find the first
+  // nearby row where that merge separates; never clamp a person's body width.
+  for(const fraction of [.32,.35,.38,.42]){const candidate=widthAt(fraction,'chest');if(Number.isFinite(candidate)&&candidate<chest*.8){chest=candidate;messages.push('front: sleeves or arms overlap the upper chest line. Check the chest estimate with a tape measure.');break;}}
+ }
+ return {chest,waist:widthAt(.72,'waist'),hips:widthAt(1,'hips'),shoulders,arm:(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2,inseam:((points[27].y+points[28].y)/2-hip.y)*h*pxScale-.035,armVisible:Math.min(...[11,12,13,14,15,16].map(i=>points[i].visibility))>.6,quality:{messages,frame:{top:top/h,bottom:bottom/h}}};
 }
 export function scaleMeasurements(ratios,height){return Object.fromEntries(Object.entries(ratios).map(([key,value])=>[key,typeof value==='number'?value*height:value]));}
 
