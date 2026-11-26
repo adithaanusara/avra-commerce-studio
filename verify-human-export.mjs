@@ -24,6 +24,11 @@ const meta=JSON.parse(await fs.readFile('dist/assets/human/human.json','utf8')),
 const textures=new Map();
 for(const name of new Set(meta.parts.flatMap(p=>typeof p.texture==='string'?[p.texture]:Object.values(p.texture)))){const texture=new THREE.Texture(await loadImage(path.resolve('dist/assets/human',name)));texture.colorSpace=THREE.SRGBColorSpace;textures.set(name,texture);}
 const model=new DetailedHuman(decodeHuman(meta,file.buffer.slice(file.byteOffset,file.byteOffset+file.byteLength)),textures);
+const eyes=model.meshes.find(mesh=>mesh.name==='eyes');
+assert.equal(eyes.material.alphaTest,.5,'Transparent cornea texels must not cover the iris');
+assert.equal(eyes.customDepthMaterial.alphaTest,.5,'Eye shadows must respect the same mask');
+const eyeImage=textures.get('eyes.webp').image,eyeCanvas=createCanvas(eyeImage.width,eyeImage.height),eyeContext=eyeCanvas.getContext('2d');eyeContext.drawImage(eyeImage,0,0);
+assert.equal(eyeContext.getImageData(Math.round(eyeImage.width*.928),Math.round(eyeImage.height*.928),1,1).data[3],0,'Real eye atlas has a transparent shell region');
 const studio=Object.create(avatar.namespace.AvatarStudio.prototype);studio.model=model;studio.ready=Promise.resolve(model);
 const values={height:170,shoulders:38,chest:88,waist:68,hips:94,arm:56,inseam:78};
 await fs.mkdir('output',{recursive:true});
@@ -34,6 +39,8 @@ for(const type of ['female','male']){
  const json=JSON.parse(new TextDecoder().decode(new Uint8Array(binary,20,view.getUint32(12,true))));
  assert.equal(json.meshes.length,5,'Export only the five visible detailed body parts');assert.equal(json.images.length,5,'Embed skin, eyes, brows, lashes and selected hair');
  assert(json.images.every(image=>image.bufferView!==undefined&&image.mimeType==='image/png'));
+ const eyeNode=json.nodes.find(node=>node.name==='eyes'),eyeMaterial=json.materials[json.meshes[eyeNode.mesh].primitives[0].material];
+ assert.equal(eyeMaterial.alphaMode,'MASK','Export must preserve the visible iris');assert.equal(eyeMaterial.alphaCutoff,.5);
  const filename=`output/avra-${type}-detailed.glb`;await fs.writeFile(filename,Buffer.from(binary));console.log(JSON.stringify({type,bytes:binary.byteLength,meshes:json.meshes.length,embeddedTextures:json.images.length,filename}));
 }
 console.log('PASS: complete female and male GLB exports with actual optimized textures embedded.');

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DetailedHuman } from './detailed-human.js?v=preview7';
+import { DetailedHuman } from './detailed-human.js?v=preview8';
 
 export class AvatarStudio {
  constructor(container,values){

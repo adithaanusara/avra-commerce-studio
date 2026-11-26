@@ -15,7 +15,7 @@ const originalCreate=document.createElement.bind(document);
 document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=image.src.includes('front')?'front':'side';}});return el;};
 class TestImage{constructor(){this.width=600;this.height=1000;}set src(value){this._src=value;queueMicrotask(()=>this.onload());}get src(){return this._src;}}
 class TestURL extends URL{static createObjectURL(file){return `blob:${file.name}`;}static revokeObjectURL(){}}
-class TestStudio{update(){}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
+class TestStudio{update(){}setBodyType(type){TestStudio.lastType=type;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
 let frontChest=null;
 const common={arm:.337,inseam:.457,armVisible:true};
 class TestAnalysis{
@@ -38,6 +38,13 @@ assert.equal($('#framing-button').disabled,true);
 for(const view of ['front','side']){const input=$(`#${view}-file`);input.files=[{name:`${view}.jpg`,type:'image/jpeg',size:10000}];input.dispatchEvent(new window.Event('change'));await until(()=>$(`#${view}-preview`).hidden===false);}
 assert.equal($('#photo-count').textContent,'2 / 2');assert.equal($('#framing-button').disabled,false);
 $('#reference-height').value='175';await $('#analyze').onclick();
+assert($('#upload-status').textContent.includes('Choose Masculine or Feminine'),'Analysis must require an explicit avatar base');
+assert.equal($('#confirm').disabled,true);
+assert($('#body-type').closest('.photos-panel'),'Base selection must be visible in the upload panel');
+for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value==='male';
+$('#body-type').onchange({target:{value:'male'}});assert.equal(TestStudio.lastType,'male');
+await $('#analyze').onclick();
+assert.equal(TestStudio.lastType,'male','Photo analysis must preserve the selected base');
 assert.equal($('#number-chest').value,'','Missing AI measurements must not inherit sample values');
 assert.equal($('#number-shoulders').value,'42');assert.equal($('#source-chest').textContent,'Enter value');
 assert.equal($('#confirm').disabled,true);assert.equal($('#export').disabled,true);assert($('#model-status').textContent.startsWith('Draft'));
@@ -50,7 +57,9 @@ assert.equal($('#framing-dialog').open,false);assert.equal($('#number-shoulders'
 assert.equal($('#confirm').disabled,false);
 $('#manual-button').onclick();assert.equal($('#number-shoulders').value,'');assert.equal($('#confirm').disabled,true);
 $('#number-shoulders').value='42';$('#number-shoulders').dispatchEvent(new window.Event('change'));$('#save-draft').onclick();
-const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.measurements.shoulders,42);assert.equal(draft.measurements.chest,null);assert(draft.pendingFields.includes('chest'));
+const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.bodyType,'male');assert.equal(draft.measurements.shoulders,42);assert.equal(draft.measurements.chest,null);assert(draft.pendingFields.includes('chest'));
+$('#body-type').onchange({target:{value:'female'}});assert.equal(TestStudio.lastType,'female');
 $('#drafts-nav').onclick();assert.equal($('#number-shoulders').value,'42');assert.equal($('#number-chest').value,'');assert.equal($('#confirm').disabled,true);
+assert.equal(TestStudio.lastType,'male','Draft restore must restore the selected base');
 await delay(120);
 console.log('PASS: app startup, photo inputs, partial results, missing-value guards, framing corrections and partial draft restore.');

@@ -1,6 +1,6 @@
-import { AvatarStudio } from './avatar.js?v=preview7';
-import { PhotoAnalysis } from './analysis-client.js?v=preview7';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview7';
+import { AvatarStudio } from './avatar.js?v=preview8';
+import { PhotoAnalysis } from './analysis-client.js?v=preview8';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview8';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -23,7 +23,7 @@ const specs = [
  {id:'arm',label:'Arm length',value:56,min:35,max:90},
  {id:'inseam',label:'Inseam',value:78,min:45,max:115}
 ];
-const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#ffffff',bodyType:'female'};
+const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#ffffff',bodyType:null};
 let analysisPhase='Preparing your photos…';
 const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
 let studio,avatarReady=false;
@@ -55,9 +55,9 @@ function updateStatus(){
  $('#height-label').innerHTML=`${displayValue(state.values.height)} <small>${state.unit}</small>`;
  $('#shoulder-label').innerHTML=`${displayValue(state.values.shoulders)} ${state.unit} <small>shoulders</small>`;
  $('#model-status').textContent=state.pending.size?'Draft · finish measurements':state.reviewed?'Reviewed avatar':state.mode==='sample'?'Sample avatar':state.mode==='estimated'?'Review your estimates':'Manual preview';
- $('#confirm').disabled=state.pending.size>0||state.busy;$('#export').disabled=state.pending.size>0||state.busy;
+ $('#confirm').disabled=state.pending.size>0||state.busy||!state.bodyType;$('#export').disabled=state.pending.size>0||state.busy||!state.bodyType;$('#body-type').disabled=state.busy;
  $('#manual-button').disabled=state.busy;
- for(const id of ['export-glb','export-png','export-json'])$(`#${id}`).disabled=state.pending.size>0||state.busy||(id!=='export-json'&&!avatarReady);
+ for(const id of ['export-glb','export-png','export-json'])$(`#${id}`).disabled=state.pending.size>0||state.busy||!state.bodyType||(id!=='export-json'&&!avatarReady);
  $('#confirm span').textContent=state.reviewed?'Measurements confirmed':'Use these measurements';
  $('#confirm').classList.toggle('confirmed',state.reviewed);
  $('#measure-copy').textContent=state.mode==='estimated'?'Photo estimates are ready. Check every value.':state.mode==='manual'?'Your proportions, adjusted by you.':'Explore the sample, or upload your photos.';
@@ -75,12 +75,12 @@ $('#rotate').onclick=()=>{const on=$('#rotate').getAttribute('aria-pressed')!=='
 $('#wireframe').onclick=()=>{const on=$('#wireframe').getAttribute('aria-pressed')!=='true';$('#wireframe').setAttribute('aria-pressed',on);studio?.wireframe(on);};
 $('#reset-view').onclick=()=>{$('[data-view="front"]').click();studio?.resetCamera();};
 $('#zoom-in').onclick=()=>studio?.zoom(.88);$('#zoom-out').onclick=()=>studio?.zoom(1.14);
-$('#body-type').onchange=e=>{state.bodyType=e.target.value;studio?.setBodyType?.(state.bodyType);};
+$('#body-type').onchange=e=>{state.bodyType=['male','female'].includes(e.target.value)?e.target.value:null;state.reviewed=false;if(state.bodyType)studio?.setBodyType?.(state.bodyType);updateStatus();};
 document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{state.color=b.dataset.color;studio?.setColor(state.color);document.querySelectorAll('[data-color]').forEach(c=>{c.classList.toggle('selected',c===b);c.setAttribute('aria-pressed',c===b);});$('#finish-name').textContent=b.getAttribute('aria-label');});
 document.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>$('#guide-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-$('#confirm').onclick=()=>{if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
+$('#confirm').onclick=()=>{if(!state.bodyType){toast('Choose your avatar base first.');$('#body-type').focus();return;}if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
 $('#export').onclick=()=>{$('#export-dialog').showModal();};
 function profile(){return {app:'Avra Avatar Studio',version:3,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,notice:'Approximate fitted human base model; not a calibrated body scan or facial reconstruction. Photos are not included.'};}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
@@ -94,7 +94,7 @@ $('#drafts-nav').onclick=()=>{
   const pending=new Set((draft.pendingFields||[]).filter(id=>specs.some(s=>s.id===id))),values={};
   for(const s of specs){const v=draft.measurements[s.id];if(pending.has(s.id)){values[s.id]=s.value;continue;}if(!Number.isFinite(v)||v<s.min||v>s.max)throw new Error('invalid');values[s.id]=v;}
   state.values=values;state.pending=pending;state.warnings=[];state.mode=['manual','estimated','sample'].includes(draft.source)?draft.source:'manual';state.reviewed=!!draft.reviewed&&!pending.size;state.edited=new Set(draft.editedFields||[]);
-  state.bodyType=draft.bodyType==='male'?'male':'female';for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value===state.bodyType;studio?.setBodyType?.(state.bodyType);
+  state.bodyType=['male','female'].includes(draft.bodyType)?draft.bodyType:null;for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value===state.bodyType;if(state.bodyType)studio?.setBodyType?.(state.bodyType);
   renderFields();updateStatus();studio?.update(state.values);const color=[...document.querySelectorAll('[data-color]')].find(b=>b.dataset.color===draft.finish);color?.click();toast('Saved measurement draft restored. Add photos to analyze again.');
  }catch{toast('No saved draft yet. Use Save draft to keep your measurements.');}
 };
@@ -130,6 +130,7 @@ function ellipseCircumference(width,depth){if(!Number.isFinite(width)||!Number.i
 $('#analyze').onclick=async()=>{
  if(state.busy)return;
  if(!state.photos.front||!state.photos.side){uploadMessage('Add one front photo and one side photo first.',true);return;}
+ if(!state.bodyType){uploadMessage('Choose Masculine or Feminine above your photos first.',true);$('#body-type').focus();return;}
  const height=+$('#reference-height').value;if(!height||height<120||height>230){uploadMessage('Enter your height between 120 and 230 cm.',true);$('#reference-height').focus();return;}
  state.referenceHeight=height;state.busy=true;analysisPhase='Preparing your photos…';studio?.setAnalysisBusy(true);$('#analyze').disabled=true;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=true);$('#analyze span').textContent='Analyzing your photos…';$('#analyze .icon').classList.add('spinning');
  updateStatus();const started=performance.now();const showProgress=()=>uploadMessage(`${analysisPhase} · ${Math.floor((performance.now()-started)/1000)}s`);showProgress();const progressTimer=setInterval(showProgress,500);

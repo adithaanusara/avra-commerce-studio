@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { decodeHuman, deformHuman } from './human-shape.js?v=preview7';
+import { decodeHuman, deformHuman } from './human-shape.js?v=preview8';
 
 export class DetailedHuman {
  static async load(){
@@ -14,17 +14,19 @@ export class DetailedHuman {
  }
  constructor(asset,textures){
   this.asset=asset;this.textures=textures;this.group=new THREE.Group();this.group.name='Avra detailed human';this.type='female';
-  this.skin=new THREE.MeshPhysicalMaterial({map:textures.get('female-skin.webp'),color:0xffffff,roughness:.6,metalness:0,clearcoat:.025,sheen:.08,sheenColor:0xd6a68d});
+  this.skin=new THREE.MeshPhysicalMaterial({map:textures.get('female-skin.webp'),color:0xffffff,roughness:.78,metalness:0,clearcoat:0,specularIntensity:.35,sheen:.04,sheenColor:0xd6a68d});
   this.meshes=[];
   for(const part of asset.parts){
    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.BufferAttribute(part.position,3));geometry.setAttribute('uv',new THREE.BufferAttribute(part.uv,2));
    const isBody=part.name==='body';geometry.setIndex(new THREE.BufferAttribute(isBody?part.femaleIndex:part.index,1));
    let material;
    if(isBody){material=this.skin;geometry.addGroup(0,part.femaleIndex.length,0);}
-   else if(part.name==='eyes')material=new THREE.MeshPhysicalMaterial({map:textures.get(part.texture),roughness:.2,clearcoat:.8,clearcoatRoughness:.12});
+   // The eye atlas includes a transparent cornea shell. Respect its alpha so
+   // the blue RGB values underneath transparent pixels cannot cover the iris.
+   else if(part.name==='eyes')material=new THREE.MeshPhysicalMaterial({map:textures.get(part.texture),alphaTest:.5,roughness:.32,clearcoat:.15,clearcoatRoughness:.18,specularIntensity:.5});
    else material=new THREE.MeshStandardMaterial({map:textures.get(part.texture),roughness:part.name.includes('hair')||part.name==='ponytail'?.76:.9,side:THREE.DoubleSide,alphaTest:.38,alphaToCoverage:true});
    const mesh=new THREE.Mesh(geometry,material);mesh.name=part.name;mesh.castShadow=true;mesh.receiveShadow=true;
-   if(!isBody&&part.name!=='eyes')mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:textures.get(part.texture),alphaTest:.38,side:THREE.DoubleSide});
+   if(!isBody)mesh.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:textures.get(part.texture),alphaTest:material.alphaTest,side:part.name==='eyes'?THREE.FrontSide:THREE.DoubleSide});
    part.normalCache=new Float32Array((Math.max(...part.weld)+1)*3);this.group.add(mesh);this.meshes.push(mesh);
   }
  }
