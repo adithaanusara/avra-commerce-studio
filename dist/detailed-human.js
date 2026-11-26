@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { decodeHuman, deformHuman } from './human-shape.js?v=preview9';
-import { recolorSkinPixels } from './skin-tone.js?v=preview9';
+import { decodeHuman, deformHuman } from './human-shape.js?v=preview10';
+import { recolorSkinPixels } from './skin-tone.js?v=preview10';
+import { decodeFaceMap, projectFacePixels, fitFaceOffsets } from './face-fit.js?v=preview10';
 
 export class DetailedHuman {
  static async load(){
@@ -33,9 +34,9 @@ export class DetailedHuman {
  }
  update(values,type=this.type){
   this.type=type;this.refreshSkin();
-  this.bounds=deformHuman(this.asset,values,type);
+  this.bounds=deformHuman(this.asset,values,type,this.face?.shape);
   for(let k=0;k<this.asset.parts.length;k++){
-   const part=this.asset.parts[k],mesh=this.meshes[k],geometry=mesh.geometry;mesh.visible=part.visibleNow;
+   const part=this.asset.parts[k],mesh=this.meshes[k],geometry=mesh.geometry;mesh.visible=part.visibleNow&&!(this.face&&part.name==='brows');
    if(part.name==='body'){
     geometry.setIndex(new THREE.BufferAttribute(part[type+'Index'],1));geometry.clearGroups();geometry.addGroup(0,part[type+'Index'].length,0);
    }
@@ -50,14 +51,19 @@ export class DetailedHuman {
  }
  setColor(color){this.skin.color.set(color);}
  setSkinTone(hex){this.skinTone=hex;this.skin.color.set(0xffffff);this.refreshSkin();}
+ static async loadFaceMap(type){
+  const root=new URL('./assets/human/',import.meta.url);const [metaResponse,dataResponse]=await Promise.all([fetch(new URL(`face-${type}.json`,root)),fetch(new URL(`face-${type}.bin`,root))]);
+  if(!metaResponse.ok||!dataResponse.ok)throw new Error('Face fitting files could not load. Check your connection and retry.');return decodeFaceMap(await metaResponse.json(),await dataResponse.arrayBuffer());
+ }
+ setFace(face){this.face=face;if(face)face.shape={width:1,height:1,offsets:fitFaceOffsets(this.asset,this.type,face.map.reference,face.landmarks,face.portrait.width,face.portrait.height)};this.faceRevision=(this.faceRevision||0)+1;this.skinKey=null;this.refreshSkin();}
  refreshSkin(){
-  const key=`${this.type}:${this.skinTone||'original'}`;if(this.skinKey===key)return;
+  const key=`${this.type}:${this.skinTone||'original'}:${this.faceRevision||0}`;if(this.skinKey===key)return;
   const original=this.textures.get(this.type==='female'?'female-skin.webp':'male-skin.webp');
   let next=original;
-  if(this.skinTone){
-   let source=this.skinSources.get(this.type);
-   if(!source){const canvas=document.createElement('canvas'),image=original.image;const ratio=Math.min(1,1024/Math.max(image.width,image.height));canvas.width=Math.round(image.width*ratio);canvas.height=Math.round(image.height*ratio);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,canvas.width,canvas.height);source={width:canvas.width,height:canvas.height,pixels:ctx.getImageData(0,0,canvas.width,canvas.height).data};this.skinSources.set(this.type,source);}
-   const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;const ctx=canvas.getContext('2d'),image=ctx.createImageData(source.width,source.height);image.data.set(recolorSkinPixels(source.pixels,this.skinTone));ctx.putImageData(image,0,0);next=new THREE.CanvasTexture(canvas);next.colorSpace=THREE.SRGBColorSpace;next.anisotropy=4;
+  if(this.skinTone||this.face){
+   const cacheKey=this.face?`${this.type}:face`:this.type;let source=this.skinSources.get(cacheKey);
+   if(!source){const canvas=document.createElement('canvas'),image=original.image;const ratio=Math.min(1,(this.face?2048:1024)/Math.max(image.width,image.height));canvas.width=Math.round(image.width*ratio);canvas.height=Math.round(image.height*ratio);const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,canvas.width,canvas.height);source={width:canvas.width,height:canvas.height,pixels:ctx.getImageData(0,0,canvas.width,canvas.height).data};this.skinSources.set(cacheKey,source);}
+   const canvas=document.createElement('canvas');canvas.width=source.width;canvas.height=source.height;const ctx=canvas.getContext('2d'),image=ctx.createImageData(source.width,source.height);let pixels=this.skinTone?recolorSkinPixels(source.pixels,this.skinTone):new Uint8ClampedArray(source.pixels);if(this.face)pixels=projectFacePixels(pixels,source.width,this.face.map,this.face.portrait,this.face.landmarks,this.face.strength);image.data.set(pixels);ctx.putImageData(image,0,0);next=new THREE.CanvasTexture(canvas);next.colorSpace=THREE.SRGBColorSpace;next.anisotropy=4;
   }
   this.recoloredTexture?.dispose();this.recoloredTexture=next===original?null:next;this.skin.map=next;this.skin.needsUpdate=true;this.skinKey=key;
  }

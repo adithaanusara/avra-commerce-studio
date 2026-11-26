@@ -1,5 +1,5 @@
-import { measurePose } from './pose-measurements.js?v=preview9';
-import { MaskReadbackError } from './pose-mask.js?v=preview9';
+import { measurePose } from './pose-measurements.js?v=preview10';
+import { MaskReadbackError } from './pose-mask.js?v=preview10';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';

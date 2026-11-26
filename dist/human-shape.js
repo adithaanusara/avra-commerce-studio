@@ -22,7 +22,7 @@ function matrix(start,end,newStart,newEnd,radius){
 }
 function translateScale(origin,target,scale){return new Float64Array([scale,0,0,target[0]-origin[0]*scale,0,scale,0,target[1]-origin[1]*scale,0,0,scale,target[2]-origin[2]*scale]);}
 
-export function deformHuman(asset,measurements,type='female'){
+export function deformHuman(asset,measurements,type='female',faceShape=null){
  const model=asset.models[type],base=model.base,joints=model.joints,lv=model.levels,H=measurements.height/100,S=H/model.height;
  const hipScale=measurements.hips/100/base.hip,waistScale=measurements.waist/100/base.waist,chestScale=measurements.chest/100/base.chest,shoulderScale=measurements.shoulders/100/base.shoulders;
  const oldHipY=(joints['hip.L'][1]+joints['hip.R'][1])*.5,ankleY=(joints['ankle.L'][1]+joints['ankle.R'][1])*.5*S;
@@ -33,6 +33,7 @@ export function deformHuman(asset,measurements,type='female'){
  const centerHipZ=(joints['hip.L'][2]+joints['hip.R'][2])*.5,centerShoulderZ=(joints['shoulder.L'][2]+joints['shoulder.R'][2])*.5;
  function torso(x,y,z){const center=curve(y,[[oldHipY,centerHipZ],[lv.shoulder,centerShoulderZ]],false);return [x*curve(y,xNodes),curve(y,yNodes,false),(z-center)*curve(y,zNodes)+center*S];}
  const transforms=Array(14);transforms[1]=translateScale([0,0,0],[0,0,0],S);
+ if(faceShape){const width=clamp(faceShape.width,.92,1.08),height=clamp(faceShape.height,.94,1.06);transforms[1][0]=S*width;transforms[1][5]=S*height;transforms[1][7]=H*(1-height);}
  for(const [side,offset,sign]of [['L',0,1],['R',3,-1]]){
   const shoulder=joints[`shoulder.${side}`],elbow=joints[`elbow.${side}`],wrist=joints[`wrist.${side}`];
   const upperLength=Math.hypot(...sub(elbow,shoulder)),lowerLength=Math.hypot(...sub(wrist,elbow)),armLength=measurements.arm/100;
@@ -56,7 +57,7 @@ export function deformHuman(asset,measurements,type='female'){
  for(const part of asset.parts){
   part.visibleNow=!part.visible||part.visible===type;const rest=part[type],out=part.position;
   for(let i=0;i<part.count;i++){
-   const p=i*3,w=i*4,x=rest[p],y=rest[p+1],z=rest[p+2];let ox=0,oy=0,oz=0;
+   const p=i*3,w=i*4,offsets=faceShape?.offsets?.[part.name],x=rest[p]+(offsets?.[p]||0),y=rest[p+1]+(offsets?.[p+1]||0),z=rest[p+2];let ox=0,oy=0,oz=0;
    for(let j=0;j<4;j++){
     const weight=part.weights[w+j];if(weight<1e-7)continue;const region=part.regions[w+j];
     if(region===0){const v=torso(x,y,z);ox+=v[0]*weight;oy+=v[1]*weight;oz+=v[2]*weight;}

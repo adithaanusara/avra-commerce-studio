@@ -12,10 +12,10 @@ window.HTMLElement.prototype.scrollIntoView=function(){};
 window.HTMLElement.prototype.focus=function(){};
 for(const dialog of document.querySelectorAll('dialog')){dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};}
 const originalCreate=document.createElement.bind(document);
-document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=image.src.includes('front')?'front':'side';}});return el;};
+document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=image.src.includes('front')?'front':'side';},getImageData(){const data=new Uint8ClampedArray(el.width*el.height*4);for(let i=0;i<data.length;i+=4)data.set([170,120,85,255],i);return {width:el.width,height:el.height,data};}});return el;};
 class TestImage{constructor(){this.width=600;this.height=1000;}set src(value){this._src=value;queueMicrotask(()=>this.onload());}get src(){return this._src;}}
 class TestURL extends URL{static createObjectURL(file){return `blob:${file.name}`;}static revokeObjectURL(){}}
-class TestStudio{update(){}setBodyType(type){TestStudio.lastType=type;}setSkinTone(hex){TestStudio.lastTone=hex;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
+class TestStudio{async setFace(){TestStudio.faceApplied=true;}clearFace(){TestStudio.faceApplied=false;}focusFace(){TestStudio.faceFocused=true;}update(){}setBodyType(type){TestStudio.lastType=type;}setSkinTone(hex){TestStudio.lastTone=hex;}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
 let frontChest=null;
 const common={arm:.337,inseam:.457,armVisible:true,skinTone:{hex:'#9b6949',regions:2,confidence:'medium',notice:'Photo estimate. Lighting affects colour.'}};
 class TestAnalysis{
@@ -25,11 +25,14 @@ class TestAnalysis{
 }
 const saved=new Map(),localStorage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
 const context=vm.createContext({window,document,Image:TestImage,URL:TestURL,Blob,console,localStorage,performance,requestAnimationFrame:callback=>setTimeout(callback,0),setTimeout,clearTimeout,setInterval,clearInterval});
+const facePoints=JSON.parse(await fs.readFile('source-assets/face-reference/male.json','utf8')).landmarks[0];
+class TestFaces{async analyze(){return {landmarks:facePoints,facePixels:320};}close(){}}
+const faceMock=new vm.SyntheticModule(['FaceAnalysis'],function(){this.setExport('FaceAnalysis',TestFaces);},{context});await faceMock.link(()=>{});await faceMock.evaluate();
 const avatarMock=new vm.SyntheticModule(['AvatarStudio'],function(){this.setExport('AvatarStudio',TestStudio);},{context});
 const analysisMock=new vm.SyntheticModule(['PhotoAnalysis'],function(){this.setExport('PhotoAnalysis',TestAnalysis);},{context});
 await avatarMock.link(()=>{});await avatarMock.evaluate();await analysisMock.link(()=>{});await analysisMock.evaluate();
 const modules=new Map();
-async function load(file){file=path.resolve(file.split('?')[0]);if(modules.has(file))return modules.get(file);const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file});modules.set(file,m);await m.link((name,parent)=>name.startsWith('./avatar.js')?avatarMock:name.startsWith('./analysis-client.js')?analysisMock:load(path.resolve(path.dirname(parent.identifier),name)));return m;}
+async function load(file){file=path.resolve(file.split('?')[0]);if(modules.has(file))return modules.get(file);const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file});modules.set(file,m);await m.link((name,parent)=>name.startsWith('./avatar.js')?avatarMock:name.startsWith('./analysis-client.js')?analysisMock:name.startsWith('./face-client.js')?faceMock:load(path.resolve(path.dirname(parent.identifier),name)));return m;}
 const app=await load('dist/app.js');await app.evaluate();
 const $=selector=>document.querySelector(selector),delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(predicate){for(let i=0;i<100;i++){if(predicate())return;await delay(10);}throw new Error('UI did not settle');}
@@ -64,5 +67,10 @@ const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.skinTone,'#80
 $('#body-type').onchange({target:{value:'female'}});assert.equal(TestStudio.lastType,'female');
 $('#drafts-nav').onclick();assert.equal($('#number-shoulders').value,'42');assert.equal($('#number-chest').value,'');assert.equal($('#confirm').disabled,true);
 assert.equal(TestStudio.lastType,'male','Draft restore must restore the selected base');
+const faceFile=$('#face-file');faceFile.files=[{name:'portrait.jpg',type:'image/jpeg',size:10000}];faceFile.dispatchEvent(new window.Event('change'));await until(()=>!$('#face-preview').hidden);
+assert.equal($('#match-face').disabled,false);await $('#match-face').onclick();assert.equal(TestStudio.faceApplied,true);assert($('#face-status').textContent.includes('Photo likeness applied'));$('#inspect-face').onclick();assert.equal(TestStudio.faceFocused,true);
+$('#save-draft').onclick();const faceDraft=JSON.parse(saved.get('avra-draft'));assert.equal(faceDraft.faceAppearance,'photo approximation');assert.equal(faceDraft.facePhotoSaved,false);assert(!('portrait' in faceDraft));
+$('#drafts-nav').onclick();assert.equal(TestStudio.faceApplied,false);assert($('#face-status').textContent.includes('face photos are not saved'));
+$('#remove-face').onclick();assert.equal($('#face-preview').hidden,true);
 await delay(120);
 console.log('PASS: app startup, photo inputs, partial results, missing-value guards, framing corrections and partial draft restore.');

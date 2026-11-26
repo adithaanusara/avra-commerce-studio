@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DetailedHuman } from './detailed-human.js?v=preview9';
+import { DetailedHuman } from './detailed-human.js?v=preview10';
 
 export class AvatarStudio {
  constructor(container,values){
@@ -31,7 +31,10 @@ export class AvatarStudio {
   this.heightLine.geometry.setFromPoints([new THREE.Vector3(-.57,0,0),new THREE.Vector3(-.57,H,0)]);this.heightLine.computeLineDistances();
   if(heightChanged)this.frameCamera();this.needsRender=true;
  }
- setBodyType(type){this.type=type==='male'?'male':'female';this.update(this.values);this.frameCamera();}
+ setBodyType(type){const next=type==='male'?'male':'female';if(next!==this.type)this.clearFace();this.type=next;this.update(this.values);this.frameCamera();}
+ async setFace(face){await this.ready;const type=this.type,map=await DetailedHuman.loadFaceMap(type);if(type!==this.type)throw new Error('The base changed. Match the face again.');this.model.setFace({...face,map});this.update(this.values);this.needsRender=true;}
+ clearFace(){if(this.model?.face){this.model.setFace(null);this.update(this.values);}this.needsRender=true;}
+ focusFace(){const H=this.values.height/100;this.controls.autoRotate=false;this.controls.minDistance=H*.15;this.controls.target.set(0,H*.919,.03);this.camera.position.set(0,H*.922,H*.43);this.controls.update();this.needsRender=true;}
  setView(view){this.controls.autoRotate=false;this.frameCamera(view==='side'?Math.PI/2:view==='back'?Math.PI:view==='threeQuarter'?Math.PI/5:0);}
  resetCamera(){this.setView('front');}
  setAnalysisBusy(on){this.analysisBusy=on;this.needsRender=true;}
