@@ -1,4 +1,4 @@
-import { measurePose } from './pose-measurements.js';
+import { measurePose } from './pose-measurements.js?v=preview5';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';

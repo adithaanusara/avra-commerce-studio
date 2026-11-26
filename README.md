@@ -14,7 +14,13 @@ Analysis warms up after the first photo is selected. WASM and model weights down
 
 Run `node --experimental-vm-modules --test verify-analysis.mjs` for inference scheduling, result reuse, fallbacks, parallel downloads, cached assets and measurement extraction checks. These checks use synthetic inputs; they do not measure live browser inference speed.
 
+`verify-app.mjs` checks the form, missing-value guards, framing correction and partial draft restore against a DOM implementation with mocked AI and 3D backends. Install `linkedom@0.18.12` in a temporary directory, then run `node --experimental-vm-modules verify-app.mjs <temporary-package-directory>`. It does not replace testing real photos in a browser.
+
 This is an approximate anthropometric prototype, not a calibrated scanner or photorealistic body reconstruction. It does not reconstruct face identity. Absolute height requires user input. Clothing, pose, camera perspective, occlusion and segmentation errors affect estimates; the application reports detection errors instead of returning fabricated measurements. The avatar is an anatomically neutral mannequin. The supported height range is 120–230 cm.
+
+Preview 5 treats uncertain mask edge contact as a review warning rather than declaring a photograph cropped. **Check photo framing** displays the uploaded image with adjustable head and feet lines. Applying these lines recalibrates height-normalized estimates using the cached inference result. It cannot reconstruct genuinely missing body parts. Unreadable or out-of-range measurements remain blank and must be entered before confirmation or export; partial drafts preserve these fields as `null`. A separate manual measurement path remains available when pose detection fails.
+
+The avatar uses smooth unit normals, studio environment lighting, a camera fitted to the viewport, a three-quarter view, zoom controls and higher-resolution PNG snapshots. The renderer sleeps when the view is stationary, leaving resources available for analysis. First-party module URLs carry the `preview5` release tag to avoid loading an earlier validation worker from the browser cache; update that tag consistently on future releases.
 
 ## Bundled dependencies
 

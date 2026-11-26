@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhotoAnalysis } from './dist/analysis-client.js';
-import { measurePose, scaleMeasurements, PhotoInputError } from './dist/pose-measurements.js';
+import { measurePose, scaleMeasurements, adjustPhotoFrame, PhotoInputError } from './dist/pose-measurements.js';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { pathToFileURL } from 'node:url';
@@ -56,13 +56,13 @@ function pose(){
 }
 test('silhouette ratios preserve scale and do not copy or retain image data',()=>{
  const input=pose(),result=measurePose(input,'front');assert(Math.abs(result.chest-31/199)<1e-12);assert(Math.abs(result.shoulders-(24/199+.025))<1e-12);
- assert.equal(result.armVisible,true);assert.deepEqual(Object.keys(result).sort(),['arm','armVisible','chest','hips','inseam','shoulders','waist']);
+ assert.equal(result.armVisible,true);assert.deepEqual(Object.keys(result).sort(),['arm','armVisible','chest','hips','inseam','quality','shoulders','waist']);
  assert(Math.abs(scaleMeasurements(result,180).chest/scaleMeasurements(result,150).chest-1.2)<1e-12);
 });
-test('no person, multiple people and cropped photos still fail clearly',()=>{
+test('no person and multiple people fail; edge contact requests review instead of rejecting',()=>{
  assert.throws(()=>measurePose({landmarks:[]},'front'),PhotoInputError);
  const multiple=pose();multiple.landmarks.push(multiple.landmarks[0]);assert.throws(()=>measurePose(multiple,'front'),/only one person/);
- const cropped=pose();for(let y=0;y<20;y++)for(let x=45;x<75;x++)cropped.mask[y*120+x]=1;assert.throws(()=>measurePose(cropped,'side'),/cut off/);
+ const cropped=pose();for(let y=0;y<20;y++)for(let x=45;x<75;x++)cropped.mask[y*120+x]=1;assert(measurePose(cropped,'side').quality.messages.some(m=>m.includes('photo edge')));
 });
 
 test('isolated edge pixels and detached background patches do not reject a full body',()=>{
@@ -74,11 +74,31 @@ test('a thin segmentation strand at the edge is not a cropped body',()=>{
  const input=pose();for(let x=0;x<46;x++)input.mask[100*120+x]=1;
  assert.doesNotThrow(()=>measurePose(input,'front'));
 });
-test('genuine horizontal cropping and a tiny subject receive distinct framing advice',()=>{
+test('edge contact and a small outline receive review advice rather than blanket rejection',()=>{
  const cropped=pose();for(let y=72;y<132;y++)for(let x=0;x<46;x++)cropped.mask[y*120+x]=1;
- assert.throws(()=>measurePose(cropped,'front'),/cut off/);
+ assert(measurePose(cropped,'front').quality.messages.some(m=>m.includes('photo edge')));
  const tiny=pose();tiny.mask.fill(0);for(let y=95;y<140;y++)for(let x=50;x<70;x++)tiny.mask[y*120+x]=1;
- assert.throws(()=>measurePose(tiny,'front'),/too small/);
+ for(const p of tiny.landmarks[0])p.y=(95+p.y*44)/240;
+ assert(measurePose(tiny,'front').quality.messages.some(m=>m.includes('outline is small')));
+});
+
+test('manual head and feet lines adjust scale without changing landmark offsets',()=>{
+ const base=measurePose(pose(),'front'),frame={top:.05,bottom:.95},adjusted=adjustPhotoFrame(base,frame);
+ const factor=(base.quality.frame.bottom-base.quality.frame.top)/.9;
+ assert(Math.abs(adjusted.chest-base.chest*factor)<1e-12);
+ assert(Math.abs(adjusted.shoulders-((base.shoulders-.025)*factor+.025))<1e-12);
+ assert.equal(adjusted.quality.manualFrame,true);assert.deepEqual(adjusted.quality.frame,frame);
+ assert.notEqual(base.quality.frame,frame,'Original cached result must remain unchanged');
+ for(const invalid of [{top:.9,bottom:1},{top:-.1,bottom:.8},{top:0,bottom:1.1},{top:NaN,bottom:.9}])assert.throws(()=>adjustPhotoFrame(base,invalid),PhotoInputError);
+});
+test('unclear masks and non-finite landmarks still fail instead of producing measurements',()=>{
+ const empty=pose();empty.mask.fill(0);assert.throws(()=>measurePose(empty,'front'),/outline is unclear/);
+ const invalid=pose();invalid.landmarks[0][11].x=NaN;assert.throws(()=>measurePose(invalid,'front'),/landmarks could not be read/);
+});
+test('an unreadable circumference stays missing without discarding usable landmarks',()=>{
+ const input=pose();input.landmarks[0][11].x=.1;input.landmarks[0][12].x=.2;
+ const result=measurePose(input,'front');assert.equal(result.chest,null);assert(Number.isFinite(result.arm));assert(result.quality.messages.some(s=>s.includes('chest outline is unclear')));
+ assert.equal(adjustPhotoFrame(result,{top:.05,bottom:.95}).chest,null);
 });
 
 test('model and WASM download in parallel, persist in cache, and retry GPU on CPU',{timeout:3000},async()=>{
@@ -96,7 +116,7 @@ test('model and WASM download in parallel, persist in cache, and retry GPU on CP
  },{context});
  await mockVision.link(()=>{});await mockVision.evaluate();
  async function load(file){
-  file=path.resolve(file);if(modules.has(file))return modules.get(file);
+  file=path.resolve(file.split('?')[0]);if(modules.has(file))return modules.get(file);
   const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file,initializeImportMeta(meta){meta.url=pathToFileURL(file).href;},importModuleDynamically:async spec=>{assert.equal(spec,'./vendor/vision_bundle.mjs');return mockVision;}});modules.set(file,m);await m.link((name,parent)=>load(path.resolve(path.dirname(parent.identifier),name)));return m;
  }
  const module=await load('dist/pose-engine.js');await module.evaluate();const stages=[];

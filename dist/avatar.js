@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { MarchingCubes } from './vendor/MarchingCubes.js';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 
 // Continuous body profiles blend into one closed, anatomically neutral surface.
 function smoothMin(a,b,k){const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25;}
@@ -37,10 +38,11 @@ export class AvatarStudio {
   this.renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});this.renderer.setPixelRatio(Math.min(devicePixelRatio,2));this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFSoftShadowMap;this.renderer.setClearColor(0x000000,0);this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.18;container.appendChild(this.renderer.domElement);this.renderer.domElement.setAttribute('aria-label','3D mannequin. Drag to orbit and scroll to zoom.');
   this.camera=new THREE.PerspectiveCamera(32,1,.01,50);this.camera.position.set(0,1.02,3.6);
   this.controls=new OrbitControls(this.camera,this.renderer.domElement);this.controls.target.set(0,.94,0);this.controls.enableDamping=true;this.controls.enablePan=false;this.controls.minDistance=2.25;this.controls.maxDistance=5.2;this.controls.minPolarAngle=Math.PI*.21;this.controls.maxPolarAngle=Math.PI*.64;this.controls.autoRotateSpeed=1.2;
-  this.scene.add(new THREE.HemisphereLight(0xfefbff,0xaaa0b4,2.5));
-  const key=new THREE.DirectionalLight(0xfffaff,4);key.position.set(-2,4,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.5;key.shadow.camera.bottom=-.5;key.shadow.normalBias=.015;key.shadow.bias=-.0005;this.scene.add(key);
-  const fill=new THREE.DirectionalLight(0xc9c8f3,1.5);fill.position.set(3,1,-1);this.scene.add(fill);const rim=new THREE.DirectionalLight(0xffffff,2);rim.position.set(1,3,-3);this.scene.add(rim);
-  this.material=new THREE.MeshPhysicalMaterial({color:0xa7a3be,roughness:.46,metalness:0,clearcoat:.14,clearcoatRoughness:.6});
+  this.scene.add(new THREE.HemisphereLight(0xfefbff,0xaaa0b4,.75));
+  const key=new THREE.DirectionalLight(0xfffaff,3.1);key.position.set(-2,4,4);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-1.5;key.shadow.camera.right=1.5;key.shadow.camera.top=2.5;key.shadow.camera.bottom=-.5;key.shadow.normalBias=.004;key.shadow.bias=-.0003;this.scene.add(key);
+  const fill=new THREE.DirectionalLight(0xd4cff5,.7);fill.position.set(3,1,-1);this.scene.add(fill);const rim=new THREE.DirectionalLight(0xffffff,1.8);rim.position.set(1,3,-3);this.scene.add(rim);
+  try{const environment=new RoomEnvironment(),pmrem=new THREE.PMREMGenerator(this.renderer);try{this.environmentTarget=pmrem.fromScene(environment,.06);this.scene.environment=this.environmentTarget.texture;this.scene.environmentIntensity=.45;}finally{environment.dispose();pmrem.dispose();}}catch(error){console.warn('Studio reflections are unavailable on this device.',error);}
+  this.material=new THREE.MeshPhysicalMaterial({color:0xa7a3be,roughness:.4,metalness:.015,clearcoat:.2,clearcoatRoughness:.5,flatShading:false});
   this.body=new MarchingCubes(128,this.material,false,false,180000);this.body.isolation=0;this.body.castShadow=true;this.body.receiveShadow=true;this.body.name='Avra neutral mannequin';this.scene.add(this.body);
   const platform=new THREE.Mesh(new THREE.CylinderGeometry(.49,.5,.025,96),new THREE.MeshStandardMaterial({color:0xe4deec,roughness:.85}));platform.position.y=-.019;platform.receiveShadow=true;this.scene.add(platform);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.ShadowMaterial({opacity:.13}));ground.rotation.x=-Math.PI/2;ground.position.y=-.034;ground.receiveShadow=true;this.scene.add(ground);
@@ -48,9 +50,11 @@ export class AvatarStudio {
   const lineMat=new THREE.LineDashedMaterial({color:0xb8abc9,dashSize:.018,gapSize:.025,transparent:true,opacity:.6});this.heightLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.43,0,0),new THREE.Vector3(-.43,1.75,0)]),lineMat);this.heightLine.computeLineDistances();this.scene.add(this.heightLine);
   this.caps=[];for(const y of [0,1.75]){const cap=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-.455,y,0),new THREE.Vector3(-.405,y,0)]),new THREE.LineBasicMaterial({color:0xb8abc9,transparent:true,opacity:.6}));this.scene.add(cap);this.caps.push(cap);}
   this.update(values);this.resizeObserver=new ResizeObserver(()=>this.resize());this.resizeObserver.observe(container);this.resize();
-  const animate=()=>{this.frame=requestAnimationFrame(animate);if(this.analysisBusy)return;this.controls.update();this.renderer.render(this.scene,this.camera);};animate();
+  this.needsRender=true;this.controls.addEventListener('change',()=>{this.needsRender=true;});
+  const animate=()=>{this.frame=requestAnimationFrame(animate);if(this.analysisBusy)return;const changed=this.controls.update();if(changed||this.needsRender){this.renderer.render(this.scene,this.camera);this.needsRender=false;}};animate();
  }
- resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();}
+ resize(){const w=this.container.clientWidth,h=this.container.clientHeight;if(!w||!h)return;this.renderer.setSize(w,h);this.camera.aspect=w/h;this.camera.updateProjectionMatrix();const angle=this.controls.getAzimuthalAngle(),H=this.values.height/100,r=this.fitDistance();this.camera.position.set(Math.sin(angle)*r,H*.58,Math.cos(angle)*r);this.controls.target.set(0,H*.51,0);this.controls.update();this.needsRender=true;}
+ fitDistance(){const H=this.values.height/100,aspect=this.camera?.aspect||1,fov=(this.camera?.fov||32)*Math.PI/180;return Math.max(H*1.93,(this.bodyDiameter||H*.42)*.58/(Math.tan(fov/2)*aspect));}
  update(v){
   this.values={...v};const H=v.height/100,sc=H/1.75;
   const chestWidth=v.chest/Math.PI/100*1.08,waistWidth=v.waist/Math.PI/100*1.06,hipWidth=v.hips/Math.PI/100*1.08;
@@ -109,17 +113,20 @@ export class AvatarStudio {
    field[z*n*n+y*n+x]=-d;
   }}}
   this.fieldScratch??=new Float32Array(field.length);softenField(field,n,this.fieldScratch);this.body.update();
+  const normals=this.body.geometry.getAttribute('normal'),positions=this.body.geometry.getAttribute('position'),count=this.body.geometry.drawRange.count;let radius=0;
+  for(let i=0;i<count;i++){const offset=i*3,x=normals.array[offset],y=normals.array[offset+1],z=normals.array[offset+2],length=Math.hypot(x,y,z)||1;normals.array[offset]=x/length;normals.array[offset+1]=y/length;normals.array[offset+2]=z/length;radius=Math.max(radius,Math.hypot(positions.array[offset]*.78,positions.array[offset+2]*.5));}this.bodyDiameter=radius*2;normals.needsUpdate=true;this.needsRender=true;
   // Keep the measurement guide aligned with the current body height.
   this.heightLine.geometry.setFromPoints([new THREE.Vector3(-.43,0,0),new THREE.Vector3(-.43,H,0)]);this.heightLine.computeLineDistances();this.caps[1].position.y=H-1.75;
-  if(this.lastHeight!==H){const angle=this.controls?.getAzimuthalAngle()||0;const distance=H*2.07;this.camera?.position.set(Math.sin(angle)*distance,H*.58,Math.cos(angle)*distance);this.controls?.target.set(0,H*.535,0);this.lastHeight=H;}
+  if(this.lastHeight!==H){const angle=this.controls?.getAzimuthalAngle()||0;const distance=this.fitDistance();this.camera?.position.set(Math.sin(angle)*distance,H*.58,Math.cos(angle)*distance);this.controls?.target.set(0,H*.51,0);if(this.controls){this.controls.minDistance=H*.75;this.controls.maxDistance=Math.max(H*3.5,distance*1.5);}this.lastHeight=H;}
  }
- setView(view){this.controls.autoRotate=false;const H=this.values.height/100,r=H*2.07;this.camera.position.set(view==='side'?r:0,H*.58,view==='back'?-r:view==='side'?0:r);this.controls.target.set(0,H*.535,0);this.controls.update();}
+ setView(view){this.controls.autoRotate=false;const H=this.values.height/100,r=this.fitDistance(),angle=view==='side'?Math.PI/2:view==='back'?Math.PI:view==='threeQuarter'?Math.PI/5:0;this.camera.position.set(Math.sin(angle)*r,H*.58,Math.cos(angle)*r);this.controls.target.set(0,H*.51,0);this.controls.update();this.needsRender=true;}
  resetCamera(){this.setView('front');}
- setAnalysisBusy(on){this.analysisBusy=on;}
+ setAnalysisBusy(on){this.analysisBusy=on;this.needsRender=true;}
  autoRotate(on){this.controls.autoRotate=on;}
- wireframe(on){this.material.wireframe=on;}
- setColor(color){this.material.color.set(color);}
- snapshot(callback){this.renderer.render(this.scene,this.camera);this.renderer.domElement.toBlob(callback,'image/png');}
+ wireframe(on){this.material.wireframe=on;this.needsRender=true;}
+ setColor(color){this.material.color.set(color);this.needsRender=true;}
+ zoom(factor){const offset=this.camera.position.clone().sub(this.controls.target),distance=THREE.MathUtils.clamp(offset.length()*factor,this.controls.minDistance,this.controls.maxDistance);offset.setLength(distance);this.camera.position.copy(this.controls.target).add(offset);this.controls.update();this.needsRender=true;}
+ snapshot(callback){const ratio=this.renderer.getPixelRatio();this.renderer.setPixelRatio(Math.max(ratio,Math.min(3,2048/this.container.clientHeight)));this.renderer.render(this.scene,this.camera);this.renderer.domElement.toBlob(blob=>{this.renderer.setPixelRatio(ratio);this.needsRender=true;callback(blob);},'image/png');}
  async exportGLB(profile){
   const {GLTFExporter}=await import('./vendor/GLTFExporter.js');
   const count=this.body.geometry.drawRange.count;

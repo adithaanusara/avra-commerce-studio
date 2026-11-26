@@ -42,6 +42,8 @@ const count=instance.body.geometry.drawRange.count;
 const vertices=instance.body.geometry.attributes.position.array.slice(0,count*3);
 const normals=instance.body.geometry.attributes.normal.array.slice(0,count*3);
 assert([...normals].every(Number.isFinite),'Invalid surface normals');
+for(let i=0;i<count;i++){const length=Math.hypot(normals[i*3],normals[i*3+1],normals[i*3+2]);assert(Math.abs(length-1)<.00001,'Surface normals must be unit length for consistent lighting');}
+for(const aspect of [.3,.5,1]){instance.camera={aspect,fov:32};const distance=instance.fitDistance(),visibleWidth=2*distance*Math.tan(16*Math.PI/180)*aspect;assert(visibleWidth>instance.bodyDiameter*1.1,'Camera should fit the full body width in narrow viewports');}delete instance.camera;
 const edges=new Map(),adjacency=new Map();
 const key=i=>[0,1,2].map(k=>Math.round(vertices[i*3+k]*100000)).join(',');
 for(let i=0;i<count;i+=3){const v=[key(i),key(i+1),key(i+2)];for(let j=0;j<3;j++){const a=v[j],b=v[(j+1)%3];if(a===b)continue;const e=[a,b].sort().join('|');edges.set(e,(edges.get(e)||0)+1);if(!adjacency.has(a))adjacency.set(a,new Set());if(!adjacency.has(b))adjacency.set(b,new Set());adjacency.get(a).add(b);adjacency.get(b).add(a);}}

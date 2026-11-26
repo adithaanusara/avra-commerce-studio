@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+
+// DOM integration checks, not a live-browser or image-inference test.
+const require=createRequire(path.resolve(process.argv[2]||'.','package.json'));
+const {parseHTML}=require('linkedom');
+const {window,document}=parseHTML(await fs.readFile('dist/index.html','utf8'));
+window.HTMLElement.prototype.scrollIntoView=function(){};
+window.HTMLElement.prototype.focus=function(){};
+for(const dialog of document.querySelectorAll('dialog')){dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};}
+const originalCreate=document.createElement.bind(document);
+document.createElement=name=>{const el=originalCreate(name);if(name==='canvas')el.getContext=()=>({drawImage(image){el.testView=image.src.includes('front')?'front':'side';}});return el;};
+class TestImage{constructor(){this.width=600;this.height=1000;}set src(value){this._src=value;queueMicrotask(()=>this.onload());}get src(){return this._src;}}
+class TestURL extends URL{static createObjectURL(file){return `blob:${file.name}`;}static revokeObjectURL(){}}
+class TestStudio{update(){}setColor(){}setView(){}resetCamera(){}autoRotate(){}wireframe(){}setAnalysisBusy(){}zoom(){}}
+let frontChest=null;
+const common={arm:.337,inseam:.457,armVisible:true};
+class TestAnalysis{
+ warmup(){return Promise.resolve();}
+ async analyze(canvas){return canvas.testView==='front'?{...common,shoulders:.24,chest:frontChest,waist:.16,hips:.205,quality:{messages:['front: outline reaches the photo edge. Check framing.'],frame:{top:.05,bottom:.95}}}:{...common,shoulders:.1,chest:.14,waist:.125,hips:.15,quality:{messages:[],frame:{top:.05,bottom:.95}}};}
+ close(){}
+}
+const saved=new Map(),localStorage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
+const context=vm.createContext({window,document,Image:TestImage,URL:TestURL,Blob,console,localStorage,performance,requestAnimationFrame:callback=>setTimeout(callback,0),setTimeout,clearTimeout,setInterval,clearInterval});
+const avatarMock=new vm.SyntheticModule(['AvatarStudio'],function(){this.setExport('AvatarStudio',TestStudio);},{context});
+const analysisMock=new vm.SyntheticModule(['PhotoAnalysis'],function(){this.setExport('PhotoAnalysis',TestAnalysis);},{context});
+await avatarMock.link(()=>{});await avatarMock.evaluate();await analysisMock.link(()=>{});await analysisMock.evaluate();
+const modules=new Map();
+async function load(file){file=path.resolve(file.split('?')[0]);if(modules.has(file))return modules.get(file);const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file});modules.set(file,m);await m.link((name,parent)=>name.startsWith('./avatar.js')?avatarMock:name.startsWith('./analysis-client.js')?analysisMock:load(path.resolve(path.dirname(parent.identifier),name)));return m;}
+const app=await load('dist/app.js');await app.evaluate();
+const $=selector=>document.querySelector(selector),delay=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(predicate){for(let i=0;i<100;i++){if(predicate())return;await delay(10);}throw new Error('UI did not settle');}
+assert.equal(document.querySelectorAll('.measurement-row').length,7);
+assert.equal($('#framing-button').disabled,true);
+for(const view of ['front','side']){const input=$(`#${view}-file`);input.files=[{name:`${view}.jpg`,type:'image/jpeg',size:10000}];input.dispatchEvent(new window.Event('change'));await until(()=>$(`#${view}-preview`).hidden===false);}
+assert.equal($('#photo-count').textContent,'2 / 2');assert.equal($('#framing-button').disabled,false);
+$('#reference-height').value='175';await $('#analyze').onclick();
+assert.equal($('#number-chest').value,'','Missing AI measurements must not inherit sample values');
+assert.equal($('#number-shoulders').value,'42');assert.equal($('#source-chest').textContent,'Enter value');
+assert.equal($('#confirm').disabled,true);assert.equal($('#export').disabled,true);assert($('#model-status').textContent.startsWith('Draft'));
+$('#number-chest').value='94';$('#number-chest').dispatchEvent(new window.Event('change'));
+assert.equal($('#confirm').disabled,false);assert.equal($('#export').disabled,false);$('#confirm').onclick();assert.equal($('#model-status').textContent,'Reviewed avatar');
+frontChest=.2;$('#framing-button').onclick();assert.equal($('#framing-dialog').open,true);
+$('#frame-top').value='2';$('#frame-top').oninput({target:$('#frame-top')});$('#frame-bottom').value='98';$('#frame-bottom').oninput({target:$('#frame-bottom')});
+$('#apply-framing').onclick();await until(()=>!$('#analyze').disabled);
+assert.equal($('#framing-dialog').open,false);assert.equal($('#number-shoulders').value,'39.5','Marked head/feet bounds must change scale');
+assert.equal($('#confirm').disabled,false);
+$('#manual-button').onclick();assert.equal($('#number-shoulders').value,'');assert.equal($('#confirm').disabled,true);
+$('#number-shoulders').value='42';$('#number-shoulders').dispatchEvent(new window.Event('change'));$('#save-draft').onclick();
+const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.measurements.shoulders,42);assert.equal(draft.measurements.chest,null);assert(draft.pendingFields.includes('chest'));
+$('#drafts-nav').onclick();assert.equal($('#number-shoulders').value,'42');assert.equal($('#number-chest').value,'');assert.equal($('#confirm').disabled,true);
+await delay(120);
+console.log('PASS: app startup, photo inputs, partial results, missing-value guards, framing corrections and partial draft restore.');

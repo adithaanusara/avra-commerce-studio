@@ -1,6 +1,6 @@
-import { AvatarStudio } from './avatar.js';
-import { PhotoAnalysis } from './analysis-client.js';
-import { scaleMeasurements } from './pose-measurements.js';
+import { AvatarStudio } from './avatar.js?v=preview5';
+import { PhotoAnalysis } from './analysis-client.js?v=preview5';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview5';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -23,7 +23,7 @@ const specs = [
  {id:'arm',label:'Arm length',value:59,min:35,max:90},
  {id:'inseam',label:'Inseam',value:80,min:45,max:115}
 ];
-const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), unit:'cm', photos:{front:null,side:null}, busy:false,color:'#a7a3be'};
+const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#a7a3be'};
 let analysisPhase='Preparing your photos…';
 const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
 let studio;
@@ -34,31 +34,37 @@ let toastTimer;
 function toast(message){$('#toast').textContent=message;$('#toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').classList.remove('visible'),3800);}
 function displayValue(cm){return +(state.unit==='in'?cm/2.54:cm).toFixed(1);}
 function renderFields(){
- $('#measurement-fields').innerHTML=specs.map(s=>`<div class="measurement-row"><div class="measurement-top"><label for="number-${s.id}">${s.label}</label><span class="measurement-source ${state.edited.has(s.id)?'edited':''}" id="source-${s.id}">${source(s.id)}</span></div><div class="measurement-control"><input type="range" id="range-${s.id}" aria-label="${s.label}" min="${s.min}" max="${s.max}" step="0.5" value="${state.values[s.id]}" style="--fill:${100*(state.values[s.id]-s.min)/(s.max-s.min)}%"><div class="number-wrap"><input type="number" id="number-${s.id}" aria-label="${s.label} in ${state.unit}" min="${displayValue(s.min)}" max="${displayValue(s.max)}" step="0.1" value="${displayValue(state.values[s.id])}" inputmode="decimal"><span>${state.unit}</span></div></div></div>`).join('');
+ $('#measurement-fields').innerHTML=specs.map(s=>`<div class="measurement-row ${state.pending.has(s.id)?'needs-value':''}"><div class="measurement-top"><label for="number-${s.id}">${s.label}</label><span class="measurement-source ${state.edited.has(s.id)?'edited':''}" id="source-${s.id}">${source(s.id)}</span></div><div class="measurement-control"><input type="range" id="range-${s.id}" aria-label="${s.label}" min="${s.min}" max="${s.max}" step="0.5" value="${state.values[s.id]}" style="--fill:${100*(state.values[s.id]-s.min)/(s.max-s.min)}%"><div class="number-wrap"><input type="number" id="number-${s.id}" aria-label="${s.label} in ${state.unit}" min="${displayValue(s.min)}" max="${displayValue(s.max)}" step="0.1" value="${state.pending.has(s.id)?'':displayValue(state.values[s.id])}" placeholder="—" inputmode="decimal"><span>${state.unit}</span></div></div></div>`).join('');
  specs.forEach(s=>{
   $(`#range-${s.id}`).addEventListener('input',e=>changeValue(s.id,+e.target.value));
   $(`#number-${s.id}`).addEventListener('change',e=>{
    const raw=+e.target.value, v=state.unit==='in'?raw*2.54:raw;
-   if(!e.target.value||!Number.isFinite(v)||v<s.min-.15||v>s.max+.15){e.target.classList.add('invalid');toast(`${s.label} must be between ${displayValue(s.min)} and ${displayValue(s.max)} ${state.unit}.`);e.target.value=displayValue(state.values[s.id]);return;}
+   if(!e.target.value||!Number.isFinite(v)||v<s.min-.15||v>s.max+.15){e.target.classList.add('invalid');toast(`${s.label} must be between ${displayValue(s.min)} and ${displayValue(s.max)} ${state.unit}.`);e.target.value=state.pending.has(s.id)?'':displayValue(state.values[s.id]);return;}
    e.target.classList.remove('invalid');changeValue(s.id,Math.min(s.max,Math.max(s.min,v)));
   });
  });
 }
-function source(id){return state.edited.has(id)?'Edited by you':state.mode==='estimated'?(id==='height'?'Provided by you':'Photo estimate'):state.mode==='manual'?'Manual':'Sample';}
+function source(id){return state.pending.has(id)?'Enter value':state.edited.has(id)?'Edited by you':state.mode==='estimated'?(id==='height'?'Provided by you':'Photo estimate'):state.mode==='manual'?'Manual':'Sample';}
 let updateTimer;
 function changeValue(id,value){
- state.values[id]=+value.toFixed(1);state.edited.add(id);state.reviewed=false;if(state.mode==='sample')state.mode='manual';
+ state.values[id]=+value.toFixed(1);state.edited.add(id);state.pending.delete(id);$(`#number-${id}`).closest('.measurement-row').classList.remove('needs-value');state.reviewed=false;if(state.mode==='sample')state.mode='manual';
  const spec=specs.find(s=>s.id===id),range=$(`#range-${id}`);range.value=value;range.style.setProperty('--fill',`${100*(value-spec.min)/(spec.max-spec.min)}%`);$(`#number-${id}`).value=displayValue(value);$(`#source-${id}`).textContent=source(id);$(`#source-${id}`).classList.add('edited');
  clearTimeout(updateTimer);updateTimer=setTimeout(()=>studio?.update(state.values),100);updateStatus();
 }
 function updateStatus(){
  $('#height-label').innerHTML=`${displayValue(state.values.height)} <small>${state.unit}</small>`;
  $('#shoulder-label').innerHTML=`${displayValue(state.values.shoulders)} ${state.unit} <small>shoulders</small>`;
- $('#model-status').textContent=state.reviewed?'Reviewed avatar':state.mode==='sample'?'Sample avatar':state.mode==='estimated'?'Review your estimates':'Manual preview';
+ $('#model-status').textContent=state.pending.size?'Draft · finish measurements':state.reviewed?'Reviewed avatar':state.mode==='sample'?'Sample avatar':state.mode==='estimated'?'Review your estimates':'Manual preview';
+ $('#confirm').disabled=state.pending.size>0||state.busy;$('#export').disabled=state.pending.size>0||state.busy;
+ $('#manual-button').disabled=state.busy;
+ for(const id of ['export-glb','export-png','export-json'])$(`#${id}`).disabled=state.pending.size>0||state.busy;
  $('#confirm span').textContent=state.reviewed?'Measurements confirmed':'Use these measurements';
  $('#confirm').classList.toggle('confirmed',state.reviewed);
  $('#measure-copy').textContent=state.mode==='estimated'?'Photo estimates are ready. Check every value.':state.mode==='manual'?'Your proportions, adjusted by you.':'Explore the sample, or upload your photos.';
  $('#review-note').textContent=state.reviewed?'You’ve confirmed these proportions. Any new edit will reopen the review.':state.mode==='sample'?'Sample proportions, not your measurements. Photo estimates will need your review.':state.mode==='estimated'?'Circumferences are inferred from two silhouettes. Check with a tape measure before confirming.':'Manual proportions. Review each value before confirming your avatar.';
+ if(state.pending.size)$('#review-note').textContent=`Enter the ${state.pending.size} missing measurements. The draft uses placeholder proportions for those fields until you enter them.`;
+ else if(!state.reviewed&&state.warnings.length)$('#review-note').textContent=state.warnings.slice(0,2).join(' ');
+ $('#framing-button').disabled=state.busy||!Object.values(state.photos).some(Boolean);
  for(let i=1;i<=3;i++){const el=$(`#step-${i}`);el.classList.toggle('active',i===(state.reviewed?3:state.mode==='sample'?1:2));el.classList.toggle('complete',i<(state.reviewed?3:state.mode==='sample'?1:2));}
  $('#export-description').textContent=state.mode==='sample'?'This is a sample mannequin. Upload photos or edit the measurements to make it yours.':state.reviewed?'Download your reviewed mannequin and measurement profile.':'These proportions have not been confirmed yet. You can export a draft or review them first.';
 }
@@ -68,19 +74,28 @@ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{studio?.setVi
 $('#rotate').onclick=()=>{const on=$('#rotate').getAttribute('aria-pressed')!=='true';$('#rotate').setAttribute('aria-pressed',on);studio?.autoRotate(on);};
 $('#wireframe').onclick=()=>{const on=$('#wireframe').getAttribute('aria-pressed')!=='true';$('#wireframe').setAttribute('aria-pressed',on);studio?.wireframe(on);};
 $('#reset-view').onclick=()=>{$('[data-view="front"]').click();studio?.resetCamera();};
+$('#zoom-in').onclick=()=>studio?.zoom(.88);$('#zoom-out').onclick=()=>studio?.zoom(1.14);
 document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{state.color=b.dataset.color;studio?.setColor(state.color);document.querySelectorAll('[data-color]').forEach(c=>{c.classList.toggle('selected',c===b);c.setAttribute('aria-pressed',c===b);});$('#finish-name').textContent=b.getAttribute('aria-label');});
 document.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>$('#guide-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-$('#confirm').onclick=()=>{if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
+$('#confirm').onclick=()=>{if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
 $('#export').onclick=()=>{$('#export-dialog').showModal();};
-function profile(){return {app:'Avra Avatar Studio',version:1,createdAt:new Date().toISOString(),unit:'cm',measurements:{...state.values},source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],finish:state.color,notice:'Approximate parametric mannequin; not a calibrated body scan. Photos are not included.'};}
+function profile(){return {app:'Avra Avatar Studio',version:2,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,notice:'Approximate parametric mannequin; not a calibrated body scan. Photos are not included.'};}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 $('#export-json').onclick=()=>{download(new Blob([JSON.stringify(profile(),null,2)],{type:'application/json'}),'avra-measurements.json');toast('Measurement profile downloaded.');};
 $('#export-png').onclick=()=>{if(!studio){toast('3D preview is unavailable on this device.');return;}studio.snapshot(blob=>{if(blob){download(blob,'avra-avatar.png');toast('Studio snapshot downloaded.');}});};
 $('#export-glb').onclick=async()=>{if(!studio){toast('3D preview is unavailable on this device.');return;}const b=$('#export-glb');b.disabled=true;try{const data=await studio.exportGLB(profile());download(new Blob([data],{type:'model/gltf-binary'}),'avra-avatar.glb');toast('Your 3D avatar is ready.');}catch(e){console.error(e);toast('Could not export 3D model. Please try again.');}finally{b.disabled=false;}};
 $('#save-draft').onclick=()=>{try{localStorage.setItem('avra-draft',JSON.stringify(profile()));toast('Draft saved on this device. Photos are not saved.');}catch{toast('This browser could not save the draft. Export your profile instead.');}};
-$('#drafts-nav').onclick=()=>{try{const draft=JSON.parse(localStorage.getItem('avra-draft'));if(!draft)throw new Error('missing');for(const s of specs){const v=draft.measurements[s.id];if(!Number.isFinite(v)||v<s.min||v>s.max)throw new Error('invalid');}state.values={...draft.measurements};state.mode=['manual','estimated','sample'].includes(draft.source)?draft.source:'manual';state.reviewed=!!draft.reviewed;state.edited=new Set(draft.editedFields||[]);renderFields();updateStatus();studio?.update(state.values);const color=document.querySelector(`[data-color="${draft.finish}"]`);color?.click();toast('Saved measurement draft restored. Add photos to analyze again.');}catch{toast('No saved draft yet. Use Save draft to keep your measurements.');}};
+$('#drafts-nav').onclick=()=>{
+ try{
+  const draft=JSON.parse(localStorage.getItem('avra-draft'));if(!draft)throw new Error('missing');
+  const pending=new Set((draft.pendingFields||[]).filter(id=>specs.some(s=>s.id===id))),values={};
+  for(const s of specs){const v=draft.measurements[s.id];if(pending.has(s.id)){values[s.id]=s.value;continue;}if(!Number.isFinite(v)||v<s.min||v>s.max)throw new Error('invalid');values[s.id]=v;}
+  state.values=values;state.pending=pending;state.warnings=[];state.mode=['manual','estimated','sample'].includes(draft.source)?draft.source:'manual';state.reviewed=!!draft.reviewed&&!pending.size;state.edited=new Set(draft.editedFields||[]);
+  renderFields();updateStatus();studio?.update(state.values);const color=[...document.querySelectorAll('[data-color]')].find(b=>b.dataset.color===draft.finish);color?.click();toast('Saved measurement draft restored. Add photos to analyze again.');
+ }catch{toast('No saved draft yet. Use Save draft to keep your measurements.');}
+};
 
 function uploadMessage(msg,error=false){$('#upload-status').textContent=msg;$('#upload-status').classList.toggle('error',error);}
 async function loadPhoto(view,file){
@@ -92,6 +107,7 @@ async function loadPhoto(view,file){
   const canvas=document.createElement('canvas');const ratio=Math.min(1,1024/Math.max(img.width,img.height));canvas.width=Math.round(img.width*ratio);canvas.height=Math.round(img.height*ratio);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
   const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]={url,canvas};$(`#${view}-preview`).src=url;$(`#${view}-preview`).hidden=false;$(`#${view}-placeholder`).hidden=true;$(`[data-remove="${view}"]`).hidden=false;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('check')} Added`;
   $('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage(state.photos.front&&state.photos.side?'Photos added. Enter your height, then analyze.':'Great. Now add the other view.');
+  updateStatus();
   // Prepare local AI while the user selects the second photo and enters height.
   void analysis.warmup().catch(()=>{});
  }catch(e){URL.revokeObjectURL(url);uploadMessage(e.message||'This image could not be opened.',true);}
@@ -99,30 +115,64 @@ async function loadPhoto(view,file){
 ['front','side'].forEach(view=>{
  const input=$(`#${view}-file`),card=$(`#${view}-card`);input.addEventListener('change',()=>loadPhoto(view,input.files[0]));
  card.addEventListener('dragover',e=>{e.preventDefault();card.classList.add('dragging');});card.addEventListener('dragleave',()=>card.classList.remove('dragging'));card.addEventListener('drop',e=>{e.preventDefault();card.classList.remove('dragging');loadPhoto(view,e.dataTransfer.files[0]);});
- $(`[data-remove="${view}"]`).onclick=()=>{if(state.busy)return;const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]=null;input.value='';$(`#${view}-preview`).hidden=true;$(`#${view}-placeholder`).hidden=false;$(`[data-remove="${view}"]`).hidden=true;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('upload')} Add photo`;$('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage('Add both photos and your height to analyze.');};
+ $(`[data-remove="${view}"]`).onclick=()=>{if(state.busy)return;const old=state.photos[view];if(old)URL.revokeObjectURL(old.url);state.photos[view]=null;input.value='';$(`#${view}-preview`).hidden=true;$(`#${view}-placeholder`).hidden=false;$(`[data-remove="${view}"]`).hidden=true;$(`#${view}-card .upload-caption span`).innerHTML=`${icon('upload')} Add photo`;$('#photo-count').textContent=`${Object.values(state.photos).filter(Boolean).length} / 2`;uploadMessage('Add both photos and your height to analyze.');updateStatus();};
 });
 async function inspect(view){
  analysisPhase=`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`;
  await waitFrame();
  const ratios=await analysis.analyze(state.photos[view].canvas,view);
- return scaleMeasurements(ratios,state.referenceHeight);
+ state.photos[view].detection=ratios;
+ return scaleMeasurements(adjustPhotoFrame(ratios,state.photos[view].frameOverride),state.referenceHeight);
 }
-function ellipseCircumference(width,depth){const a=width/2,b=depth/2;return Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b)));}
+function ellipseCircumference(width,depth){if(!Number.isFinite(width)||!Number.isFinite(depth)||width<=0||depth<=0)return NaN;const a=width/2,b=depth/2;return Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b)));}
 $('#analyze').onclick=async()=>{
  if(state.busy)return;
  if(!state.photos.front||!state.photos.side){uploadMessage('Add one front photo and one side photo first.',true);return;}
  const height=+$('#reference-height').value;if(!height||height<120||height>230){uploadMessage('Enter your height between 120 and 230 cm.',true);$('#reference-height').focus();return;}
  state.referenceHeight=height;state.busy=true;analysisPhase='Preparing your photos…';studio?.setAnalysisBusy(true);$('#analyze').disabled=true;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=true);$('#analyze span').textContent='Analyzing your photos…';$('#analyze .icon').classList.add('spinning');
- const started=performance.now();const showProgress=()=>uploadMessage(`${analysisPhase} · ${Math.floor((performance.now()-started)/1000)}s`);showProgress();const progressTimer=setInterval(showProgress,500);
+ updateStatus();const started=performance.now();const showProgress=()=>uploadMessage(`${analysisPhase} · ${Math.floor((performance.now()-started)/1000)}s`);showProgress();const progressTimer=setInterval(showProgress,500);
  try{
   const front=await inspect('front'),side=await inspect('side');
   analysisPhase='Shaping your avatar…';showProgress();await waitFrame();
-  if(side.shoulders>front.shoulders*.9)throw new Error('The side photo looks too similar to the front. Turn 90° and take a true side view.');
+  state.warnings=[...(front.quality?.messages||[]),...(side.quality?.messages||[])];
+  if(side.shoulders>front.shoulders*.9)state.warnings.push('The side angle may not be 90°. Review chest, waist and hips carefully.');
   const values={height,shoulders:front.shoulders,chest:ellipseCircumference(front.chest,side.chest),waist:ellipseCircumference(front.waist,side.waist),hips:ellipseCircumference(front.hips,side.hips),arm:front.arm,inseam:front.inseam};
-  for(const s of specs){if(!Number.isFinite(values[s.id])||values[s.id]<s.min||values[s.id]>s.max)throw new Error(`The ${s.label.toLowerCase()} estimate is outside the supported range. Check photo angle and fitted clothing, or adjust measurements manually.`);values[s.id]=Math.round(values[s.id]*2)/2;}
-  state.values=values;state.mode='estimated';state.reviewed=false;state.edited.clear();renderFields();updateStatus();studio?.update(values);uploadMessage('Analysis complete. Review and correct the values on the right.');toast('Your photo estimates are ready for review.');
-  if(!front.armVisible){$('#source-arm').textContent='Check this';$('#review-note').textContent='Arm landmarks were partly obscured. Check arm length carefully. All circumference estimates also need your review.';}
+  state.pending.clear();
+  for(const s of specs){if(!Number.isFinite(values[s.id])||values[s.id]<s.min||values[s.id]>s.max){state.pending.add(s.id);values[s.id]=state.values[s.id];}else values[s.id]=Math.round(values[s.id]*2)/2;}
+  if(!front.armVisible)state.warnings.push('Arm landmarks were partly obscured. Check arm length carefully.');
+  state.values=values;state.mode='estimated';state.reviewed=false;state.edited.clear();renderFields();updateStatus();studio?.update(values);
+  uploadMessage(state.pending.size?'Some estimates need manual values. Check photo framing, then fill the marked fields.':state.warnings.length?'Estimates are ready with a framing warning. Use Check photo framing to review the detected lines.':'Analysis complete. Review and correct the values on the right.');toast('Your photo estimates are ready for review.');
  }catch(e){console.error(e);uploadMessage(e.message||'Analysis failed. Try clearer photos or edit measurements manually.',true);}
- finally{clearInterval(progressTimer);studio?.setAnalysisBusy(false);state.busy=false;$('#analyze').disabled=false;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=false);$('#analyze span').textContent='Analyze my photos';$('#analyze .icon').classList.remove('spinning');}
+ finally{clearInterval(progressTimer);studio?.setAnalysisBusy(false);state.busy=false;$('#analyze').disabled=false;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=false);$('#analyze span').textContent='Analyze my photos';$('#analyze .icon').classList.remove('spinning');updateStatus();}
 };
+$('#manual-button').onclick=()=>{
+ if(state.busy)return;state.mode='manual';state.reviewed=false;state.warnings=[];state.edited.clear();state.pending=new Set(specs.map(s=>s.id));
+ const height=+$('#reference-height').value;if(height>=120&&height<=230){state.values.height=height;state.pending.delete('height');state.edited.add('height');}
+ renderFields();updateStatus();studio?.update(state.values);document.querySelector('.measurements-panel').scrollIntoView({behavior:'smooth',block:'center'});$(`#number-${state.pending.values().next().value||'height'}`).focus();
+};
+
+let framingView='front',frameDrafts={},visitedFrames=new Set();
+function renderFraming(){
+ const photo=state.photos[framingView],frame=frameDrafts[framingView];if(!photo)return;
+ $('#frame-photo').src=photo.url;$('#frame-photo').alt=`Your ${framingView} photo with adjustable head and feet lines`;
+ const figure=$('#frame-figure'),aspect=photo.canvas.width/photo.canvas.height;figure.style.aspectRatio=aspect;figure.style.width=`${Math.min(420,window.innerHeight*.44*aspect)}px`;
+ $('#frame-top').value=frame.top*100;$('#frame-bottom').value=frame.bottom*100;
+ $('#frame-top-output').textContent=`${Math.round(frame.top*100)}%`;$('#frame-bottom-output').textContent=`${Math.round(frame.bottom*100)}%`;
+ $('#head-line').style.top=`${frame.top*100}%`;$('#feet-line').style.top=`${frame.bottom*100}%`;
+ document.querySelectorAll('[data-frame-view]').forEach(b=>{b.disabled=!state.photos[b.dataset.frameView];b.classList.toggle('selected',b.dataset.frameView===framingView);});
+}
+$('#framing-button').onclick=()=>{
+ if(state.busy)return;const views=['front','side'].filter(v=>state.photos[v]);if(!views.length){toast('Add a photo first.');return;}
+ framingView=views[0];visitedFrames=new Set([framingView]);frameDrafts={};
+ views.forEach(v=>{frameDrafts[v]={...(state.photos[v].frameOverride||state.photos[v].detection?.quality?.frame||{top:.03,bottom:.97})};});
+ renderFraming();$('#framing-dialog').showModal();
+};
+document.querySelectorAll('[data-frame-view]').forEach(b=>b.onclick=()=>{framingView=b.dataset.frameView;visitedFrames.add(framingView);renderFraming();});
+function moveFrameLine(which,value){const frame=frameDrafts[framingView];frame[which]=which==='top'?Math.max(0,Math.min(value,frame.bottom-.15)):Math.min(1,Math.max(value,frame.top+.15));renderFraming();}
+$('#frame-top').oninput=e=>moveFrameLine('top',+e.target.value/100);$('#frame-bottom').oninput=e=>moveFrameLine('bottom',+e.target.value/100);
+let draggingFrameLine;
+$('#frame-figure').onpointerdown=e=>{const line=e.target.closest('[data-frame-line]');if(!line)return;draggingFrameLine=line.dataset.frameLine;e.currentTarget.setPointerCapture(e.pointerId);e.preventDefault();};
+$('#frame-figure').onpointermove=e=>{if(!draggingFrameLine)return;const rect=e.currentTarget.getBoundingClientRect();moveFrameLine(draggingFrameLine,(e.clientY-rect.top)/rect.height);};
+$('#frame-figure').onpointerup=$('#frame-figure').onpointercancel=()=>{draggingFrameLine=null;};
+$('#apply-framing').onclick=()=>{for(const view of visitedFrames)state.photos[view].frameOverride={...frameDrafts[view]};$('#framing-dialog').close();$('#analyze').click();};
 window.addEventListener('beforeunload',()=>{analysis.close();Object.values(state.photos).forEach(p=>p&&URL.revokeObjectURL(p.url));});
