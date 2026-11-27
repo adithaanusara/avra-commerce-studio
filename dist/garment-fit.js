@@ -1,4 +1,4 @@
-import { deformHuman } from './human-shape.js?v=preview19';
+import { deformHuman } from './human-shape.js?v=preview20';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lowerBodySize=(body,g)=>g.length>body.height*.31?Math.max(body.waist,body.hips):body.waist;
 export const garmentFields={chest:[60,180],hem:[60,190],shoulders:[28,70],length:[35,100],sleeve:[8,75]};
@@ -49,14 +49,18 @@ export function makeSleeveMapper(part,type,joints,rigs,sleeveLength,scale,ease=1
 }
 export function fitShirt(asset,part,body,garment,type='female',bodyPart=null){
  const fit=evaluateGarment(body,garment);if(!fit.canApply)return fit;
+ return fitShirtSurface(asset,part,body,garment,type,bodyPart,fit);
+}
+// Shared connected torso, shoulder and sleeve fitting; callers validate their own garment fields.
+export function fitShirtSurface(asset,part,body,garment,type,bodyPart,fit,dress=false){
  const model=asset.models[type],reference=part.reference[type],models={...asset.models,[type]:{...model,base:part.bases[type]}};
  const chest=Math.max(garment.chest,body.chest),S=body.height/175,j=model.joints;
  const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
  const rigs=deformHuman({models:asset.models,parts:[]},body,type).armFrames;
  const mapper=makeSleeveMapper(part,type,j,rigs,Math.min(garment.sleeve,body.arm*.98)/100,S,Math.max(1,garment.chest/body.chest));
- deformHuman({models,parts:[part]},{...body,chest,waist:(chest+garment.hem)/2,hips:Math.max(garment.hem,lowerBodySize(body,garment)),shoulders:body.shoulders},type,null,mapper);
+ deformHuman({models,parts:[part]},{...body,chest,waist:garment.waist??(chest+garment.hem)/2,hips:Math.max(garment.hips??garment.hem,lowerBodySize(body,garment)),shoulders:body.shoulders},type,null,mapper);
  const p=part.position,top=reference.top*S,baseHem=reference.hem*S,anchor=model.levels.chest*S,lengthScale=(anchor-(top-garment.length/100))/Math.max(.05,anchor-baseHem);
- for(let i=0;i<part.count;i++){const k=i*3;let torso=0;for(let q=0;q<4;q++)if(part.regions[i*4+q]===0)torso+=part.weights[i*4+q];if(p[k+1]<anchor)p[k+1]+=(anchor-p[k+1])*(1-lengthScale)*torso;}
+ if(!dress)for(let i=0;i<part.count;i++){const k=i*3;let torso=0;for(let q=0;q<4;q++)if(part.regions[i*4+q]===0)torso+=part.weights[i*4+q];if(p[k+1]<anchor)p[k+1]+=(anchor-p[k+1])*(1-lengthScale)*torso;}
  // A radial torso envelope prevents visible skin intersections. Size eligibility
  // is checked first; the preview never silently accepts an undersized shirt.
  let maxCorrection=0;
@@ -83,7 +87,7 @@ export function fitShirt(asset,part,body,garment,type='female',bodyPart=null){
  // Keep the shirt hem continuous when proxy weights and body clearance pull
  // adjacent lower vertices to different heights. Preserve the upper drape.
  const rest=part[type],targetHem=top-garment.length/100,ratio=.62,unitPerimeter=Math.PI*(3*(1+ratio)-Math.sqrt((3+ratio)*(1+3*ratio))),hemX=garment.hem/100/unitPerimeter,hemZ=hemX*ratio;
- for(let i=0;i<part.count;i++){const k=i*3;if(rest[k+1]>reference.hem+.08)continue;let torso=0,arm=0;for(let q=0;q<4;q++){const region=part.regions[i*4+q];if(region===0)torso+=part.weights[i*4+q];if(region>=2&&region<=7)arm+=part.weights[i*4+q];}if(torso<.35||arm>.3)continue;const t=clamp((reference.hem+.08-rest[k+1])/.055,0,1),blend=t*t*(3-2*t),y=targetHem+Math.max(0,rest[k+1]-reference.hem-.018)*S*lengthScale,angle=Math.atan2(p[k+2]/hemZ,p[k]/hemX);p[k+1]=p[k+1]*(1-blend)+y*blend;p[k]=p[k]*(1-blend)+Math.cos(angle)*hemX*blend;p[k+2]=p[k+2]*(1-blend)+Math.sin(angle)*hemZ*blend;}
+ if(!dress)for(let i=0;i<part.count;i++){const k=i*3;if(rest[k+1]>reference.hem+.08)continue;let torso=0,arm=0;for(let q=0;q<4;q++){const region=part.regions[i*4+q];if(region===0)torso+=part.weights[i*4+q];if(region>=2&&region<=7)arm+=part.weights[i*4+q];}if(torso<.35||arm>.3)continue;const t=clamp((reference.hem+.08-rest[k+1])/.055,0,1),blend=t*t*(3-2*t),y=targetHem+Math.max(0,rest[k+1]-reference.hem-.018)*S*lengthScale,angle=Math.atan2(p[k+2]/hemZ,p[k]/hemX);p[k+1]=p[k+1]*(1-blend)+y*blend;p[k]=p[k]*(1-blend)+Math.cos(angle)*hemX*blend;p[k+2]=p[k+2]*(1-blend)+Math.sin(angle)*hemZ*blend;}
  const sums=new Float64Array((Math.max(...part.weld)+1)*4);for(let i=0;i<part.count;i++){const w=part.weld[i]*4,k=i*3;sums[w]+=p[k];sums[w+1]+=p[k+1];sums[w+2]+=p[k+2];sums[w+3]++;}for(let i=0;i<part.count;i++){const w=part.weld[i]*4,k=i*3;for(let c=0;c<3;c++)p[k+c]=sums[w+c]/sums[w+3];}
  return {...fit,message:fit.message+(garment.sleeve>body.arm?' Sleeve preview ends at the wrist; extra fabric length is not simulated.':''),maxCorrection,notice:maxCorrection>.015?'The geometric preview needed extra collision clearance. Verify this size in real life.':fit.message};
 }

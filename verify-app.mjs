@@ -91,6 +91,12 @@ await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment.category
 $('#save-draft').onclick();const frockDraft=JSON.parse(saved.get('avra-draft'));assert.equal(frockDraft.garment.category,'dress');assert.equal(frockDraft.garment.measurements.hips,114);
 $('#garment-waist').value='45';$('#garment-waist').onchange();await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment,null);assert($('#garment-status').textContent.includes('Too small'));
 $('#drafts-nav').onclick();assert.equal($('#garment-category').value,'dress');assert.equal($('#garment-waist').value,'94');assert.equal($('#garment-texture-mode').value,'photo');assert.equal($('#garment-print-scale').disabled,true);
+for(const style of ['sleeved-short','sleeved-three-quarter','sleeved-long']){
+ for(const o of $('#garment-style').querySelectorAll('option'))o.selected=false;[...$('#garment-style').querySelectorAll('option')].find(o=>o.value===style).selected=true;$('#garment-style').onchange();
+ assert.equal($('#garment-sleeve').closest('label').hidden,false);assert.equal($('#garment-sleeve').disabled,false);const sleeve=+$('#garment-sleeve').value;assert(sleeve>=8&&sleeve<=59);
+ await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment.style,style);assert.equal(TestStudio.lastGarment.measurements.sleeved,true);assert.equal(TestStudio.lastGarment.measurements.sleeve,sleeve);
+}
+$('#garment-sleeve').value='42.5';$('#garment-sleeve').onchange();await $('#apply-garment').onclick();$('#save-draft').onclick();$('#drafts-nav').onclick();assert.equal($('#garment-style').value,'sleeved-long');assert.equal($('#garment-sleeve').value,'42.5');assert.equal($('#garment-sleeve').closest('label').hidden,false);assert.equal($('#garment-sleeve').disabled,false);
 for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='shirt';$('#garment-category').onchange();assert.equal($('#garment-style').value,'crew');assert.equal($('#garment-waist').closest('label').hidden,true);assert.equal($('#garment-sleeve').closest('label').hidden,false);
 for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='dress';$('#garment-category').onchange();
 for(const [key,value]of Object.entries({chest:108,waist:94,hips:114,hem:170,length:105})){$(`#garment-${key}`).value=String(value);$(`#garment-${key}`).onchange();}

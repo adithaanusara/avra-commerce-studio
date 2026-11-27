@@ -61,5 +61,6 @@ Download: https://files.makehumancommunity.org/asset_packs/dress01/dress01_cc0.z
 Selected OBJ and MHCLO files by MargaretToigo (MRT), with CC0 in both headers:
 
 - `toigo_shift_dress`: sleeveless shift frock.
+- `namuhekam_male_polo_shirt` from the CC0 shirts pack above: connected collared and sleeved frock foundation. Its shirt tail boundary is levelled before subdivision; the lower torso is extended to the measured dress hem at runtime. Short, ¾ and long sleeves share this mesh and follow the avatar’s elbow and wrist chain.
 
 `build-dress-assets.py` uses the existing project asset preparation functions, fits both generic adult bases, subdivides the surface, forces skirt weights to the torso to prevent split-leg deformation, and stores circumference sections. No original product texture is bundled.
