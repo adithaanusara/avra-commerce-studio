@@ -1,4 +1,4 @@
-import {deformHuman} from './human-shape.js?v=preview18';
+import {deformHuman} from './human-shape.js?v=preview19';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dressFields={chest:[60,180],waist:[45,180],hips:[60,200],hem:[65,350],length:[60,160]};
 export function evaluateDress(body,g){

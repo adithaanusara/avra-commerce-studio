@@ -1,4 +1,4 @@
-import {validateQuad} from './artwork.js?v=preview18';
+import {validateQuad} from './artwork.js?v=preview19';
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export const copyQuad=q=>q.map(p=>[...p]);
 export function photoPoint(x,y,rect){if(!rect.width||!rect.height)throw new Error('The photo is still loading.');return [clamp((x-rect.left)/rect.width,0,1),clamp((y-rect.top)/rect.height,0,1)];}

@@ -39,7 +39,7 @@ export function artworkFabricColor({width:w,height:h,data},quad){
  colors.sort((a,b)=>a.reduce((s,v)=>s+v,0)-b.reduce((s,v)=>s+v,0));const dark=colors.slice(0,Math.ceil(colors.length*.45));return [0,1,2].map(c=>dark.map(p=>p[c]).sort((a,b)=>a-b)[Math.floor(dark.length/2)]);
 }
 export function artworkPlacement(bounds,placement,aspect){
- const width=placement.width/100,height=placement.height>0?placement.height/100:width/aspect,top=placement.top/100,W=bounds.half*2,H=bounds.top-bounds.hem;
- if(!Number.isFinite(width)||!Number.isFinite(height)||!Number.isFinite(top)||width<=0||height<=0||top<0||width>W||height+top>H)throw new Error('The artwork extends beyond the garment. Reduce print width/height or distance below the shoulder.');
- return {x:(.5-width/W/2),y:top/H,width:width/W,height:height/H};
+ const offset=(placement.offset||0)/100,width=placement.width/100,height=placement.height>0?placement.height/100:width/aspect,top=placement.top/100,W=bounds.half*2,H=bounds.top-bounds.hem;
+ if(!Number.isFinite(offset)||Math.abs(offset)+width/2>W/2||!Number.isFinite(width)||!Number.isFinite(height)||!Number.isFinite(top)||width<=0||height<=0||top<0||width>W||height+top>H)throw new Error('The artwork extends beyond the garment. Reduce print width/height or distance below the shoulder.');
+ return {x:(.5+offset/W-width/W/2),y:top/H,width:width/W,height:height/H};
 }

@@ -1,11 +1,11 @@
-import {isPhotoError,AnalysisRuntimeError} from './analysis-errors.js?v=preview18';
+import {isPhotoError,AnalysisRuntimeError} from './analysis-errors.js?v=preview19';
 async function mainBackend(progress,{recovery=false}={}){
- const {createPoseEngine}=await import('./pose-engine.js?v=preview18');
+ const {createPoseEngine}=await import('./pose-engine.js?v=preview19');
  const model=await createPoseEngine(progress,{maxImageSize:recovery?512:768,landmarksOnly:recovery});
  return {kind:'main',analyze:async(image,view)=>{await new Promise(r=>setTimeout(r,0));return model.analyze(image,view);},close:()=>model.close()};
 }
 async function workerBackend(progress){
- const worker=new Worker(new URL('./analysis-worker.js?v=preview18',import.meta.url));
+ const worker=new Worker(new URL('./analysis-worker.js?v=preview19',import.meta.url));
  const pending=new Map();let next=0,failure;
  const fail=message=>{failure=message;for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error(message));}pending.clear();};
  worker.onerror=event=>{event.preventDefault();fail('Background analysis could not start.');};
