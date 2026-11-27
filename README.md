@@ -153,3 +153,14 @@ Verification: `node --experimental-vm-modules --test verify-analysis.mjs` covers
 
 MediaPipe callback mask lifetime reference:
 https://developers.google.com/edge/api/mediapipe/js/tasks-vision.poselandmarker
+
+
+## Mouse-based artwork selection (Preview 17)
+
+The sequential corner dropdown and eight X/Y percentage inputs are removed. **Select design with mouse** (or clicking the clothing photo) opens a large photo selection dialog. Drag anywhere with **Draw new box** to draw a rectangle in either direction. **Adjust / move** lets each corner be pulled independently to match perspective, while dragging inside translates the whole selection. **Move photo**, Fit photo, Zoom to design and a zoom slider provide close inspection without changing the crop coordinates. Touch uses the same pointer events and pointer capture. Keyboard users can focus a handle and move it with arrows (Shift moves ten pixels).
+
+A live straightened preview and width × height readout describe the selected photo pixels. They do not claim physical centimetres without a known measurement; measured print dimensions remain separate. No image redraw or generative approximation is introduced. Cropping and 3D texture projection still use the original artwork pipeline. Front and back selections remain independent. The older clean-print scale sliders are hidden in Original artwork mode.
+
+Edits remain a dialog draft until **Use this design**, which confirms the view and clears stale fitted clothing for re-application. Cancel and Escape preserve the previous selection/applied garment. Degenerate rectangles are rejected, corner crossing is prevented, moving is bounded to the photo, and pointer cancellation restores the pre-gesture draft. Pointer coordinates are resolved against the actual photo bounds at the current zoom/scroll. Uploading/replacing a photo cancels its active editor.
+
+Validation: `node --test verify-artwork-selection.mjs verify-artwork.mjs` covers reverse-direction boxes, photo coordinates at zoom/scroll, separate handles, moving bounds, invalid corners and source sampling. `verify-app.mjs` exercises DOM pointer events for drawing and corner dragging, pixel dimensions, confirmation, cancellation, re-application and front/back independence while retaining the existing body/clothing/error-recovery checks. Browser visual QA remains unavailable; DOM interaction checks are not a live browser test.
