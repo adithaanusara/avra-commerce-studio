@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 const require=createRequire(path.resolve(process.argv[2]||'.','package.json'));
 const {parseHTML}=require('linkedom');
 const {window,document}=parseHTML(await fs.readFile('dist/index.html','utf8'));
+if(process.argv[3]==='restored'){const options=[...document.querySelector('#body-type').querySelectorAll('option')];for(const o of options)o.selected=false;options.find(o=>o.value==='female').selected=true;}
 window.HTMLElement.prototype.scrollIntoView=function(){};
 window.HTMLElement.prototype.focus=function(){};
 for(const dialog of document.querySelectorAll('dialog')){dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};}
@@ -25,7 +26,7 @@ class TestAnalysis{
  close(){}
 }
 const saved=new Map(),localStorage={getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value)};
-const context=vm.createContext({window,document,Image:TestImage,URL:TestURL,Blob,console,localStorage,performance,requestAnimationFrame:callback=>setTimeout(callback,0),setTimeout,clearTimeout,setInterval,clearInterval});
+const context=vm.createContext({window,document,Image:TestImage,URL:TestURL,Blob,console:{...console,error(...args){if(!analysisFault)console.error(...args);}},localStorage,performance,requestAnimationFrame:callback=>setTimeout(callback,0),setTimeout,clearTimeout,setInterval,clearInterval});
 const facePoints=JSON.parse(await fs.readFile('source-assets/face-reference/male.json','utf8')).landmarks[0];
 class TestFaces{async analyze(){return {landmarks:facePoints,facePixels:320};}close(){}}
 const faceMock=new vm.SyntheticModule(['FaceAnalysis'],function(){this.setExport('FaceAnalysis',TestFaces);},{context});await faceMock.link(()=>{});await faceMock.evaluate();
@@ -36,7 +37,9 @@ const modules=new Map();
 async function load(file){file=path.resolve(file.split('?')[0]);if(modules.has(file))return modules.get(file);const m=new vm.SourceTextModule(await fs.readFile(file,'utf8'),{context,identifier:file});modules.set(file,m);await m.link((name,parent)=>name.startsWith('./avatar.js')?avatarMock:name.startsWith('./analysis-client.js')?analysisMock:name.startsWith('./face-client.js')?faceMock:load(path.resolve(path.dirname(parent.identifier),name)));return m;}
 const app=await load('dist/app.js');await app.evaluate();
 const $=selector=>document.querySelector(selector),delay=ms=>new Promise(r=>setTimeout(r,ms));
+function chooseBody(value,event){const options=[...$('#body-type').querySelectorAll('option')];for(const o of options)o.selected=false;options.find(o=>o.value===value).selected=true;if(event)$('#body-type').dispatchEvent(new window.Event(event));}
 async function until(predicate){for(let i=0;i<100;i++){if(predicate())return;await delay(10);}throw new Error('UI did not settle');}
+if(process.argv[3]==='restored'){assert.equal(TestStudio.lastType,'female','A choice restored before app startup must be honoured');$('#save-draft').onclick();assert.equal(JSON.parse(saved.get('avra-draft')).bodyType,'female');chooseBody('','input');}
 assert.equal(document.querySelectorAll('.measurement-row').length,7);
 assert.equal($('#framing-button').disabled,true);
 for(const view of ['front','side']){const input=$(`#${view}-file`);input.files=[{name:`${view}.jpg`,type:'image/jpeg',size:10000}];input.dispatchEvent(new window.Event('change'));await until(()=>$(`#${view}-preview`).hidden===false);}
@@ -45,8 +48,8 @@ $('#reference-height').value='175';await $('#analyze').onclick();
 assert($('#upload-status').textContent.includes('Choose Masculine or Feminine'),'Analysis must require an explicit avatar base');
 assert.equal($('#confirm').disabled,true);
 assert($('#body-type').closest('.photos-panel'),'Base selection must be visible in the upload panel');
-for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value==='male';
-$('#body-type').onchange({target:{value:'male'}});assert.equal(TestStudio.lastType,'male');
+chooseBody('female');await $('#analyze').onclick();assert.equal(TestStudio.lastType,'female','Analyze must read a visible selection restored without an event');assert(!$('#upload-status').textContent.includes('Choose Masculine or Feminine'));
+chooseBody('male');$('#body-type').oninput();assert.equal(TestStudio.lastType,'male');
 await $('#analyze').onclick();
 assert.equal(TestStudio.lastType,'male','Photo analysis must preserve the selected base');
 assert.equal(TestStudio.lastTone,'#9b6949');assert.equal($('#match-photo-tone').disabled,false);assert.equal($('#pick-photo-tone').disabled,false);
@@ -65,7 +68,7 @@ assert.equal($('#confirm').disabled,false);
 $('#manual-button').onclick();assert.equal($('#number-shoulders').value,'');assert.equal($('#confirm').disabled,true);
 $('#number-shoulders').value='42';$('#number-shoulders').dispatchEvent(new window.Event('change'));$('#save-draft').onclick();
 const draft=JSON.parse(saved.get('avra-draft'));assert.equal(draft.skinTone,'#805333');assert.equal(draft.bodyType,'male');assert.equal(draft.measurements.shoulders,42);assert.equal(draft.measurements.chest,null);assert(draft.pendingFields.includes('chest'));
-$('#body-type').onchange({target:{value:'female'}});assert.equal(TestStudio.lastType,'female');
+chooseBody('female');$('#body-type').onchange();assert.equal(TestStudio.lastType,'female');
 $('#drafts-nav').onclick();assert.equal($('#number-shoulders').value,'42');assert.equal($('#number-chest').value,'');assert.equal($('#confirm').disabled,true);
 assert.equal(TestStudio.lastType,'male','Draft restore must restore the selected base');
 const faceFile=$('#face-file');faceFile.files=[{name:'portrait.jpg',type:'image/jpeg',size:10000}];faceFile.dispatchEvent(new window.Event('change'));await until(()=>!$('#face-preview').hidden);
@@ -104,4 +107,6 @@ $('#art-front-suggest').onclick();await $('#apply-garment').onclick();assert.equ
 confirmView('front');const artBackFile=$('#garment-back-file');artBackFile.files=[{name:'back-design.jpg',type:'image/jpeg',size:10000}];artBackFile.dispatchEvent(new window.Event('change'));await until(()=>!$('#garment-back-frame').hidden);await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment,null);assert($('#garment-status').textContent.includes('confirm the back design'));confirmView('back');await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment.artwork.back.confirmed,true);assert.equal(TestStudio.lastGarment.artwork.front.confirmed,true);
 analysisFault=new Error('Aborted(). Build with -sASSERTIONS for more info.');await $('#analyze').onclick();assert(!$('#upload-status').textContent.includes('ASSERTIONS'));assert($('#upload-status').textContent.includes('reset'));assert.equal($('#analyze').disabled,false);assert.equal($('#front-file').disabled,false);analysisFault=null;await $('#analyze').onclick();assert(!$('#upload-status').textContent.includes('reset'),'A later analysis can complete after the runtime error');
 analysisSafe=true;await $('#analyze').onclick();for(const id of ['chest','waist','hips'])assert.equal($('#number-'+id).value,'','Safe mode must not replace missing circumferences with sample values');assert.equal($('#confirm').disabled,true);assert.equal($('#analyze').disabled,false);analysisSafe=false;
+chooseBody('male');window.dispatchEvent(new window.Event('pageshow'));assert.equal(TestStudio.lastType,'male','Restored browser form value must sync on pageshow');chooseBody('female');window.dispatchEvent(new window.Event('focus'));assert.equal(TestStudio.lastType,'female');chooseBody('');await $('#analyze').onclick();assert($('#upload-status').textContent.includes('Choose Masculine or Feminine'),'An empty selector must still require a choice');chooseBody('female','input');assert(!$('#upload-status').textContent.includes('Choose Masculine or Feminine'),'A valid input selection clears its stale validation warning');
+const noBase=JSON.parse(saved.get('avra-draft'));noBase.bodyType=null;saved.set('avra-draft',JSON.stringify(noBase));$('#drafts-nav').onclick();assert.equal($('#body-type').value,'','A draft without a base must select the placeholder, not leave Feminine visible');assert.equal($('#confirm').disabled,true);chooseBody('female');$('#save-draft').onclick();assert.equal(JSON.parse(saved.get('avra-draft')).bodyType,'female','Saving must use the visible choice even without change');
 console.log('PASS: app startup, photo inputs, partial results, missing-value guards, framing corrections and partial draft restore.');

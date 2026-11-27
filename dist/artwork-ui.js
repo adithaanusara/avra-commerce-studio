@@ -1,5 +1,5 @@
-import {detectArtwork,rectifyArtwork,artworkFabricColor} from './artwork.js?v=preview17';
-import {installVisualSelection} from './artwork-selector-ui.js?v=preview17';
+import {detectArtwork,rectifyArtwork,artworkFabricColor} from './artwork.js?v=preview18';
+import {installVisualSelection} from './artwork-selector-ui.js?v=preview18';
 export function installArtwork({photos,getBody,resetFit}){
  const $=s=>document.querySelector(s),mode=()=>$('#garment-texture-mode').value,editors={};
  const select=(el,value)=>{const options=[...el.querySelectorAll('option')];for(const o of options)o.selected=false;const target=options.find(o=>o.value===String(value));if(target)target.selected=true;};

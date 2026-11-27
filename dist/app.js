@@ -1,11 +1,11 @@
-import { AvatarStudio } from './avatar.js?v=preview17';
-import {analysisErrorMessage,isPhotoError} from './analysis-errors.js?v=preview17';
-import { PhotoAnalysis } from './analysis-client.js?v=preview17';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview17';
-import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview17';
+import { AvatarStudio } from './avatar.js?v=preview18';
+import {analysisErrorMessage,isPhotoError} from './analysis-errors.js?v=preview18';
+import { PhotoAnalysis } from './analysis-client.js?v=preview18';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview18';
+import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview18';
 
-import { installClothing } from './clothing-ui.js?v=preview17';
-import { FaceAnalysis } from './face-client.js?v=preview17';
+import { installClothing } from './clothing-ui.js?v=preview18';
+import { FaceAnalysis } from './face-client.js?v=preview18';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -29,6 +29,7 @@ const specs = [
  {id:'inseam',label:'Inseam',value:78,min:45,max:115}
 ];
 const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sample', reviewed:false, edited:new Set(), pending:new Set(), warnings:[], unit:'cm', photos:{front:null,side:null}, busy:false,color:'#ffffff',bodyType:null,skinTone:null,skinSource:'sample',photoTone:null,photoRevision:0,toneRevision:0,clothingBusy:false,faceBusy:false,faceApplied:false,portrait:null};
+const baseChoicePrompt='Choose Masculine or Feminine above your photos first.';
 let analysisPhase='Preparing your photos…';
 const faceAnalysis=new FaceAnalysis();
 const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
@@ -57,7 +58,20 @@ function changeValue(id,value){
  const spec=specs.find(s=>s.id===id),range=$(`#range-${id}`);range.value=value;range.style.setProperty('--fill',`${100*(value-spec.min)/(spec.max-spec.min)}%`);$(`#number-${id}`).value=displayValue(value);$(`#source-${id}`).textContent=source(id);$(`#source-${id}`).classList.add('edited');
  clearTimeout(updateTimer);updateTimer=setTimeout(()=>studio?.update(state.values),100);updateStatus();
 }
+function writeBodyChoice(value){
+ const next=['male','female'].includes(value)?value:'';
+ const options=[...$('#body-type').querySelectorAll('option')];for(const option of options)option.selected=false;
+ const selected=options.find(option=>option.value===next);if(selected)selected.selected=true;
+}
+function syncBodyChoice(){
+ if(state.busy||state.faceBusy||state.clothingBusy)return;
+ const value=$('#body-type').value,next=['male','female'].includes(value)?value:null;
+ if(next&&$('#upload-status').textContent===baseChoicePrompt)uploadMessage('Avatar base selected. Select Analyze my photos to continue.');
+ if(next===state.bodyType)return;
+ state.bodyType=next;state.reviewed=false;clearFaceMatch('Base changed. Match your portrait again for this model.');if(next)studio?.setBodyType?.(next);
+}
 function updateStatus(){
+ syncBodyChoice();
  const busy=state.busy||state.faceBusy||state.clothingBusy;
  $('#height-label').innerHTML=`${displayValue(state.values.height)} <small>${state.unit}</small>`;
  $('#shoulder-label').innerHTML=`${displayValue(state.values.shoulders)} ${state.unit} <small>shoulders</small>`;
@@ -84,7 +98,9 @@ $('#rotate').onclick=()=>{const on=$('#rotate').getAttribute('aria-pressed')!=='
 $('#wireframe').onclick=()=>{const on=$('#wireframe').getAttribute('aria-pressed')!=='true';$('#wireframe').setAttribute('aria-pressed',on);studio?.wireframe(on);};
 $('#reset-view').onclick=()=>{$('[data-view="front"]').click();studio?.resetCamera();};
 $('#zoom-in').onclick=()=>studio?.zoom(.88);$('#zoom-out').onclick=()=>studio?.zoom(1.14);
-$('#body-type').onchange=e=>{clearFaceMatch('Base changed. Match your portrait again for this model.');state.bodyType=['male','female'].includes(e.target.value)?e.target.value:null;state.reviewed=false;if(state.bodyType)studio?.setBodyType?.(state.bodyType);updateStatus();};
+$('#body-type').oninput=$('#body-type').onchange=()=>updateStatus();
+window.addEventListener('pageshow',()=>updateStatus());
+window.addEventListener('focus',()=>updateStatus());
 function applySkinTone(hex,source,message){
  if(!hexRGB(hex))return;state.skinTone=hex;state.skinSource=source;state.toneRevision=state.photoRevision;state.color='#ffffff';studio?.setSkinTone?.(hex);$('#skin-color').value=hex;$('#finish-name').textContent=source==='photo'?'Photo estimate':source==='portrait'?'Portrait skin':source==='picked'?'Picked from photo':'Your adjustment';$('#skin-tone-status').textContent=message||'Tone updated. Lighting can affect the match; adjust it until it looks right.';
 }
@@ -98,9 +114,9 @@ $('#tone-photo').onclick=e=>{const rect=e.currentTarget.getBoundingClientRect(),
 document.querySelectorAll('[data-help]').forEach(b=>b.onclick=()=>$('#guide-dialog').showModal());
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
 document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target===d){const r=d.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)d.close();}}));
-$('#confirm').onclick=()=>{if(!state.bodyType){toast('Choose your avatar base first.');$('#body-type').focus();return;}if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
+$('#confirm').onclick=()=>{syncBodyChoice();if(!state.bodyType){toast('Choose your avatar base first.');$('#body-type').focus();return;}if(state.pending.size){toast('Enter every missing measurement first.');return;}if(state.mode==='sample'){toast('Upload your photos or edit the sample measurements first.');return;}state.reviewed=true;updateStatus();toast('Your measurements are confirmed. Meet your avatar.');};
 $('#export').onclick=()=>{$('#export-dialog').showModal();};
-function profile(){return {app:'Avra Avatar Studio',version:6,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,faceAppearance:state.faceApplied?'photo approximation':'base',facePhotoSaved:false,garment:clothing?.profile()||null,skinTone:state.skinTone,skinSource:state.skinSource,notice:'Approximate fitted human base model with editable skin-tone estimate; not a calibrated body scan or facial reconstruction. Source photos are not embedded separately. Exported face/shirt textures contain image-derived detail when those features are applied.'};}
+function profile(){syncBodyChoice();return {app:'Avra Avatar Studio',version:6,createdAt:new Date().toISOString(),unit:'cm',measurements:Object.fromEntries(Object.entries(state.values).map(([key,value])=>[key,state.pending.has(key)?null:value])),source:state.mode,reviewed:state.reviewed,editedFields:[...state.edited],pendingFields:[...state.pending],finish:state.color,bodyType:state.bodyType,faceAppearance:state.faceApplied?'photo approximation':'base',facePhotoSaved:false,garment:clothing?.profile()||null,skinTone:state.skinTone,skinSource:state.skinSource,notice:'Approximate fitted human base model with editable skin-tone estimate; not a calibrated body scan or facial reconstruction. Source photos are not embedded separately. Exported face/shirt textures contain image-derived detail when those features are applied.'};}
 function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);}
 $('#export-json').onclick=()=>{download(new Blob([JSON.stringify(profile(),null,2)],{type:'application/json'}),'avra-measurements.json');toast('Measurement profile downloaded.');};
 $('#export-png').onclick=()=>{if(!studio){toast('3D preview is unavailable on this device.');return;}studio.snapshot(blob=>{if(blob){download(blob,'avra-avatar.png');toast('Studio snapshot downloaded.');}});};
@@ -114,7 +130,7 @@ $('#drafts-nav').onclick=()=>{
   state.values=values;state.pending=pending;state.warnings=[];state.mode=['manual','estimated','sample'].includes(draft.source)?draft.source:'manual';state.reviewed=!!draft.reviewed&&!pending.size;state.edited=new Set(draft.editedFields||[]);
   clothing?.restore(draft.garment);
   clearFaceMatch('Draft restored. Add your portrait again to recreate face likeness; face photos are not saved.');
-  state.bodyType=['male','female'].includes(draft.bodyType)?draft.bodyType:null;for(const option of $('#body-type').querySelectorAll('option'))option.selected=option.value===state.bodyType;if(state.bodyType)studio?.setBodyType?.(state.bodyType);
+  state.bodyType=['male','female'].includes(draft.bodyType)?draft.bodyType:null;writeBodyChoice(state.bodyType);if(state.bodyType)studio?.setBodyType?.(state.bodyType);
   renderFields();updateStatus();studio?.update(state.values);if(hexRGB(draft.skinTone||''))applySkinTone(draft.skinTone,'manual','Saved skin tone restored. You can adjust it or match new photos.');else{state.skinTone=null;state.skinSource='sample';studio?.setSkinTone?.(null);if(hexRGB(draft.finish||''))studio?.setColor(draft.finish);$('#finish-name').textContent='Original sample';$('#skin-tone-status').textContent='Analyze photos or choose a skin tone.';}toast('Saved measurement draft restored. Add photos to analyze again.');
  }catch{toast('No saved draft yet. Use Save draft to keep your measurements.');}
 };
@@ -149,8 +165,9 @@ async function inspect(view){
 function ellipseCircumference(width,depth){if(!Number.isFinite(width)||!Number.isFinite(depth)||width<=0||depth<=0)return NaN;const a=width/2,b=depth/2;return Math.PI*(3*(a+b)-Math.sqrt((3*a+b)*(a+3*b)));}
 $('#analyze').onclick=async()=>{
  if(state.busy||state.faceBusy||state.clothingBusy)return;
+ syncBodyChoice();
  if(!state.photos.front||!state.photos.side){uploadMessage('Add one front photo and one side photo first.',true);return;}
- if(!state.bodyType){uploadMessage('Choose Masculine or Feminine above your photos first.',true);$('#body-type').focus();return;}
+ if(!state.bodyType){uploadMessage(baseChoicePrompt,true);$('#body-type').focus();return;}
  const height=+$('#reference-height').value;if(!height||height<120||height>230){uploadMessage('Enter your height between 120 and 230 cm.',true);$('#reference-height').focus();return;}
  state.referenceHeight=height;state.busy=true;analysisPhase='Preparing your photos…';studio?.setAnalysisBusy(true);$('#analyze').disabled=true;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=true);$('#analyze span').textContent='Analyzing your photos…';$('#analyze .icon').classList.add('spinning');
  updateStatus();const started=performance.now();const showProgress=()=>uploadMessage(`${analysisPhase} · ${Math.floor((performance.now()-started)/1000)}s`);showProgress();const progressTimer=setInterval(showProgress,500);
@@ -188,7 +205,7 @@ $('#face-file').addEventListener('change',async e=>{
  catch(error){URL.revokeObjectURL(url);$('#face-status').textContent=error.message||'The portrait could not open.';}
 });
 $('#match-face').onclick=async()=>{
- if(state.busy||state.faceBusy||state.clothingBusy)return;if(!state.bodyType){$('#face-status').textContent='Choose your avatar base first.';return;}
+ if(state.busy||state.faceBusy||state.clothingBusy)return;syncBodyChoice();if(!state.bodyType){$('#face-status').textContent='Choose your avatar base first.';return;}
  const source=state.portrait||state.photos.front;if(!source||!studio)return;
  state.faceBusy=true;updateStatus();studio.setAnalysisBusy(true);let phase='Preparing your portrait…';const started=performance.now();const show=()=>{$('#face-status').textContent=`${phase} · ${Math.floor((performance.now()-started)/1000)}s`;};const timer=setInterval(show,500);show();
  try{const result=await faceAnalysis.analyze(source.canvas,message=>{phase=message;show();});const ctx=source.canvas.getContext('2d',{willReadFrequently:true}),portrait=ctx.getImageData(0,0,source.canvas.width,source.canvas.height);
@@ -224,5 +241,5 @@ $('#frame-figure').onpointerdown=e=>{const line=e.target.closest('[data-frame-li
 $('#frame-figure').onpointermove=e=>{if(!draggingFrameLine)return;const rect=e.currentTarget.getBoundingClientRect();moveFrameLine(draggingFrameLine,(e.clientY-rect.top)/rect.height);};
 $('#frame-figure').onpointerup=$('#frame-figure').onpointercancel=()=>{draggingFrameLine=null;};
 $('#apply-framing').onclick=()=>{for(const view of visitedFrames)state.photos[view].frameOverride={...frameDrafts[view]};$('#framing-dialog').close();$('#analyze').click();};
-clothing=installClothing({getBody:()=>({values:state.values,type:state.bodyType,pending:state.pending.size,ready:avatarReady,busy:state.busy||state.faceBusy||state.clothingBusy}),getStudio:()=>studio,setBusy:on=>{state.clothingBusy=on;studio?.setAnalysisBusy(on);updateStatus();},notify:toast});clothing.sync();
+clothing=installClothing({getBody:()=>{syncBodyChoice();return {values:state.values,type:state.bodyType,pending:state.pending.size,ready:avatarReady,busy:state.busy||state.faceBusy||state.clothingBusy};},getStudio:()=>studio,setBusy:on=>{state.clothingBusy=on;studio?.setAnalysisBusy(on);updateStatus();},notify:toast});clothing.sync();
 window.addEventListener('beforeunload',()=>{clothing.close();analysis.close();faceAnalysis.close();if(state.portrait)URL.revokeObjectURL(state.portrait.url);Object.values(state.photos).forEach(p=>p&&URL.revokeObjectURL(p.url));});
