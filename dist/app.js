@@ -1,10 +1,11 @@
-import { AvatarStudio } from './avatar.js?v=preview15';
-import { PhotoAnalysis } from './analysis-client.js?v=preview15';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview15';
-import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview15';
+import { AvatarStudio } from './avatar.js?v=preview16';
+import {analysisErrorMessage,isPhotoError} from './analysis-errors.js?v=preview16';
+import { PhotoAnalysis } from './analysis-client.js?v=preview16';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview16';
+import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview16';
 
-import { installClothing } from './clothing-ui.js?v=preview15';
-import { FaceAnalysis } from './face-client.js?v=preview15';
+import { installClothing } from './clothing-ui.js?v=preview16';
+import { FaceAnalysis } from './face-client.js?v=preview16';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -166,7 +167,7 @@ $('#analyze').onclick=async()=>{
   if(!front.armVisible)state.warnings.push('Arm landmarks were partly obscured. Check arm length carefully.');
   state.values=values;state.mode='estimated';state.reviewed=false;state.edited.clear();renderFields();updateStatus();studio?.update(values);
   uploadMessage(state.pending.size?'Some estimates need manual values. Check photo framing, then fill the marked fields.':state.warnings.length?'Estimates are ready with a framing warning. Use Check photo framing to review the detected lines.':'Analysis complete. Review and correct the values on the right.');toast('Your photo estimates are ready for review.');
- }catch(e){console.error(e);uploadMessage(e.message||'Analysis failed. Try clearer photos or edit measurements manually.',true);}
+ }catch(e){console.error(e);if(!isPhotoError(e))analysis.discard?.();uploadMessage(analysisErrorMessage(e),true);}
  finally{clearInterval(progressTimer);studio?.setAnalysisBusy(false);state.busy=false;$('#analyze').disabled=false;document.querySelectorAll('.upload-card input').forEach(x=>x.disabled=false);$('#analyze span').textContent='Analyze my photos';$('#analyze .icon').classList.remove('spinning');updateStatus();}
 };
 $('#manual-button').onclick=()=>{

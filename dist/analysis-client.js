@@ -1,10 +1,11 @@
-async function mainBackend(progress){
- const {createPoseEngine}=await import('./pose-engine.js?v=preview15');
- const model=await createPoseEngine(progress);
+import {isPhotoError,AnalysisRuntimeError} from './analysis-errors.js?v=preview16';
+async function mainBackend(progress,{recovery=false}={}){
+ const {createPoseEngine}=await import('./pose-engine.js?v=preview16');
+ const model=await createPoseEngine(progress,{maxImageSize:recovery?512:768,landmarksOnly:recovery});
  return {kind:'main',analyze:async(image,view)=>{await new Promise(r=>setTimeout(r,0));return model.analyze(image,view);},close:()=>model.close()};
 }
 async function workerBackend(progress){
- const worker=new Worker(new URL('./analysis-worker.js?v=preview15',import.meta.url));
+ const worker=new Worker(new URL('./analysis-worker.js?v=preview16',import.meta.url));
  const pending=new Map();let next=0,failure;
  const fail=message=>{failure=message;for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error(message));}pending.clear();};
  worker.onerror=event=>{event.preventDefault();fail('Background analysis could not start.');};
@@ -31,19 +32,29 @@ export class PhotoAnalysis {
   if(!this.ready)this.ready=this.factory(this.progress).then(backend=>{this.backend=backend;return backend;}).catch(error=>{this.ready=null;throw error;});
   return this.ready;
  }
+ discard(backend=this.backend){
+  // An aborted WASM instance cannot be reused, and even close() can throw.
+  try{backend?.close();}catch{}
+  if(this.backend===backend){this.backend=null;this.ready=null;}
+ }
  analyze(canvas,view){
   if(this.results.has(canvas))return this.results.get(canvas);
   const job=this.queue.catch(()=>{}).then(async()=>{
    let backend=await this.warmup();
    try{return await backend.analyze(canvas,view);}
    catch(error){
-    if(error.kind==='photo'||error.name==='PhotoInputError'||backend.kind!=='worker')throw error;
-    backend.close();this.progress('Retrying with compatible analysis…');
-    this.ready=this.fallback(this.progress).then(value=>{this.backend=value;return value;}).catch(failure=>{this.ready=null;throw failure;});
-    backend=await this.ready;return backend.analyze(canvas,view);
+    if(isPhotoError(error))throw error;
+    this.discard(backend);this.progress('Restarting photo analysis in safe mode…');
+    try{
+     this.ready=this.fallback(this.progress,{recovery:true}).then(value=>{this.backend=value;return value;}).catch(failure=>{this.ready=null;throw failure;});
+     backend=await this.ready;return await backend.analyze(canvas,view);
+    }catch(failure){
+     if(isPhotoError(failure))throw failure;
+     this.discard();throw new AnalysisRuntimeError(failure);
+    }
    }
   });
   this.results.set(canvas,job);this.queue=job;job.catch(()=>{if(this.results.get(canvas)===job)this.results.delete(canvas);});return job;
  }
- close(){this.backend?.close();}
+ close(){this.discard();}
 }

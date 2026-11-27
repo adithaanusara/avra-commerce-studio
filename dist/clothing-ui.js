@@ -1,6 +1,6 @@
-import {analyzeGarmentImage,evaluateGarment,garmentFields} from './garment-fit.js?v=preview15';
-import {dressFields,evaluateDress} from './dress-fit.js?v=preview15';
-import {installArtwork} from './artwork-ui.js?v=preview15';
+import {analyzeGarmentImage,evaluateGarment,garmentFields} from './garment-fit.js?v=preview16';
+import {dressFields,evaluateDress} from './dress-fit.js?v=preview16';
+import {installArtwork} from './artwork-ui.js?v=preview16';
 export function installClothing({getBody,getStudio,setBusy,notify}){
  const $=s=>document.querySelector(s),photos={},state={applied:false,fit:null};let artEditor;
  const selectOption=(el,value)=>{const options=[...el.querySelectorAll('option')];for(const o of options)o.selected=false;const target=options.find(o=>o.value===value);if(target)target.selected=true;};

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { decodeHuman, deformHuman } from './human-shape.js?v=preview15';
-import { recolorSkinPixels } from './skin-tone.js?v=preview15';
-import { decodeFaceMap, projectFacePixels, fitFaceOffsets } from './face-fit.js?v=preview15';
+import { decodeHuman, deformHuman } from './human-shape.js?v=preview16';
+import { recolorSkinPixels } from './skin-tone.js?v=preview16';
+import { decodeFaceMap, projectFacePixels, fitFaceOffsets } from './face-fit.js?v=preview16';
 
 export class DetailedHuman {
  static async load(){

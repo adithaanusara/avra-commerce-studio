@@ -1,5 +1,5 @@
-import { measurePose } from './pose-measurements.js?v=preview15';
-import { MaskReadbackError } from './pose-mask.js?v=preview15';
+import { measurePose, measureLandmarks, PhotoInputError } from './pose-measurements.js?v=preview16';
+import { MaskReadbackError } from './pose-mask.js?v=preview16';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';
@@ -16,14 +16,14 @@ async function download(url,onBytes){
  }catch(error){if(error.name==='AbortError')throw new Error('AI download timed out. Check your connection and try again.');throw error;}
  finally{clearTimeout(timeout);}
 }
-export async function createPoseEngine(progress=()=>{},{delegate='CPU'}={}){
+export async function createPoseEngine(progress=()=>{},{delegate='CPU',maxImageSize=768,landmarksOnly=false}={}){
  progress('Preparing on-device AI…');
  const {FilesetResolver,PoseLandmarker}=await import('./vendor/vision_bundle.mjs');
  const files=await FilesetResolver.forVisionTasks(new URL('./vendor',import.meta.url).href);
  let loaded=0,lastProgress=0;const onBytes=count=>{loaded+=count;const now=Date.now();if(now-lastProgress>150){lastProgress=now;progress(`Loading AI · ${(loaded/1048576).toFixed(1)} MB ready`);}};
  // Download the two large assets together instead of waiting for WASM first.
  const [modelBytes,wasmBytes]=await Promise.all([download(asset('pose_landmarker_lite.task'),onBytes),download(files.wasmBinaryPath,onBytes)]);
- const settings={runningMode:'IMAGE',numPoses:2,outputSegmentationMasks:true,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5};
+ const settings={runningMode:'IMAGE',numPoses:2,outputSegmentationMasks:!landmarksOnly,minPoseDetectionConfidence:.5,minPosePresenceConfidence:.5};
  const canvas=()=>typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');
  let model,activeDelegate;
  async function initialize(nextDelegate){
@@ -35,17 +35,25 @@ export async function createPoseEngine(progress=()=>{},{delegate='CPU'}={}){
  // device-dependent GPU readback path and runs in the background worker.
  progress('Starting photo analysis…');
  try{await initialize(delegate);}catch(error){if(delegate!=='GPU')throw error;progress('Preparing compatible analysis…');await initialize('CPU');}
- progress('AI ready');
- const colorCanvas=canvas();
+ progress(landmarksOnly?'Safe mode ready · circumferences need manual values':'AI ready');
+ const colorCanvas=canvas(),inputCanvas=canvas();
  function detect(image,view){
   let pixels=null;try{const ratio=Math.min(1,512/Math.max(image.width,image.height));colorCanvas.width=Math.round(image.width*ratio);colorCanvas.height=Math.round(image.height*ratio);const ctx=colorCanvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,colorCanvas.width,colorCanvas.height);pixels=ctx.getImageData(0,0,colorCanvas.width,colorCanvas.height);}catch{/* Colour is optional; measurements still work. */}
-  let measured;model.detect(image,result=>{measured=measurePose(result,view,pixels);});return measured;
+  // Never let application validation escape the result callback. The mask is
+  // consumed while valid, then errors are raised after MediaPipe releases it.
+  let measured,validationError;
+  model.detect(image,result=>{try{measured=landmarksOnly?measureLandmarks(result,view,image.width,image.height):measurePose(result,view,pixels);}catch(error){validationError=error;}});
+  if(validationError)throw validationError;
+  if(!measured)throw new Error('The AI returned no result.');return measured;
  }
  return {async analyze(image,view){
   progress(`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`);
-  try{return detect(image,view);}catch(error){
+  if(!Number.isFinite(image.width)||!Number.isFinite(image.height)||image.width<=0||image.height<=0)throw new PhotoInputError('This photo could not be read. Upload it again as JPG or PNG.');
+  let input=image;
+  if(Math.max(image.width,image.height)>maxImageSize){const scale=maxImageSize/Math.max(image.width,image.height);inputCanvas.width=Math.max(1,Math.round(image.width*scale));inputCanvas.height=Math.max(1,Math.round(image.height*scale));const ctx=inputCanvas.getContext('2d');if(!ctx)throw new Error('Photo preparation is unavailable.');ctx.drawImage(image,0,0,inputCanvas.width,inputCanvas.height);input=inputCanvas;}
+  try{return detect(input,view);}catch(error){
    if(!(error instanceof MaskReadbackError)||activeDelegate!=='GPU')throw error;
-   progress('Retrying the outline in compatible mode…');model.close();await initialize('CPU');return detect(image,view);
+   progress('Retrying the outline in compatible mode…');model.close();await initialize('CPU');return detect(input,view);
   }
- },close(){model.close();}};
+ },close(){try{model.close();}catch{/* A crashed WASM instance may also reject close. */}}};
 }

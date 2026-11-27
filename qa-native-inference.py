@@ -15,6 +15,7 @@ from PIL import Image
 parser = argparse.ArgumentParser()
 parser.add_argument('--front', required=True, type=Path)
 parser.add_argument('--side', required=True, type=Path)
+parser.add_argument('--max-side', type=int, default=768)
 parser.add_argument('--model', type=Path, default=Path('dist/vendor/pose_landmarker_lite.task'))
 parser.add_argument('--output', type=Path, default=Path('qa-output/native'))
 args = parser.parse_args()
@@ -30,7 +31,7 @@ options = mp.tasks.vision.PoseLandmarkerOptions(
 with mp.tasks.vision.PoseLandmarker.create_from_options(options) as model:
     for view, filename in [('front', args.front), ('side', args.side)]:
         image = Image.open(filename).convert('RGB')
-        scale = min(1, 1024 / max(image.size))
+        scale = min(1, args.max_side / max(image.size))
         image = image.resize((round(image.width * scale), round(image.height * scale)))
         pixels = np.asarray(image)
         start = perf_counter()

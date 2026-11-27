@@ -1,4 +1,4 @@
-import { deformHuman } from './human-shape.js?v=preview15';
+import { deformHuman } from './human-shape.js?v=preview16';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lowerBodySize=(body,g)=>g.length>body.height*.31?Math.max(body.waist,body.hips):body.waist;
 export const garmentFields={chest:[60,180],hem:[60,190],shoulders:[28,70],length:[35,100],sleeve:[8,75]};

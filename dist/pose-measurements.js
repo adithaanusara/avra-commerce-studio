@@ -1,7 +1,7 @@
-import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview15';
-import { estimateSkinTone } from './skin-tone.js?v=preview15';
+import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview16';
+import { estimateSkinTone } from './skin-tone.js?v=preview16';
 
-export class PhotoInputError extends Error { constructor(message){super(message);this.name='PhotoInputError';} }
+export class PhotoInputError extends Error { constructor(message){super(message);this.name='PhotoInputError';this.kind='photo';} }
 
 function bodyComponent(mask,w,h,points){
  // Anchor the silhouette to the detected torso, excluding detached background noise.
@@ -62,6 +62,18 @@ export function measurePose(result,view,pixels=null){
   for(const fraction of [.32,.35,.38,.42]){const candidate=widthAt(fraction,'chest');if(Number.isFinite(candidate)&&candidate<chest*.8){chest=candidate;messages.push('front: sleeves or arms overlap the upper chest line. Check the chest estimate with a tape measure.');break;}}
  }
  return {chest,waist:widthAt(.72,'waist'),hips:widthAt(1,'hips'),shoulders,arm:(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2,inseam:((points[27].y+points[28].y)/2-hip.y)*h*pxScale-.035,armVisible:Math.min(...[11,12,13,14,15,16].map(i=>points[i].visibility))>.6,skinTone:pixels?estimateSkinTone(pixels,points,{data:mask,width:w,height:h}):null,quality:{messages,frame:{top:top/h,bottom:bottom/h}}};
+}
+// A bounded recovery path when the browser cannot produce segmentation masks.
+// Circumferences remain missing; landmark ratios are explicitly approximate.
+export function measureLandmarks(result,view,width,height){
+ if(result.landmarks?.length!==1)throw new PhotoInputError(result.landmarks?.length?'Use a photo with only one person.':`No clear person found in the ${view} photo. Try a brighter, full-body photo.`);
+ const p=result.landmarks[0],valid=i=>Number.isFinite(p[i]?.x)&&Number.isFinite(p[i]?.y),required=[11,12,23,24,27,28];
+ if(required.some(i=>!valid(i)))throw new PhotoInputError(`Body landmarks could not be read in the ${view} photo. Enter measurements manually.`);
+ const face=p.slice(0,11).filter(q=>Number.isFinite(q.y)),feet=[27,28,29,30,31,32].filter(valid);if(!face.length)throw new PhotoInputError('The head could not be located. Use a full-body photo.');
+ const head=Math.min(...face.map(q=>q.y)),ankle=(p[27].y+p[28].y)/2,top=Math.max(0,head-(ankle-head)*.09),bottom=Math.min(1,Math.max(...feet.map(i=>p[i].y)));
+ if(bottom-top<.15||!Number.isFinite(width)||!Number.isFinite(height)||width<=0||height<=0)throw new PhotoInputError('The head and feet could not be framed. Use a full-body photo.');
+ const aspect=width/height,span=bottom-top,dist=(a,b)=>valid(a)&&valid(b)?Math.hypot((p[a].x-p[b].x)*aspect,p[a].y-p[b].y)/span:null,armVisible=[11,12,13,14,15,16].every(i=>valid(i)&&p[i].visibility>.6);
+ return {chest:null,waist:null,hips:null,shoulders:dist(11,12)+.025,arm:armVisible?(dist(11,13)+dist(13,15)+dist(12,14)+dist(14,16))/2:null,inseam:(ankle-(p[23].y+p[24].y)/2)/span-.035,armVisible,skinTone:null,quality:{messages:[`${view}: safe mode could not measure the body outline. Enter chest, waist and hips manually. Head/feet lines and limb estimates come from landmarks; review them carefully.`],frame:{top,bottom},landmarksOnly:true}};
 }
 export function scaleMeasurements(ratios,height){return Object.fromEntries(Object.entries(ratios).map(([key,value])=>[key,typeof value==='number'?value*height:value]));}
 

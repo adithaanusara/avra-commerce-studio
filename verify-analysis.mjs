@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PhotoAnalysis } from './dist/analysis-client.js';
-import { measurePose, scaleMeasurements, adjustPhotoFrame, PhotoInputError } from './dist/pose-measurements.js';
+import { measurePose, scaleMeasurements, adjustPhotoFrame, measureLandmarks, PhotoInputError } from './dist/pose-measurements.js';
 import { readPoseMask, MaskReadbackError } from './dist/pose-mask.js';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
@@ -123,17 +123,17 @@ test('unusable mask buffers are runtime failures, not photo-framing failures',()
 });
 
 test('parallel cached downloads, CPU default, GPU-init fallback and empty-mask CPU retry',{timeout:3000},async()=>{
- const storage=new Map(),network=[],delegates=[];let release,failGPU=true;
+ const storage=new Map(),network=[],delegates=[];let release,failGPU=true,callbackFault=false,detectCount=0,callbackEscapes=0;const inferenceSizes=[];
  const bothStarted=new Promise(resolve=>release=resolve);
  const cache={async match(url){return storage.get(url)?.clone();},async put(url,response){storage.set(url,new Response(await response.arrayBuffer()));}};
- const context=vm.createContext({URL,Blob,Uint8Array,AbortController,setTimeout,clearTimeout,Date,Error,OffscreenCanvas:class{},caches:{open:async()=>cache},fetch:async url=>{
+ const context=vm.createContext({URL,Blob,Uint8Array,AbortController,setTimeout,clearTimeout,Date,Error,OffscreenCanvas:class{getContext(){return {drawImage(){},getImageData(){throw new Error('Optional colour read unavailable');}};}},caches:{open:async()=>cache},fetch:async url=>{
   network.push(url);if(network.length===2)release();await bothStarted;
   return new Response(new Uint8Array([0,1,2,3]),{status:200});
  }});
  const modules=new Map();
  const mockVision=new vm.SyntheticModule(['FilesetResolver','PoseLandmarker'],function(){
   this.setExport('FilesetResolver',{forVisionTasks:async root=>({wasmLoaderPath:`${root}/vision_wasm_internal.js`,wasmBinaryPath:`${root}/vision_wasm_internal.wasm`})});
-  this.setExport('PoseLandmarker',{createFromOptions:async(files,options)=>{const delegate=options.baseOptions.delegate;delegates.push(delegate);assert(files.wasmBinaryPath.startsWith('blob:'));assert.equal(options.baseOptions.modelAssetBuffer.byteLength,4);if(delegate==='GPU'&&failGPU)throw new Error('GPU unavailable');return {detect(image,callback){const input=pose();if(delegate==='GPU')input.mask.fill(0);callback(input);},close(){}};}});
+  this.setExport('PoseLandmarker',{createFromOptions:async(files,options)=>{const delegate=options.baseOptions.delegate;delegates.push(delegate);assert(files.wasmBinaryPath.startsWith('blob:'));assert.equal(options.baseOptions.modelAssetBuffer.byteLength,4);if(delegate==='GPU'&&failGPU)throw new Error('GPU unavailable');return {detect(image,callback){detectCount++;inferenceSizes.push([image.width,image.height]);const input=pose();if(callbackFault)input.landmarks=[];if(delegate==='GPU')input.mask.fill(0);try{callback(input);}catch(error){callbackEscapes++;throw new Error('Aborted(). Build with -sASSERTIONS for more info.');}},close(){}};}});
  },{context});
  await mockVision.link(()=>{});await mockVision.evaluate();
  async function load(file){
@@ -146,6 +146,22 @@ test('parallel cached downloads, CPU default, GPU-init fallback and empty-mask C
  // Allow asynchronous Cache.put response bodies to finish, then simulate reopening.
  for(let i=0;i<30&&storage.size<2;i++)await new Promise(r=>setTimeout(r,5));assert.equal(storage.size,2);
  const second=await module.namespace.createPoseEngine(()=>{},{delegate:'GPU'});second.close();assert.deepEqual(delegates,['CPU','GPU','CPU']);assert.equal(network.length,2,'Cached AI assets must not download again');
- failGPU=false;const retryStages=[];const third=await module.namespace.createPoseEngine(s=>retryStages.push(s),{delegate:'GPU'});const measured=await third.analyze({},'front');third.close();
+ failGPU=false;const retryStages=[];const third=await module.namespace.createPoseEngine(s=>retryStages.push(s),{delegate:'GPU'});const measured=await third.analyze({width:512,height:512},'front');third.close();
  assert(measured.chest>0);assert(retryStages.some(s=>s.includes('Retrying the outline')));assert.deepEqual(delegates,['CPU','GPU','CPU','GPU','CPU']);assert.equal(network.length,2);
+ const fourth=await module.namespace.createPoseEngine(()=>{},{maxImageSize:512});callbackFault=true;await assert.rejects(fourth.analyze({width:1365,height:2048},'front'),error=>error.name==='PhotoInputError');assert.equal(callbackEscapes,0,'Photo validation must not escape into the MediaPipe callback');assert.deepEqual(inferenceSizes.at(-1),[341,512]);callbackFault=false;assert((await fourth.analyze({width:1000,height:1600},'front')).shoulders>0,'The healthy task must still work after a photo error');fourth.close();const fifth=await module.namespace.createPoseEngine(()=>{},{maxImageSize:512,landmarksOnly:true});const partial=await fifth.analyze({width:512,height:512},'front');assert.equal(partial.chest,null);assert.equal(partial.quality.landmarksOnly,true);fifth.close();
 });
+
+test('main-thread WASM abort is replaced with a safe fresh backend even when close aborts',async()=>{
+ let closed=0,recovery=0,calls=0;const client=new PhotoAnalysis({backend:async()=>({kind:'main',analyze:async()=>{throw new Error('Aborted(). Build with -sASSERTIONS for more info.');},close(){closed++;throw new Error('Aborted');}}),fallback:async(progress,options)=>{assert.equal(options.recovery,true);recovery++;return {kind:'main',analyze:async()=>{calls++;return {shoulders:.24};},close(){}};}});
+ assert.equal((await client.analyze({},'front')).shoulders,.24);await client.analyze({},'side');assert.equal(closed,1);assert.equal(recovery,1);assert.equal(calls,2);
+});
+test('a second runtime abort clears the task and a retry starts fresh instead of reusing it',async()=>{
+ let loads=0,closed=0;const broken=()=>({kind:'main',analyze:async()=>{throw new Error('Aborted(). Build with -sASSERTIONS for more info.');},close(){closed++;throw new Error('Aborted');}});
+ const client=new PhotoAnalysis({backend:async()=>++loads===1?broken():{kind:'worker',analyze:async()=>({shoulders:.24}),close(){}},fallback:async()=>broken()}),image={};
+ await assert.rejects(client.analyze(image,'front'),e=>e.name==='AnalysisRuntimeError'&&!e.message.includes('ASSERTIONS')&&e.message.includes('reset'));assert.equal(client.backend,null);assert.equal(client.ready,null);assert.equal(closed,2);assert.equal((await client.analyze(image,'front')).shoulders,.24);assert.equal(loads,2);
+});
+test('photo validation from a compatible task leaves it available and is not a runtime retry',async()=>{
+ let loads=0,calls=0;const client=new PhotoAnalysis({backend:async()=>{loads++;return {kind:'main',async analyze(){if(++calls===1)throw new PhotoInputError('Use a full side view.');return {shoulders:.24};},close(){assert.fail('Do not discard a healthy task on photo validation');}};},fallback:async()=>assert.fail('Do not retry photo errors')});await assert.rejects(client.analyze({},'front'),/full side/);assert.equal((await client.analyze({},'side')).shoulders,.24);assert.equal(loads,1);
+});
+
+test('mask-free safe mode returns reviewed landmarks without inventing circumferences',()=>{const input=pose(),r=measureLandmarks(input,'front',120,240);assert.equal(r.chest,null);assert.equal(r.waist,null);assert.equal(r.hips,null);assert(Number.isFinite(r.shoulders));assert.equal(r.skinTone,null);assert(r.quality.landmarksOnly);assert(r.quality.messages.some(s=>s.includes('manually')));assert.throws(()=>measureLandmarks({landmarks:[]},'front',120,240),PhotoInputError);});
