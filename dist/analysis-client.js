@@ -1,10 +1,10 @@
 async function mainBackend(progress){
- const {createPoseEngine}=await import('./pose-engine.js?v=preview14');
+ const {createPoseEngine}=await import('./pose-engine.js?v=preview15');
  const model=await createPoseEngine(progress);
  return {kind:'main',analyze:async(image,view)=>{await new Promise(r=>setTimeout(r,0));return model.analyze(image,view);},close:()=>model.close()};
 }
 async function workerBackend(progress){
- const worker=new Worker(new URL('./analysis-worker.js?v=preview14',import.meta.url));
+ const worker=new Worker(new URL('./analysis-worker.js?v=preview15',import.meta.url));
  const pending=new Map();let next=0,failure;
  const fail=message=>{failure=message;for(const p of pending.values()){clearTimeout(p.timer);p.reject(new Error(message));}pending.clear();};
  worker.onerror=event=>{event.preventDefault();fail('Background analysis could not start.');};

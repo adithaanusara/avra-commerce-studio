@@ -1,5 +1,5 @@
-import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview14';
-import { estimateSkinTone } from './skin-tone.js?v=preview14';
+import { readPoseMask, MaskReadbackError } from './pose-mask.js?v=preview15';
+import { estimateSkinTone } from './skin-tone.js?v=preview15';
 
 export class PhotoInputError extends Error { constructor(message){super(message);this.name='PhotoInputError';} }
 

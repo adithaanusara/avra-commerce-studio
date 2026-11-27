@@ -1,2 +1,2 @@
 // Classic worker for MediaPipe's importScripts-based WASM loader.
-self.onmessage=async({data})=>{try{const {analyzeFace}=await import('./face-engine.js?v=preview14');const result=await analyzeFace(data.image,message=>self.postMessage({id:data.id,progress:message}));self.postMessage({id:data.id,result});}catch(error){self.postMessage({id:data.id,error:error.message});}finally{data.image?.close();}};
+self.onmessage=async({data})=>{try{const {analyzeFace}=await import('./face-engine.js?v=preview15');const result=await analyzeFace(data.image,message=>self.postMessage({id:data.id,progress:message}));self.postMessage({id:data.id,result});}catch(error){self.postMessage({id:data.id,error:error.message});}finally{data.image?.close();}};
