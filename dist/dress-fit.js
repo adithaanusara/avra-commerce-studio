@@ -1,0 +1,57 @@
+import {deformHuman} from './human-shape.js?v=preview14';
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+export const dressFields={chest:[60,180],waist:[45,180],hips:[60,200],hem:[65,350],length:[60,160]};
+export function evaluateDress(body,g){
+ for(const [key,[min,max]]of Object.entries(dressFields))if(!Number.isFinite(g[key])||g[key]<min||g[key]>max)throw new Error(`Enter frock ${key==='chest'?'bust':key} between ${min} and ${max} cm.`);
+ const ease=g.chest-body.chest,waistEase=g.waist-body.waist,hipEase=g.hips-body.hips,allow=g.fabric==='knit'?.06:0;
+ const tooSmall=['chest','waist','hips'].some(k=>g[k]<body[k]*(1-allow));
+ const tooLong=g.length>body.height*.835-2,tooShort=g.length<body.height*.31,hemNarrow=g.hem<g.hips;
+ const canApply=!tooSmall&&!tooLong&&!tooShort&&!hemNarrow;
+ const label=tooSmall?'Too small':tooLong?'Too long':tooShort?'Too short':hemNarrow?'Hem too narrow':Math.min(ease,waistEase,hipEase)<2?'Close fit':ease>12?'Loose fit':'Regular ease';
+ const message=tooSmall?'The frock is smaller than the bust, waist or hips beyond the selected stretch allowance. Enter the actual garment sizes or choose a larger size.':tooLong?'This shoulder-to-hem length reaches the floor on this avatar. Choose a shorter garment length.':tooShort?'This length ends above the hips. Enter the frock’s full shoulder-to-hem length.':hemNarrow?'This sleeveless / A-line template needs a hem circumference at least as large as the garment hip circumference.':`${ease.toFixed(1)} cm bust, ${waistEase.toFixed(1)} cm waist and ${hipEase.toFixed(1)} cm hip ease. ${Math.min(ease,waistEase,hipEase)<0?'Up to 6% stretch is assumed. ':''}Approximate shape; fabric drape and comfort are not simulated.`;
+ return {canApply,label,ease,waistEase,hipEase,hemEase:g.hem-body.hips,message,stretch:Math.max(0,-ease/body.chest,-waistEase/body.waist,-hipEase/body.hips)};
+}
+function curve(y,nodes){if(y<=nodes[0][0])return nodes[0][1];for(let i=1;i<nodes.length;i++)if(y<=nodes[i][0]){const t=clamp((y-nodes[i-1][0])/(nodes[i][0]-nodes[i-1][0]),0,1);return nodes[i-1][1]*(1-t)+nodes[i][1]*t;}return nodes.at(-1)[1];}
+export function fitDress(asset,part,body,g,type='female',bodyPart=null){
+ const fit=evaluateDress(body,g);if(!fit.canApply)return fit;
+ const model=asset.models[type],lv=model.levels,ref=part.reference[type],rest=part[type],S=body.height/175;
+ const models={...asset.models,[type]:{...model,base:part.bases[type]}};
+ const result=deformHuman({models,parts:[part]},{...body,chest:Math.max(g.chest,body.chest),waist:Math.max(g.waist,body.waist),hips:Math.max(g.hips,body.hips)},type);
+ const oldHip=(model.joints['hip.L'][1]+model.joints['hip.R'][1])*.5;
+ const mapY=y=>curve(y,[[0,0],[oldHip,result.hipY],[lv.shoulder,lv.shoulder*S],[lv.neck,lv.neck*S],[1.75,body.height/100]]);
+ const targetHem=ref.top*S-g.length/100;
+ const yNodes=[[ref.hem,targetHem],[lv.hip,mapY(lv.hip)],[lv.waist,mapY(lv.waist)],[lv.chest,mapY(lv.chest)]];
+ const sizes=[[ref.hem,g.hem/100],[lv.hip,Math.max(g.hips,body.hips)/100],[lv.waist,Math.max(g.waist,body.waist)/100],[lv.chest,Math.max(g.chest,body.chest)/100]];
+ const hipZ=(model.joints['hip.L'][2]+model.joints['hip.R'][2])*.5,shoulderZ=(model.joints['shoulder.L'][2]+model.joints['shoulder.R'][2])*.5;
+ const p=part.position;
+ for(let i=0;i<part.count;i++){
+  const k=i*3,y=rest[k+1];if(y>lv.chest)continue;
+  const ratio=curve(y,sizes)/curve(y,ref.sections),center=curve(y,[[oldHip,hipZ],[lv.shoulder,shoulderZ]]);
+  p[k]=rest[k]*ratio;p[k+1]=curve(y,yNodes);p[k+2]=(rest[k+2]-center)*ratio+center*S;
+ }
+ // Body clearance is geometric only. Eligibility is checked before clearance;
+ // an undersized dress is never silently accepted by inflating the mesh.
+ let maxCorrection=0;
+ if(bodyPart){
+  const rows=160,cols=80,H=body.height/100,grid=new Float32Array(rows*cols);
+  for(let i=0;i<bodyPart.count;i++){
+   const k=i*3,x=bodyPart.position[k],y=bodyPart.position[k+1],z=bodyPart.position[k+2];if(y<targetHem-.015||y>lv.shoulder*S+.03)continue;
+   let torso=0;for(let q=0;q<4;q++)if(bodyPart.regions[i*4+q]===0||bodyPart.regions[i*4+q]>=8)torso+=bodyPart.weights[i*4+q];if(torso<.5)continue;
+   const row=clamp(Math.round(y/H*(rows-1)),0,rows-1),a=Math.round((Math.atan2(z,x)+Math.PI)/(2*Math.PI)*cols)%cols,radius=Math.hypot(x,z);
+   for(let dy=-1;dy<=1;dy++)for(let da=-1;da<=1;da++){const index=clamp(row+dy,0,rows-1)*cols+(a+da+cols)%cols;grid[index]=Math.max(grid[index],radius+.005);}
+  }
+  const correction=new Float32Array(part.count);
+  for(let i=0;i<part.count;i++){
+   const k=i*3,x=p[k],y=p[k+1],z=p[k+2];if(y<targetHem||y>lv.shoulder*S+.02)continue;
+   const r=Math.hypot(x,z),row=clamp(Math.round(y/H*(rows-1)),0,rows-1),a=Math.round((Math.atan2(z,x)+Math.PI)/(2*Math.PI)*cols)%cols,required=grid[row*cols+a];
+   if(r>.02&&required>r)correction[i]=required-r;
+  }
+  // Spread clearance through adjacent cloth vertices to avoid a visible ring
+  // where body sampling ends. Keep the original minimum body clearance.
+  const minimum=correction.slice();
+  for(let pass=0;pass<4;pass++){const sum=new Float32Array(part.count),count=new Uint8Array(part.count);for(let t=0;t<part.index.length;t+=3)for(let a=0;a<3;a++){const i=part.index[t+a];for(let b=0;b<3;b++)if(a!==b){sum[i]+=correction[part.index[t+b]];count[i]++;}}for(let i=0;i<part.count;i++)if(count[i])correction[i]=Math.max(minimum[i],correction[i]*.3+sum[i]/count[i]*.7);}
+  for(let i=0;i<part.count;i++){const k=i*3,r=Math.hypot(p[k],p[k+2]);if(r>.02&&correction[i]>0){const scale=1+correction[i]/r;p[k]*=scale;p[k+2]*=scale;maxCorrection=Math.max(maxCorrection,correction[i]);}}
+ }
+ const sums=new Map();for(let i=0;i<part.count;i++){const w=part.weld[i],s=sums.get(w)||[0,0,0,0];for(let q=0;q<3;q++)s[q]+=p[i*3+q];s[3]++;sums.set(w,s);}for(let i=0;i<part.count;i++){const s=sums.get(part.weld[i]);for(let q=0;q<3;q++)p[i*3+q]=s[q]/s[3];}
+ return {...fit,maxCorrection,notice:'Body clearance adjusted the preview surface. Verify real measurements; this is not a physical fit prediction.'};
+}

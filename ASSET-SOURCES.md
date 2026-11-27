@@ -49,3 +49,17 @@ Selected original mesh and fitting definitions are kept in `source-assets/garmen
 - `toigo_fisherman_sweater` by MargaretToigo (MRT): long-sleeve template.
 
 Each selected MHCLO explicitly declares CC0. `build-shirt-assets.py` fits both base body shapes, subdivides the garment and packages coordinates, weights and sizing calibration. No original garment diffuse image is published; front/back textures come from the user's local clothing images. Runtime sizing and photo projection are this project's code. The published garment directory includes the core CC0 license text.
+
+
+## Frock meshes
+
+Official MakeHuman Community Dress 01 CC0 pack:
+https://static.makehumancommunity.org/assets/assetpacks/dress01.html
+
+Download: https://files.makehumancommunity.org/asset_packs/dress01/dress01_cc0.zip
+
+Selected OBJ and MHCLO files by MargaretToigo (MRT), with CC0 in both headers:
+
+- `toigo_shift_dress`: sleeveless shift frock.
+
+`build-dress-assets.py` uses the existing project asset preparation functions, fits both generic adult bases, subdivides the surface, forces skirt weights to the torso to prevent split-leg deformation, and stores circumference sections. No original product texture is bundled.

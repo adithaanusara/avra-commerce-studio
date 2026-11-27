@@ -80,4 +80,12 @@ $('#save-draft').onclick();const dressedDraft=JSON.parse(saved.get('avra-draft')
 $('#garment-chest').value='60';$('#garment-chest').onchange();await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment,null);assert($('#garment-status').textContent.includes('Too small'));
 $('#drafts-nav').onclick();assert.equal($('#garment-chest').value,'108');assert.equal($('#garment-print-scale').value,'110');assert.equal($('#garment-print-y').value,'5');assert($('#garment-status').textContent.includes('Clothing images are not saved'));
 await delay(120);
+for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='dress';$('#garment-category').onchange();
+assert.equal($('#garment-style').value,'shift');assert.equal($('#garment-texture-mode').value,'photo');assert.equal($('#garment-waist').closest('label').hidden,false);assert.equal($('#garment-sleeve').closest('label').hidden,true);assert.equal($('#garment-sleeve').disabled,true);
+for(const [key,value]of Object.entries({chest:108,waist:94,hips:114,hem:170,length:105})){$(`#garment-${key}`).value=String(value);$(`#garment-${key}`).onchange();}
+await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment.category,'dress');assert.equal(TestStudio.lastGarment.measurements.waist,94);assert.equal(TestStudio.lastGarment.measurements.sleeve,undefined);assert.equal(TestStudio.lastGarment.textureMode,'photo');assert($('#garment-view-status').textContent.startsWith('Frock'));
+$('#save-draft').onclick();const frockDraft=JSON.parse(saved.get('avra-draft'));assert.equal(frockDraft.garment.category,'dress');assert.equal(frockDraft.garment.measurements.hips,114);
+$('#garment-waist').value='45';$('#garment-waist').onchange();await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment,null);assert($('#garment-status').textContent.includes('Too small'));
+$('#drafts-nav').onclick();assert.equal($('#garment-category').value,'dress');assert.equal($('#garment-waist').value,'94');assert.equal($('#garment-texture-mode').value,'photo');assert.equal($('#garment-print-scale').disabled,true);
+for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='shirt';$('#garment-category').onchange();assert.equal($('#garment-style').value,'crew');assert.equal($('#garment-waist').closest('label').hidden,true);assert.equal($('#garment-sleeve').closest('label').hidden,false);
 console.log('PASS: app startup, photo inputs, partial results, missing-value guards, framing corrections and partial draft restore.');

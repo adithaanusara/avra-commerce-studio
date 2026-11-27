@@ -1,4 +1,4 @@
-import { deformHuman } from './human-shape.js?v=preview13';
+import { deformHuman } from './human-shape.js?v=preview14';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lowerBodySize=(body,g)=>g.length>body.height*.31?Math.max(body.waist,body.hips):body.waist;
 export const garmentFields={chest:[60,180],hem:[60,190],shoulders:[28,70],length:[35,100],sleeve:[8,75]};
@@ -11,7 +11,7 @@ export function evaluateGarment(body,garment){
  const message=!canApply?'This size is smaller than the body beyond the selected fabric allowance. Increase the garment measurements; it will not be silently stretched to fit.':ease<0||hemEase<0?'A stretch fit is assumed (up to 6%). Actual stretch and comfort depend on the fabric.':`${ease.toFixed(1)} cm chest ease; ${hemEase.toFixed(1)} cm hem ease. Geometric estimate, not a cloth simulation.`;
  return {canApply,label,ease,hemEase,shoulderEase,message,stretch:Math.max(0,-ease)/body.chest};
 }
-export function analyzeGarmentImage(pixels){
+export function analyzeGarmentImage(pixels,category='shirt'){
  const {width:w,height:h,data}=pixels;if(!w||!h||data.length!==w*h*4)throw new Error('The clothing image could not be read.');
  const corners=[[.02,.02],[.98,.02],[.02,.98],[.98,.98]].map(([x,y])=>{const i=(Math.floor(y*(h-1))*w+Math.floor(x*(w-1)))*4;return [data[i],data[i+1],data[i+2]];});
  const background=[0,1,2].map(c=>corners.map(p=>p[c]).sort((a,b)=>a-b)[1]);
@@ -25,7 +25,7 @@ export function analyzeGarmentImage(pixels){
  mask.fill(0);for(const i of largest){mask[i]=1;const x=i%w,y=Math.floor(i/w);left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);count++;}
  if(count>w*h*.06){const spans=new Float32Array(h);for(let y=top;y<=bottom;y++){let l=w,r=-1;for(let x=left;x<=right;x++)if(mask[y*w+x]){l=Math.min(l,x);r=x;}spans[y]=Math.max(0,r-l);}
   const middle=[];for(let y=Math.round(top+(bottom-top)*.5);y<top+(bottom-top)*.8;y++)if(spans[y])middle.push(spans[y]);middle.sort((a,b)=>a-b);const torso=middle[Math.floor(middle.length/2)]||right-left;
-  for(let y=top;y<top+(bottom-top)*.45;y++){if(spans[y]>torso*.65&&spans[Math.min(h-1,y+2)]>torso*.65){top=Math.max(top,y-Math.round(w*.012));break;}}
+  for(let y=top;y<top+(bottom-top)*.45;y++){if(spans[y]>torso*(category==='dress'?.22:.65)&&spans[Math.min(h-1,y+2)]>torso*(category==='dress'?.22:.65)){top=Math.max(top,y-Math.round(w*.012));break;}}
  }
  const detected=count>w*h*.06&&count<w*h*.9&&right-left>w*.2&&bottom-top>h*.25;
  if(!detected){left=Math.round(w*.05);right=Math.round(w*.95);top=Math.round(h*.05);bottom=Math.round(h*.95);}
@@ -33,7 +33,7 @@ export function analyzeGarmentImage(pixels){
  const colors=[];for(let y=Math.round(top+(bottom-top)*.25);y<top+(bottom-top)*.9;y+=3)for(let x=Math.round(left+(right-left)*.2);x<left+(right-left)*.8;x+=3){const p=(y*w+x)*4;if(detected&&!mask[y*w+x])continue;colors.push([data[p],data[p+1],data[p+2]]);}
  const color=colors.length?[0,1,2].map(c=>colors.map(p=>p[c]).sort((a,b)=>a-b)[Math.floor(colors.length/2)]):[100,120,155];
  if(detected&&Math.hypot(...color.map((v,i)=>v-background[i]))>90){for(let y=bottom;y>top+(bottom-top)*.65;y--){let solid=0;for(let x=Math.round(left+(right-left)*.2);x<left+(right-left)*.8;x++){const i=(y*w+x)*4;if(Math.hypot(data[i]-color[0],data[i+1]-color[1],data[i+2]-color[2])<55)solid++;}if(solid>(right-left)*.38){crop.bottom=clamp((y+pad)/h,0,1);break;}}}
- return {crop,color,detected,background,notice:detected?'Outline estimated. Check the crop before applying.':'Outline is uncertain. Adjust the crop to the shirt edges; use an image of the shirt alone.'};
+ return {crop,color,detected,background,notice:detected?'Outline estimated. Check the crop before applying.':'Outline is uncertain. Adjust the crop to the garment edges; use an image of the garment alone.'};
 }
 export function garmentPhotoUV(positions,bodyHalfWidth,neckY,hemY,side='front'){
  const uv=new Float32Array(positions.length/3*2);for(let i=0;i<positions.length/3;i++){let x=positions[i*3];if(side==='back')x=-x;uv[i*2]=clamp(.5+x/(bodyHalfWidth*2),0,1);uv[i*2+1]=clamp((positions[i*3+1]-hemY)/(neckY-hemY),0,1);}return uv;
