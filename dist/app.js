@@ -1,11 +1,11 @@
-import { AvatarStudio } from './avatar.js?v=preview20';
-import {analysisErrorMessage,isPhotoError} from './analysis-errors.js?v=preview20';
-import { PhotoAnalysis } from './analysis-client.js?v=preview20';
-import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview20';
-import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview20';
+import { AvatarStudio } from './avatar.js?v=preview21';
+import {analysisErrorMessage,isPhotoError} from './analysis-errors.js?v=preview21';
+import { PhotoAnalysis } from './analysis-client.js?v=preview21';
+import { scaleMeasurements, adjustPhotoFrame } from './pose-measurements.js?v=preview21';
+import { combineSkinTones, samplePhotoTone, hexRGB, rgbHex } from './skin-tone.js?v=preview21';
 
-import { installClothing } from './clothing-ui.js?v=preview20';
-import { FaceAnalysis } from './face-client.js?v=preview20';
+import { installClothing } from './clothing-ui.js?v=preview21';
+import { FaceAnalysis } from './face-client.js?v=preview21';
 
 const $ = (s) => document.querySelector(s);
 const icons = {
@@ -32,7 +32,7 @@ const state = {values:Object.fromEntries(specs.map(s=>[s.id,s.value])), mode:'sa
 const baseChoicePrompt='Choose Masculine or Feminine above your photos first.';
 let analysisPhase='Preparing your photos…';
 const faceAnalysis=new FaceAnalysis();
-const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;}});
+const analysis=new PhotoAnalysis({progress:message=>{if(state.busy)analysisPhase=message;else if(state.clothingBusy)$('#garment-status').textContent=message;}});
 let studio,avatarReady=false,clothing;
 try { studio = new AvatarStudio($('#viewport'),state.values);Promise.resolve(studio.ready).then(()=>{avatarReady=true;$('#viewer-loading').hidden=true;updateStatus();}).catch(e=>{console.error(e);$('#viewer-loading').hidden=true;$('#viewport').insertAdjacentHTML('beforeend','<div class="error-fallback">The detailed avatar could not load. Refresh the page to try again. Your measurements are still available.</div>');updateStatus();}); }
 catch(e) { console.error(e);$('#viewer-loading').hidden=true;$('#viewport').insertAdjacentHTML('beforeend','<div class="error-fallback">3D preview needs WebGL. Try a browser with hardware acceleration enabled. You can still review and export measurements.</div>'); }
@@ -241,5 +241,5 @@ $('#frame-figure').onpointerdown=e=>{const line=e.target.closest('[data-frame-li
 $('#frame-figure').onpointermove=e=>{if(!draggingFrameLine)return;const rect=e.currentTarget.getBoundingClientRect();moveFrameLine(draggingFrameLine,(e.clientY-rect.top)/rect.height);};
 $('#frame-figure').onpointerup=$('#frame-figure').onpointercancel=()=>{draggingFrameLine=null;};
 $('#apply-framing').onclick=()=>{for(const view of visitedFrames)state.photos[view].frameOverride={...frameDrafts[view]};$('#framing-dialog').close();$('#analyze').click();};
-clothing=installClothing({getBody:()=>{syncBodyChoice();return {values:state.values,type:state.bodyType,pending:state.pending.size,ready:avatarReady,busy:state.busy||state.faceBusy||state.clothingBusy};},getStudio:()=>studio,setBusy:on=>{state.clothingBusy=on;studio?.setAnalysisBusy(on);updateStatus();},notify:toast});clothing.sync();
+clothing=installClothing({analyzeGarment:canvas=>analysis.analyze(canvas,'garment'),getBody:()=>{syncBodyChoice();return {values:state.values,type:state.bodyType,pending:state.pending.size,ready:avatarReady,busy:state.busy||state.faceBusy||state.clothingBusy};},getStudio:()=>studio,setBusy:on=>{state.clothingBusy=on;studio?.setAnalysisBusy(on);updateStatus();},notify:toast});clothing.sync();
 window.addEventListener('beforeunload',()=>{clothing.close();analysis.close();faceAnalysis.close();if(state.portrait)URL.revokeObjectURL(state.portrait.url);Object.values(state.photos).forEach(p=>p&&URL.revokeObjectURL(p.url));});

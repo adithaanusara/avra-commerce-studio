@@ -1,4 +1,4 @@
-import {selectionSize} from './artwork-selection.js?v=preview20';
+import {selectionSize} from './artwork-selection.js?v=preview21';
 export function detectButtons({width:w,height:h,data}){
  const mask=new Uint8Array(w*h),seen=new Uint8Array(w*h),queue=new Int32Array(w*h),found=[];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=(y*w+x)*4,r=data[k],g=data[k+1],b=data[k+2];if(x>w*.08&&x<w*.92&&data[k+3]>180&&r>30&&g>22&&r>b*.82&&g>b*.76&&r>g*.8)mask[y*w+x]=1;}

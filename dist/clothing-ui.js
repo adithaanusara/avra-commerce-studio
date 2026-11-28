@@ -1,8 +1,8 @@
-import {analyzeGarmentImage,evaluateGarment,garmentFields} from './garment-fit.js?v=preview20';
-import {dressFields,sleevedDressFields,evaluateDress} from './dress-fit.js?v=preview20';
-import {installArtwork} from './artwork-ui.js?v=preview20';
-export function installClothing({getBody,getStudio,setBusy,notify}){
- const $=s=>document.querySelector(s),photos={},state={applied:false,fit:null};let artEditor;
+import {analyzeGarmentImage,evaluateGarment,garmentFields} from './garment-fit.js?v=preview21';
+import {dressFields,sleevedDressFields,evaluateDress} from './dress-fit.js?v=preview21';
+import {installArtwork} from './artwork-ui.js?v=preview21';
+export function installClothing({getBody,getStudio,setBusy,notify,analyzeGarment}){
+ const $=s=>document.querySelector(s),photos={},state={applied:false,fit:null};let artEditor,styleChosen=false;
  const selectOption=(el,value)=>{const options=[...el.querySelectorAll('option')];for(const o of options)o.selected=false;const target=options.find(o=>o.value===value);if(target)target.selected=true;};
  const message=(text,error=false)=>{$('#garment-status').textContent=text;$('#garment-status').classList.toggle('error',error);};
  const category=()=>$('#garment-category').value||'shirt',sleeved=()=>category()==='dress'&&($('#garment-style').value||'shift').startsWith('sleeved'),fields=()=>category()==='dress'?(sleeved()?sleevedDressFields:dressFields):garmentFields,name=()=>category()==='dress'?'Frock':'Shirt';
@@ -13,16 +13,16 @@ export function installClothing({getBody,getStudio,setBusy,notify}){
  }
  function crop(view){const c=Object.fromEntries(['left','right','top','bottom'].map(k=>[k,+$(`#garment-${view}-${k}`).value/100]));if(c.left<0||c.top<0||c.right>1||c.bottom>1||c.right-c.left<.15||c.bottom-c.top<.15)throw new Error('Leave at least 15% of the photo between each pair of crop edges.');return c;}
  function drawCrop(view){const c=crop(view),box=$(`#garment-${view}-box`);Object.assign(box.style,{left:`${c.left*100}%`,top:`${c.top*100}%`,width:`${(c.right-c.left)*100}%`,height:`${(c.bottom-c.top)*100}%`});}
- artEditor=installArtwork({photos,getBody,resetFit});
+ artEditor=installArtwork({photos,getBody,resetFit,analyzeGarment,setBusy,onAutomatic:applyAutoStyle});
  for(const view of ['front','back']){
   $(`#garment-${view}-file`).addEventListener('change',async e=>{
    if(getBody().busy)return;const file=e.target.files[0];if(!file)return;
    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*1024*1024){message('Use a JPG, PNG or WebP clothing image smaller than 15 MB.',true);return;}
-   const url=URL.createObjectURL(file),image=new Image();
+   if(view==='front')styleChosen=false;setBusy(true);sync();const url=URL.createObjectURL(file),image=new Image();
    try{await new Promise((resolve,reject)=>{image.onload=resolve;image.onerror=reject;image.src=url;});if(image.width<240||image.height<240)throw new Error('Use a larger clothing image, at least 240 pixels on each side.');const canvas=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(image.width,image.height));canvas.width=Math.round(image.width*scale);canvas.height=Math.round(image.height*scale);canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);
     const small=document.createElement('canvas'),ratio=Math.min(1,512/Math.max(canvas.width,canvas.height));small.width=Math.round(canvas.width*ratio);small.height=Math.round(canvas.height*ratio);const ctx=small.getContext('2d',{willReadFrequently:true});ctx.drawImage(canvas,0,0,small.width,small.height);const analysis=analyzeGarmentImage(ctx.getImageData(0,0,small.width,small.height),category());if(photos[view])URL.revokeObjectURL(photos[view].url);photos[view]={url,canvas,analysis,pixels:ctx.getImageData(0,0,small.width,small.height)};$(`#garment-${view}-preview`).src=url;$(`#garment-${view}-frame`).hidden=false;$(`#garment-${view}-crop`).hidden=false;
-    for(const [key,value]of Object.entries(analysis.crop))$(`#garment-${view}-${key}`).value=(value*100).toFixed(1);drawCrop(view);artEditor.upload(view);resetFit(`${view==='front'?'Front':'Back'} image added. ${analysis.notice} ${$('#garment-texture-mode').value==='artwork'?'Select design with mouse and confirm it first.':'Enter the garment’s actual sizes, then select Dress my avatar.'}`);
-   }catch(error){URL.revokeObjectURL(url);message(error.message||'The clothing image could not open.',true);}
+    for(const [key,value]of Object.entries(analysis.crop))$(`#garment-${view}-${key}`).value=(value*100).toFixed(1);drawCrop(view);message('Detecting the garment, print and buttons automatically…');await artEditor.upload(view);resetFit('Photo processed. Enter actual garment measurements, then select Dress my avatar. Review the automatic detail status below the photo.');
+   }catch(error){URL.revokeObjectURL(url);message(error.message||'The clothing image could not open.',true);}finally{setBusy(false);sync();}
   });
   for(const edge of ['left','right','top','bottom'])$(`#garment-${view}-${edge}`).onchange=()=>{try{drawCrop(view);resetFit();}catch(error){message(error.message,true);}};
   $(`#garment-${view}-remove`).onclick=()=>{if(getBody().busy)return;if(photos[view])URL.revokeObjectURL(photos[view].url);delete photos[view];artEditor.remove(view);$(`#garment-${view}-file`).value='';$(`#garment-${view}-frame`).hidden=true;$(`#garment-${view}-crop`).hidden=true;resetFit(`${view==='front'?'Front':'Back'} photo cleared. Add a photo or reapply the remaining design.`);};
@@ -32,19 +32,26 @@ export function installClothing({getBody,getStudio,setBusy,notify}){
   const active=fields();for(const label of document.querySelectorAll('[data-garment-field]')){const key=label.dataset.garmentField,input=label.querySelector('input');label.hidden=!(key in active);input.required=!label.hidden;if(active[key]){input.min=active[key][0];input.max=active[key][1];}}
  }
  function templateNote(){return category()==='dress'?(sleeved()?'Collared frock with connected sleeves. Short, ¾ and long choices set an approximate starting length. Enter the actual shoulder-seam-to-cuff measurement below; the 3D cuff follows that length along the avatar arm. Sleeves longer than the arm end at the wrist. Unseen cuts and fabric drape remain approximate.':'Sleeveless / A-line frock. For sleeves choose a short, ¾ or long-sleeve collared frock above. Enter a wider hem for a flared skirt.'):$('#garment-style').value==='polo'?'Polo selected: a collar and button placket will be added. Choose Crew-neck for a collarless T-shirt.':'The selected template supplies the physical neckline and sleeves. Use Crew-neck for collarless T-shirts.';}
+ function applyAutoStyle(view,result){
+  if(styleChosen||view!=='front'||category()!=='dress'||!result?.buttons||!result?.sleeves)return;
+  selectOption($('#garment-style'),result.sleeves.style==='sleeveless'?'shift':'sleeved-'+result.sleeves.style);
+  if(sleeved()&&!$('#garment-sleeve').value)$('#garment-sleeve').value=Math.round(Math.max(8,Math.min(75,(getBody().values.arm||55)*result.sleeves.fraction))*2)/2;
+  syncMeasurements();$('#garment-template-note').textContent=templateNote()+' Sleeve style was estimated from the photo; verify the actual sleeve measurement.';
+ }
  $('#garment-style').onchange=()=>{
+  styleChosen=true;
   if(sleeved()){const arm=getBody().values.arm||55,ratio=$('#garment-style').value==='sleeved-short'?.35:$('#garment-style').value==='sleeved-three-quarter'?.75:.98;$('#garment-sleeve').value=Math.round(Math.max(8,Math.min(75,arm*ratio))*2)/2;}
   syncMeasurements();resetFit();$('#garment-template-note').textContent=templateNote();
  };
  $('#garment-fabric').onchange=()=>resetFit();
- $('#garment-texture-mode').onchange=()=>{artEditor.show();resetFit();$('#garment-texture-note').textContent=$('#garment-texture-mode').value==='artwork'?'Select design with mouse, drag a box around the print and adjust its corners. Only the selected design is copied.':$('#garment-texture-mode').value==='photo'?'Full fabric photo selected. Interior colour and pattern are kept; the neckline and outer photo border are cleaned.':'Clean print keeps the original central artwork and removes the photographed neckline and outer edges.';};
+ $('#garment-texture-mode').onchange=()=>{artEditor.show();resetFit();$('#garment-texture-note').textContent=$('#garment-texture-mode').value==='artwork'?'Print and buttons are detected automatically when you upload a photo. Optional correction is available below.':$('#garment-texture-mode').value==='photo'?'Full fabric photo selected. Interior colour and pattern are kept; the neckline and outer photo border are cleaned.':'Clean print keeps the original central artwork and removes the photographed neckline and outer edges.';};
  for(const id of ['scale','y'])$(`#garment-print-${id}`).oninput=()=>{$(`#garment-print-${id}-value`).textContent=$(`#garment-print-${id}`).value+'%';resetFit();};
 
  function setCategory(value,reset=true){
-  selectOption($('#garment-category'),value);
+  styleChosen=false;selectOption($('#garment-category'),value);
   const dress=value==='dress';$('#garment-style').innerHTML=dress?'<option value="shift" selected>Sleeveless / A-line frock</option><option value="sleeved-short">Short sleeves · collared frock</option><option value="sleeved-three-quarter">¾ sleeves · collared frock</option><option value="sleeved-long">Long sleeves · collared frock</option>':'<option value="crew" selected>Crew-neck T-shirt</option><option value="polo">Polo shirt</option><option value="long">Long-sleeve top</option>';
   $('#garment-style-label').textContent=dress?'3D frock template':'3D shirt template';$('#garment-chest-label').textContent=dress?'Bust circumference':'Chest circumference';$('#garment-length-label').textContent=dress?'Frock length':'Shirt length';
-  syncMeasurements();
+  applyAutoStyle('front',photos.front?.automatic);syncMeasurements();
   $('#garment-measure-note').textContent=dress?'All values are garment measurements in cm. Bust, waist, hips and hem are full circumferences (flat width × 2). Measure length from the high shoulder point to the bottom hem. For sleeves, measure from the shoulder seam to the cuff. Do not enter body sizes here.':'All values are in cm. Chest and hem are full circumference: flat width × 2. Length runs from the high shoulder point to the hem; sleeve runs from the shoulder seam to the cuff.';
   $('#garment-template-note').textContent=templateNote();
   selectOption($('#garment-texture-mode'),dress?'photo':'print');

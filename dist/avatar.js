@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
-import { DetailedHuman } from './detailed-human.js?v=preview20';
+import { DetailedHuman } from './detailed-human.js?v=preview21';
 
 export class AvatarStudio {
  constructor(container,values){
@@ -42,7 +42,7 @@ export class AvatarStudio {
  wireframe(on){this.wireframeOn=on;this.model?.wireframe(on);this.needsRender=true;}
  setColor(color){this.color=color;this.model?.setColor(color);this.needsRender=true;}
  setSkinTone(hex){this.skinTone=hex;this.color='#ffffff';this.model?.setSkinTone(hex);this.needsRender=true;}
- async setGarment(config){await this.ready;const {DetailedGarment}=await import('./garment.js?v=preview20');const next=await DetailedGarment.load(config);try{const fit=next.update(this.values,this.type,this.model.asset.parts[0]);if(!fit.canApply)throw new Error(fit.message);this.clearGarment();this.garment=next;this.scene.add(next.group);this.onGarmentFit?.(fit);this.needsRender=true;return fit;}catch(error){next.dispose();throw error;}}
+ async setGarment(config){await this.ready;const {DetailedGarment}=await import('./garment.js?v=preview21');const next=await DetailedGarment.load(config);try{const fit=next.update(this.values,this.type,this.model.asset.parts[0]);if(!fit.canApply)throw new Error(fit.message);this.clearGarment();this.garment=next;this.scene.add(next.group);this.onGarmentFit?.(fit);this.needsRender=true;return fit;}catch(error){next.dispose();throw error;}}
  clearGarment(){if(this.garment){this.scene.remove(this.garment.group);this.garment.dispose();this.garment=null;}this.needsRender=true;}
  focusGarment(){if(!this.garment?.group.visible)return;const box=new THREE.Box3().setFromObject(this.garment.group),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3()),tan=Math.tan(this.camera.fov*Math.PI/360),distance=Math.max(size.y*.6/tan,size.x*.6/(tan*this.camera.aspect));this.controls.autoRotate=false;this.controls.minDistance=this.values.height/100*.22;this.controls.target.copy(center);this.camera.position.set(center.x,center.y,center.z+distance);this.controls.update();this.needsRender=true;}
  zoom(factor){const offset=this.camera.position.clone().sub(this.controls.target),distance=THREE.MathUtils.clamp(offset.length()*factor,this.controls.minDistance,this.controls.maxDistance);offset.setLength(distance);this.camera.position.copy(this.controls.target).add(offset);this.controls.update();this.needsRender=true;}

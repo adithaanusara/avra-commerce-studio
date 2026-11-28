@@ -1,5 +1,7 @@
-import { measurePose, measureLandmarks, PhotoInputError } from './pose-measurements.js?v=preview20';
-import { MaskReadbackError } from './pose-mask.js?v=preview20';
+import { measurePose, measureLandmarks, PhotoInputError } from './pose-measurements.js?v=preview21';
+import {detectGarmentDetails} from './garment-auto.js?v=preview21';
+import {analyzeGarmentImage} from './garment-fit.js?v=preview21';
+import { MaskReadbackError } from './pose-mask.js?v=preview21';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';
@@ -37,23 +39,23 @@ export async function createPoseEngine(progress=()=>{},{delegate='CPU',maxImageS
  try{await initialize(delegate);}catch(error){if(delegate!=='GPU')throw error;progress('Preparing compatible analysis…');await initialize('CPU');}
  progress(landmarksOnly?'Safe mode ready · circumferences need manual values':'AI ready');
  const colorCanvas=canvas(),inputCanvas=canvas();
- function detect(image,view){
-  let pixels=null;try{const ratio=Math.min(1,512/Math.max(image.width,image.height));colorCanvas.width=Math.round(image.width*ratio);colorCanvas.height=Math.round(image.height*ratio);const ctx=colorCanvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,colorCanvas.width,colorCanvas.height);pixels=ctx.getImageData(0,0,colorCanvas.width,colorCanvas.height);}catch{/* Colour is optional; measurements still work. */}
+ function detect(image,view,original=image){
+  let pixels=null;try{const source=view==='garment'?original:image,ratio=Math.min(1,(view==='garment'?1024:512)/Math.max(source.width,source.height));colorCanvas.width=Math.round(source.width*ratio);colorCanvas.height=Math.round(source.height*ratio);const ctx=colorCanvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(source,0,0,colorCanvas.width,colorCanvas.height);pixels=ctx.getImageData(0,0,colorCanvas.width,colorCanvas.height);}catch{/* Colour is optional; measurements still work. */}
   // Never let application validation escape the result callback. The mask is
   // consumed while valid, then errors are raised after MediaPipe releases it.
   let measured,validationError;
-  model.detect(image,result=>{try{measured=landmarksOnly?measureLandmarks(result,view,image.width,image.height):measurePose(result,view,pixels);}catch(error){validationError=error;}});
+  model.detect(image,result=>{try{if(view==='garment'){if(result.landmarks.length>1)throw new PhotoInputError('Use a garment photo with only one person.');measured={points:result.landmarks[0]||null};}else measured=landmarksOnly?measureLandmarks(result,view,image.width,image.height):measurePose(result,view,pixels);}catch(error){validationError=error;}});
   if(validationError)throw validationError;
-  if(!measured)throw new Error('The AI returned no result.');return measured;
+  if(!measured)throw new Error('The AI returned no result.');if(view==='garment'){if(!pixels)throw new Error('The garment photo pixels could not be read.');const outline=measured.points?null:analyzeGarmentImage(pixels);return detectGarmentDetails(pixels,{points:measured.points,crop:outline?.detected?outline.crop:null});}return measured;
  }
  return {async analyze(image,view){
-  progress(`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`);
+  progress(view==='garment'?'Finding garment, print and buttons…':`Analyzing ${view} photo · ${view==='front'?'1':'2'} of 2`);
   if(!Number.isFinite(image.width)||!Number.isFinite(image.height)||image.width<=0||image.height<=0)throw new PhotoInputError('This photo could not be read. Upload it again as JPG or PNG.');
   let input=image;
   if(Math.max(image.width,image.height)>maxImageSize){const scale=maxImageSize/Math.max(image.width,image.height);inputCanvas.width=Math.max(1,Math.round(image.width*scale));inputCanvas.height=Math.max(1,Math.round(image.height*scale));const ctx=inputCanvas.getContext('2d');if(!ctx)throw new Error('Photo preparation is unavailable.');ctx.drawImage(image,0,0,inputCanvas.width,inputCanvas.height);input=inputCanvas;}
-  try{return detect(input,view);}catch(error){
+  try{return detect(input,view,image);}catch(error){
    if(!(error instanceof MaskReadbackError)||activeDelegate!=='GPU')throw error;
-   progress('Retrying the outline in compatible mode…');model.close();await initialize('CPU');return detect(input,view);
+   progress('Retrying the outline in compatible mode…');model.close();await initialize('CPU');return detect(input,view,image);
   }
  },close(){try{model.close();}catch{/* A crashed WASM instance may also reject close. */}}};
 }

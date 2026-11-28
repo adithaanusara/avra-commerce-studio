@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { decodeHuman } from './human-shape.js?v=preview20';
-import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview20';
+import { decodeHuman } from './human-shape.js?v=preview21';
+import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview21';
 
-import {fitDress} from './dress-fit.js?v=preview20';
+import {fitDress} from './dress-fit.js?v=preview21';
 
-import {rectifyArtwork,artworkPlacement} from './artwork.js?v=preview20';
+import {rectifyArtwork,artworkPlacement} from './artwork.js?v=preview21';
 
-import {detectButtons,detailPlacement,rowPlacement,surfaceAt} from './garment-details.js?v=preview20';
+import {detectButtons,detailPlacement,rowPlacement,surfaceAt} from './garment-details.js?v=preview21';
 
 export class DetailedGarment{
  static async load(config){
@@ -17,8 +17,8 @@ export class DetailedGarment{
  texture(image,crop,color,view){
   const canvas=document.createElement('canvas'),size=image?2048:4;canvas.width=canvas.height=size;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle=`rgb(${color.join(',')})`;ctx.fillRect(0,0,size,size);
   if(image&&this.config.textureMode==='artwork'){
-   const selection=this.config.artwork?.[view];if(!selection?.confirmed)throw new Error(`Review and confirm the ${view} artwork first.`);this.artworkCanvases[view]=this.patch(image,selection.quad);
-   if(selection.buttons){if(!selection.buttons.confirmed)throw new Error(`Confirm the ${view} buttons strip first.`);const patch=this.patch(image,selection.buttons.quad);patch.points=detectButtons(patch.pixels);this.buttonPatches[view]=patch;}
+   const selection=this.config.artwork?.[view];if(!selection?.confirmed)throw new Error(`Review and confirm the ${view} artwork first.`);if(!selection.empty)this.artworkCanvases[view]=this.patch(image,selection.quad);
+   if(selection.buttons){if(!selection.buttons.confirmed)throw new Error(`Confirm the ${view} buttons strip first.`);const patch=this.patch(image,selection.buttons.quad);patch.points=selection.buttons.automatic&&selection.buttons.points?selection.buttons.points.map(point=>{const q=selection.buttons.quad,t=(point.y-q[0][1])/(q[3][1]-q[0][1]),left=q[0][0]*(1-t)+q[3][0]*t,right=q[1][0]*(1-t)+q[2][0]*t;return {u:(point.x-left)/(right-left),v:t,radius:point.radius/(right-left)};}).filter(p=>p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1):detectButtons(patch.pixels);this.buttonPatches[view]=patch;}
   }else if(image){const c=crop||{left:0,right:1,top:0,bottom:1};ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,c.left*image.width,c.top*image.height,(c.right-c.left)*image.width,(c.bottom-c.top)*image.height,0,0,size,size);const pixels=ctx.getImageData(0,0,size,size);pixels.data.set(cleanGarmentTexture(pixels,color,this.config.textureMode||'print'));ctx.putImageData(pixels,0,0);}
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;
  }
@@ -31,9 +31,9 @@ export class DetailedGarment{
  composeDetails(bounds){
   this.clearButtons();let captured=0,raised=0;
   for(const view of ['front','back']){
-   const texture=this[view],canvas=texture.image,ctx=canvas.getContext('2d'),art=this.artworkCanvases[view],row=this.buttonPatches[view],selection=this.config.artwork?.[view],settings=this.config.buttonLayout;
+   const texture=this[view],canvas=texture.image,ctx=canvas.getContext('2d'),art=this.artworkCanvases[view],row=this.buttonPatches[view],selection=this.config.artwork?.[view],settings=selection?.buttonLayout||this.config.buttonLayout;
    ctx.fillStyle=`rgb(${this.config.color.join(',')})`;ctx.fillRect(0,0,canvas.width,canvas.height);
-   if(art){let placement=this.config.artPlacement;if(row&&settings?.linkPrint)placement=detailPlacement(selection.quad,selection.buttons.quad,this.config[view],settings);this.drawPatch(ctx,art,artworkPlacement(bounds,placement,art.aspect),canvas.width,!!row);}
+   if(art){let placement=selection?.placement||this.config.artPlacement;if(!selection?.placement&&row&&settings?.linkPrint)placement=detailPlacement(selection.quad,selection.buttons.quad,this.config[view],settings);this.drawPatch(ctx,art,artworkPlacement(bounds,placement,art.aspect),canvas.width,!!row);}
    if(row&&settings){const placement=rowPlacement(settings,row.aspect),box=artworkPlacement(bounds,placement,row.aspect);this.drawPatch(ctx,row,box,canvas.width,true);captured+=row.points.length;if(settings.raised)raised+=this.makeButtons(view,row,placement,bounds);}
    texture.needsUpdate=true;
   }
