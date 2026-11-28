@@ -14,10 +14,10 @@ async function readAsset(root,name){const m=JSON.parse(await fs.readFile(`${root
 test('real frock styles fit both bases, keep skirt seams welded and follow length/hem measurements',async()=>{
  const asset=await readAsset('dist/assets/garments','dresses'),human=await readAsset('dist/assets/human','human');
  for(const type of ['female','male'])for(const part of asset.parts){
-  deformHuman(human,body,type);assert(fitDress(asset,part,body,{...dress,...(part.name==='sleeved'?{sleeved:true,sleeve:35}:{})},type,human.parts[0]).canApply);assert([...part.position].every(Number.isFinite));assert(part.index.every(i=>i<part.count));
+  deformHuman(human,body,type);assert(fitDress(asset,part,body,{...dress,...(part.reference[type].sleeved?{sleeved:true,sleeve:35}:{})},type,human.parts[0]).canApply);assert([...part.position].every(Number.isFinite));assert(part.index.every(i=>i<part.count));
   const welded=new Map();for(let i=0;i<part.count;i++){const point=[...part.position.slice(i*3,i*3+3)],old=welded.get(part.weld[i]);if(old)assert(Math.hypot(...point.map((v,k)=>v-old[k]))<1e-7);else welded.set(part.weld[i],point);}
   const bounds=()=>{let y=Infinity,x=0;for(let i=0;i<part.count;i++){y=Math.min(y,part.position[i*3+1]);if(part[type][i*3+1]<part.reference[type].hem+.02)x=Math.max(x,Math.abs(part.position[i*3]));}return {y,x};};
-  const before=bounds();fitDress(asset,part,body,{...dress,length:125,hem:210,...(part.name==='sleeved'?{sleeved:true,sleeve:35}:{})},type,human.parts[0]);const after=bounds();assert(Math.abs(before.y-after.y-.2)<.015,'Length should lower hem by entered 20cm');assert(after.x>before.x*1.15,'Larger hem should widen skirt');
+  const before=bounds();fitDress(asset,part,body,{...dress,length:125,hem:210,...(part.reference[type].sleeved?{sleeved:true,sleeve:35}:{})},type,human.parts[0]);const after=bounds();assert(Math.abs(before.y-after.y-.2)<.015,'Length should lower hem by entered 20cm');assert(after.x>before.x*1.15,'Larger hem should widen skirt');
   for(let i=0;i<part.count;i++)if(part[type][i*3+1]<asset.models[type].levels.waist-.01&&!Array.from({length:4},(_,q)=>part.regions[i*4+q]>=2&&part.regions[i*4+q]<=7&&part.weights[i*4+q]>.15).some(Boolean))for(let q=0;q<4;q++)if(part.weights[i*4+q]>.001)assert.equal(part.regions[i*4+q],0,'Skirt must surround both legs instead of following independent legs');
  }
 });

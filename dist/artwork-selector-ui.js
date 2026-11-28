@@ -1,5 +1,5 @@
-import {rectifyArtwork} from './artwork.js?v=preview21';
-import {copyQuad,photoPoint,beginSelection,updateSelection,validSelection,selectionSize} from './artwork-selection.js?v=preview21';
+import {rectifyArtwork} from './artwork.js?v=preview22';
+import {copyQuad,photoPoint,beginSelection,updateSelection,validSelection,selectionSize} from './artwork-selection.js?v=preview22';
 export function installVisualSelection({photos,getBody,onUse}){
  const $=s=>document.querySelector(s),dialog=$('#art-selection-dialog'),stage=$('#art-selection-stage'),viewport=$('#art-selection-viewport');let active=null,gesture=null,tool='adjust',zoom=100,baseWidth=400,renderPending=false;
  const labels=['top left','top right','bottom right','bottom left'];

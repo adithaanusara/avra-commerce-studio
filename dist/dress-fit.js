@@ -1,5 +1,5 @@
-import {deformHuman} from './human-shape.js?v=preview21';
-import {fitShirtSurface} from './garment-fit.js?v=preview21';
+import {deformHuman} from './human-shape.js?v=preview22';
+import {fitShirtSurface} from './garment-fit.js?v=preview22';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dressFields={chest:[60,180],waist:[45,180],hips:[60,200],hem:[65,350],length:[60,160]};
 export const sleevedDressFields={...dressFields,sleeve:[8,75]};
@@ -36,7 +36,14 @@ export function fitDress(asset,part,body,g,type='female',bodyPart=null){
   const k=i*3,y=rest[k+1];if(y>lv.chest||(ref.sleeved&&torsoWeight(i)<.8))continue;
   const ratio=curve(y,sizes)/curve(y,ref.sections),center=curve(y,[[oldHip,hipZ],[lv.shoulder,shoulderZ]]);
   const t=ref.sleeved?clamp((lv.chest-y)/.08,0,1):1,blend=t*t*(3-2*t);
-  const target=[rest[k]*ratio,curve(y,yNodes),(rest[k+2]-center)*ratio+center*S];for(let q=0;q<3;q++)p[k+q]=p[k+q]*(1-blend)+target[q]*blend;
+  const target=[rest[k]*ratio,curve(y,yNodes),(rest[k+2]-center)*ratio+center*S];
+  if(ref.sleeved){
+   // A shirt's horizontal folds must not be stretched into knee-height rings.
+   // Build continuous measured ellipse sections below the bodice instead.
+   const depthRatio=.62,perimeter=Math.PI*(3*(1+depthRatio)-Math.sqrt((3+depthRatio)*(1+3*depthRatio))),radius=curve(y,sizes)/perimeter,angle=Math.atan2(rest[k+2]-center,rest[k]*depthRatio);
+   target[0]=Math.cos(angle)*radius;target[2]=center*S+Math.sin(angle)*radius*depthRatio;
+  }
+  for(let q=0;q<3;q++)p[k+q]=p[k+q]*(1-blend)+target[q]*blend;
  }
  // Body clearance is geometric only. Eligibility is checked before clearance;
  // an undersized dress is never silently accepted by inflating the mesh.
@@ -60,6 +67,18 @@ export function fitDress(asset,part,body,g,type='female',bodyPart=null){
   const minimum=correction.slice();
   for(let pass=0;pass<4;pass++){const sum=new Float32Array(part.count),count=new Uint8Array(part.count);for(let t=0;t<part.index.length;t+=3)for(let a=0;a<3;a++){const i=part.index[t+a];for(let b=0;b<3;b++)if(a!==b){sum[i]+=correction[part.index[t+b]];count[i]++;}}for(let i=0;i<part.count;i++)if(count[i])correction[i]=Math.max(minimum[i],correction[i]*.3+sum[i]/count[i]*.7);}
   for(let i=0;i<part.count;i++){const k=i*3,r=Math.hypot(p[k],p[k+2]);if(r>.02&&correction[i]>0&&(!ref.sleeved||torsoWeight(i)>=.8)){const scale=1+correction[i]/r;p[k]*=scale;p[k+2]*=scale;maxCorrection=Math.max(maxCorrection,correction[i]);}}
+ }
+ if(ref.sleeved){
+  if(!part.rim){const edges=new Map();for(let t=0;t<part.index.length;t+=3)for(let a=0;a<3;a++){const x=part.weld[part.index[t+a]],z=part.weld[part.index[t+(a+1)%3]],key=Math.min(x,z)+','+Math.max(x,z);edges.set(key,(edges.get(key)||0)+1);}part.rim=new Set([...edges].filter(([,n])=>n===1).flatMap(([key])=>key.split(',').map(Number)));}
+  for(let i=0;i<part.count;i++)if(rest[i*3+1]<lv.waist&&part.rim.has(part.weld[i])&&torsoWeight(i)>.8)p[i*3+1]=targetHem;
+  // Optional photo estimate for a visible back neckline. It changes the opening,
+  // rather than painting the photographed model's exposed skin onto the fabric.
+  const depth=g.backNeckDepth/100;
+  if(part.name==='tee'&&depth>0&&depth<.25)for(let i=0;i<part.count;i++){const k=i*3,x=Math.abs(rest[k]),y=rest[k+1],z=rest[k+2];if(z<shoulderZ&&x<.1&&y>lv.chest+.04){const t=clamp((y-lv.chest-.04)/Math.max(.01,lv.shoulder-lv.chest-.04),0,1);p[k+1]-=depth*(1-x/.1)*t*t;}}
+  // Smooth only small proxy/clearance ripples. Pin openings and the hem and
+  // cap movement to 2mm per pass, avoiding a shrink-wrap change in body size.
+  if(!part.neighbours){const neighbours=Array.from({length:part.count},()=>new Set());for(let t=0;t<part.index.length;t+=3)for(let a=0;a<3;a++)for(let b=0;b<3;b++)if(a!==b)neighbours[part.index[t+a]].add(part.index[t+b]);part.neighbours=neighbours.map(n=>[...n]);}
+  for(let pass=0;pass<4;pass++){const previous=p.slice();for(let i=0;i<part.count;i++){if(part.rim.has(part.weld[i])||rest[i*3+1]<lv.chest-.08)continue;const neighbours=part.neighbours[i];for(let c=0;c<3;c++){const average=neighbours.reduce((sum,j)=>sum+previous[j*3+c],0)/neighbours.length,delta=clamp((average-previous[i*3+c])*.4,-.002,.002);p[i*3+c]+=delta;}}}
  }
  const sums=new Map();for(let i=0;i<part.count;i++){const w=part.weld[i],s=sums.get(w)||[0,0,0,0];for(let q=0;q<3;q++)s[q]+=p[i*3+q];s[3]++;sums.set(w,s);}for(let i=0;i<part.count;i++){const s=sums.get(part.weld[i]);for(let q=0;q<3;q++)p[i*3+q]=s[q]/s[3];}
  return {...fit,maxCorrection,notice:'Body clearance adjusted the preview surface. Verify real measurements; this is not a physical fit prediction.'};

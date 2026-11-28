@@ -1,6 +1,6 @@
 // AI pose landmarks constrain the search. Pixel components preserve visible
 // print and buttons; this is not a trained garment reconstruction model.
-import {validateQuad,detectArtwork} from './artwork.js?v=preview21';
+import {validateQuad,detectArtwork} from './artwork.js?v=preview22';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]||0;
 const rect=(l,t,r,b,w,h)=>[[l/w,t/h],[r/w,t/h],[r/w,b/h],[l/w,b/h]];
@@ -24,11 +24,14 @@ export function detectGarmentDetails(pixels,{points=null,crop=null}={}){
  for(let y=y0;y<=y1;y++){let l=w,r=0,count=0;for(let x=clamp(Math.round(cx(y)-span*.78),0,w-1);x<=Math.min(w-1,cx(y)+span*.78);x++){const k=(y*w+x)*4;if(fabric(data[k],data[k+1],data[k+2])){l=Math.min(l,x);r=x;count++;}}if(count>span*.24&&r-l>span*.3){bounds[y]=[l,r];garmentBottom=y;empty=0;}else if(y>hipY&&++empty>torso*.14)break;}
  // Avoid copying background through silhouette edges, collar, hands or watermarks.
  const buttonMask=new Uint8Array(w*h),ink=new Uint8Array(w*h),limit=clamp(Math.round(garmentBottom-torso*.04),0,h-1);
- for(let y=y0;y<=limit;y++){const edge=bounds[y];if(!edge)continue;const l=Math.max(edge[0]+span*.06,cx(y)-span*.54),r=Math.min(edge[1]-span*.06,cx(y)+span*.54);for(let x=Math.max(0,Math.ceil(l));x<=Math.min(w-1,r);x++){const i=y*w+x,k=i*4,R=data[k],G=data[k+1],B=data[k+2],L=(R+G+B)/3,range=Math.max(R,G,B)-Math.min(R,G,B);if(data[k+3]<180||fabric(R,G,B))continue;
+ for(let y=y0;y<=limit;y++){const edge=bounds[y];if(!edge)continue;const l=Math.max(edge[0]+span*.06,cx(y)-span*.68),r=Math.min(edge[1]-span*.06,cx(y)+span*.68);for(let x=Math.max(0,Math.ceil(l));x<=Math.min(w-1,r);x++){const i=y*w+x,k=i*4,R=data[k],G=data[k+1],B=data[k+2],L=(R+G+B)/3,range=Math.max(R,G,B)-Math.min(R,G,B);if(data[k+3]<180||fabric(R,G,B))continue;
   const neutral=range<65,brown=R>30&&G>22&&R>B*.82&&G>B*.76&&R>G*.8;
   if((brown&&L<205)||(neutral&&Math.abs(L-baseL)>45))buttonMask[i]=1;
-  if((L>baseL+42&&Math.min(R,G,B)>baseL+16)||(baseL>100&&L<baseL-45&&neutral)||(!neutral&&Math.hypot(R-color[0],G-color[1],B-color[2])>100))ink[i]=1;
+  if((L>baseL+42&&Math.min(R,G,B)>baseL+16)||(baseL>55&&L<baseL-35&&neutral)||(!neutral&&Math.hypot(R-color[0],G-color[1],B-color[2])>100))ink[i]=1;
  }}
+ const skinMask=new Uint8Array(w*h);for(let y=y0;y<Math.min(limit,shoulderY+torso*.42);y++)for(let x=Math.max(0,Math.round(cx(y)-span*.6));x<Math.min(w,cx(y)+span*.6);x++){const k=(y*w+x)*4;if(skin(data[k],data[k+1],data[k+2]))skinMask[y*w+x]=1;}
+ const exposed=components(skinMask,w,h).filter(c=>c.t<shoulderY+torso*.04&&c.n>span*torso*.005);
+ for(const c of exposed)for(let y=c.t;y<=c.b;y++)for(let x=c.l;x<=c.r;x++)if(skinMask[y*w+x])ink[y*w+x]=0;
  let raw=components(buttonMask,w,h).filter(c=>{const bw=c.r-c.l+1,bh=c.b-c.t+1;return c.n>=2&&c.n<span*span*.012&&bw/bh>.28&&bw/bh<2.7&&bw>Math.max(.9,span*.006)&&bw<span*.11&&bh>h*.001&&bh<torso*.12&&c.n/(bw*bh)>.25;}).map(c=>({...c,radius:Math.max(c.r-c.l+1,c.b-c.t+1)/2,rgb:[...data.slice((Math.round(c.y)*w+Math.round(c.x))*4,(Math.round(c.y)*w+Math.round(c.x))*4+3)]}));
  // Bound line-search work on noisy/all-over patterns before the cubic search.
  raw=raw.filter(p=>Math.abs(p.x-cx(p.y))<span*.48).sort((a,b)=>Math.abs(a.x-cx(a.y))-Math.abs(b.x-cx(b.y))).slice(0,100);
@@ -41,8 +44,8 @@ export function detectGarmentDetails(pixels,{points=null,crop=null}={}){
   for(let y=y0;y<=limit;y++)for(let x=Math.max(0,Math.floor(line.offset+line.slope*y-half*1.5));x<Math.min(w,line.offset+line.slope*y+half*1.5);x++)ink[y*w+x]=0;
  }
  const radius=Math.max(1,Math.round(span*.027)),joined=dilate(ink,w,h,radius),panels=components(joined,w,h).filter(c=>{const width=c.r-c.l,height=c.b-c.t;return width>span*.07&&width<span*1.3&&height>torso*.08&&height<torso*1.65&&c.n>span*torso*.006&&c.t>shoulderY-torso*.02&&c.b<garmentBottom;}).sort((a,b)=>b.n-a.n);
- let print=null;if(panels.length){const p=panels[0],l=clamp(p.l+radius-2,0,w-1),r=clamp(p.r-radius+2,l+2,w-1),t=clamp(p.t+radius-2,0,h-1),b=clamp(p.b-radius+2,t+2,h-1);try{const quad=validateQuad(rect(l,t,r,b,w,h));print={quad,confidence:'high'};}catch{}}
- if(print){
+ let print=null;if(panels.length){const p=panels[0],l=clamp(p.l+radius-2-span*((p.r-p.l)<span*.6?.08:.025),0,w-1),r=clamp(p.r-radius+2+span*((p.r-p.l)<span*.6?.08:.025),l+2,w-1),t=clamp(p.t+radius-2,0,h-1),b=clamp(p.b-radius+2,t+2,h-1);try{const quad=validateQuad(rect(l,t,r,b,w,h));print={quad,confidence:'estimate',isolate:true,color};}catch{}}
+ if(print&&Math.max(...color)-Math.min(...color)<45){
   const scale=Math.min(1,512/Math.max(w,h)),sw=Math.round(w*scale),sh=Math.round(h*scale),small=new Uint8ClampedArray(sw*sh*4);
   for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){const at=(Math.min(h-1,Math.round(y/scale))*w+Math.min(w-1,Math.round(x/scale)))*4;small.set(data.subarray(at,at+4),(y*sw+x)*4);}
   const suggested=detectArtwork({width:sw,height:sh,data:small}).quad;
@@ -50,16 +53,20 @@ export function detectGarmentDetails(pixels,{points=null,crop=null}={}){
  }
  // Dense rectangular panels get robust edge lines. Thin watermark text can
  // otherwise pull a corner sideways or cut off the last printed border.
- if(print&&panels.length){const p=panels[0],rows=[];let solid=0;for(let y=p.t+radius;y<=p.b-radius;y++){let l=w,r=-1,count=0;for(let x=p.l;x<=p.r;x++)if(ink[y*w+x]){l=Math.min(l,x);r=x;count++;}solid+=count;if(r-l>(p.r-p.l)*.4)rows.push({y,l,r});}
+ if(print&&panels.length&&Math.max(...color)-Math.min(...color)<45){const p=panels[0],rows=[];let solid=0;for(let y=p.t+radius;y<=p.b-radius;y++){let l=w,r=-1,count=0;for(let x=p.l;x<=p.r;x++)if(ink[y*w+x]){l=Math.min(l,x);r=x;count++;}solid+=count;if(r-l>(p.r-p.l)*.4)rows.push({y,l,r});}
   if(solid/Math.max(1,(p.r-p.l)*(p.b-p.t))>.3&&rows.length>20){const sample=rows.filter((_,i)=>i%Math.max(1,Math.floor(rows.length/55))===0),fit=key=>{const slopes=[];for(let i=0;i<sample.length;i++)for(let j=i+1;j<sample.length;j++)if(sample[j].y-sample[i].y>(p.b-p.t)*.3)slopes.push((sample[j][key]-sample[i][key])/(sample[j].y-sample[i].y));const slope=median(slopes),offset=median(sample.map(r=>r[key]-slope*r.y));return y=>offset+slope*y;},left=fit('l'),right=fit('r'),bottom=p.b-radius+2,quad=[print.quad[0],print.quad[1],[clamp((right(bottom)+3)/w,0,1),bottom/h],[clamp((left(bottom)-3)/w,0,1),bottom/h]];try{print.quad=validateQuad(quad);}catch{}}
  }
  let sleeves=null;
- if(hasPose){const fractions=[];for(const ids of [[11,13,15],[12,14,16]]){if(ids.some(i=>!points[i]||points[i].visibility<.55))continue;const a=points[ids[0]],b=points[ids[1]],c=points[ids[2]],upper=Math.hypot((b.x-a.x)*w,(b.y-a.y)*h),lower=Math.hypot((c.x-b.x)*w,(c.y-b.y)*h),total=upper+lower;let last=0,miss=0,hitsInRow=0,started=false;for(let i=2;i<=38;i++){const t=i/40,dist=t*total,from=dist<=upper?a:b,to=dist<=upper?b:c,u=dist<=upper?dist/upper:(dist-upper)/lower,x=Math.round((from.x+(to.x-from.x)*u)*w),y=Math.round((from.y+(to.y-from.y)*u)*h);let hits=0,count=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;const k=((y+dy)*w+x+dx)*4;count++;if(fabric(data[k],data[k+1],data[k+2]))hits++;}if(count&&hits/count>.5){last=t;miss=0;if(++hitsInRow>=3)started=true;}else{hitsInRow=0;if(started&&++miss>=4)break;if(!started&&t>.45){last=0;break;}}}fractions.push(last);}if(fractions.length===2&&Math.abs(fractions[0]-fractions[1])<.3){const fraction=(fractions[0]+fractions[1])/2;sleeves={fraction,style:fraction<.18?'sleeveless':fraction<.55?'short':fraction<.9?'three-quarter':'long',confidence:'estimate'};}}
- const geometry={top:Math.max(0,shoulderY-torso*.1)/h,bottom:garmentBottom/h,centerTop:shoulderX/w,centerHip:hipX/w,hip:hipY/h,width:w,height:h};
- return {sleeves,status:buttons||print?'detected':'no-details',worn:hasPose,color,buttons,print,geometry,method:hasPose?'pose-assisted':'image',message:buttons||print?`${buttons?buttons.count+' buttons':''}${buttons&&print?' and ':''}${print?'print / embroidery':''} detected automatically.`:'No separate print or button row detected. Plain fabric will be used; optional correction is available.'};
+ if(hasPose){const fractions=[];for(const ids of [[11,13,15],[12,14,16]]){if(ids.slice(0,2).some(i=>!points[i]||points[i].visibility<.55)||!points[ids[2]])continue;const a=points[ids[0]],b=points[ids[1]],c=points[ids[2]],upper=Math.hypot((b.x-a.x)*w,(b.y-a.y)*h),lower=Math.hypot((c.x-b.x)*w,(c.y-b.y)*h),total=upper+lower;let last=0,miss=0,hitsInRow=0,started=false;for(let i=2;i<=38;i++){const t=i/40,dist=t*total,from=dist<=upper?a:b,to=dist<=upper?b:c,u=dist<=upper?dist/upper:(dist-upper)/lower,x=Math.round((from.x+(to.x-from.x)*u)*w),y=Math.round((from.y+(to.y-from.y)*u)*h);let hits=0,count=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;const k=((y+dy)*w+x+dx)*4;count++;if(fabric(data[k],data[k+1],data[k+2]))hits++;}if(count&&hits/count>.5){last=t;miss=0;if(++hitsInRow>=3)started=true;}else{hitsInRow=0;if(started&&++miss>=4)break;if(!started&&t>.45){last=0;break;}}}fractions.push(last);}if(fractions.length&&((fractions.length===2&&Math.abs(fractions[0]-fractions[1])<.3)||Math.min(...fractions)<.55)){const fraction=fractions.length===2&&Math.abs(fractions[0]-fractions[1])<.3?(fractions[0]+fractions[1])/2:Math.min(...fractions);sleeves={fraction,style:fraction<.18?'sleeveless':fraction<.55?'short':fraction<.9?'three-quarter':'long',confidence:'estimate'};}}
+ const shoulderToAnkle=hasPose?((points[27].y+points[28].y)*h/2-shoulderY):0;
+ const proportions=shoulderToAnkle>torso?{lengthRatio:clamp((garmentBottom-shoulderY)/shoulderToAnkle*.74,.32,.82),hemPosition:garmentBottom<((points[25].y+points[26].y)*h/2+torso*.12)?'near or above the knee':'below the knee'}:null;
+ const neckline=exposed.length?{depth:Math.max(...exposed.map(c=>c.b))-shoulderY}:null;
+ const chestRows=[];for(let y=Math.round(shoulderY+torso*.3);y<shoulderY+torso*.6;y++)if(bounds[y])chestRows.push(bounds[y][1]-bounds[y][0]);
+ const geometry={chestSpan:median(chestRows),top:Math.max(0,shoulderY-torso*.1)/h,bottom:garmentBottom/h,centerTop:shoulderX/w,centerHip:hipX/w,hip:hipY/h,width:w,height:h};
+ return {proportions,neckline:neckline?{depthRatio:Math.max(0,neckline.depth)/(garmentBottom-shoulderY)}:null,sleeves,status:buttons||print?'detected':'no-details',worn:hasPose,color,buttons,print,geometry,method:hasPose?'pose-assisted':'image',message:buttons||print?`${buttons?buttons.count+' buttons':''}${buttons&&print?' and ':''}${print?'print / embroidery':''} detected automatically.`:'No separate print or button row detected. Plain fabric will be used; optional correction is available.'};
 }
-export function automaticPlacement(detection,length){
- const g=detection.geometry;if(!g||!Number.isFinite(length)||length<=0)throw new Error('Enter the actual garment length for detail placement.');const scale=length/((g.bottom-g.top)*g.height),mid=q=>q.reduce((s,p)=>s+p[0],0)/4;
+export function automaticPlacement(detection,length,measurements=null){
+ const g=detection.geometry;if(!g||!Number.isFinite(length)||length<=0)throw new Error('Enter the actual garment length for detail placement.');const lengthScale=length/((g.bottom-g.top)*g.height),scale=measurements?.chest>0&&g.chestSpan>0?(measurements.chest/2.58)/g.chestSpan:lengthScale,mid=q=>q.reduce((s,p)=>s+p[0],0)/4;
  const placement=q=>{const top=(q[0][1]+q[1][1])/2,bottom=(q[2][1]+q[3][1])/2,width=(Math.hypot((q[1][0]-q[0][0])*g.width,(q[1][1]-q[0][1])*g.height)+Math.hypot((q[2][0]-q[3][0])*g.width,(q[2][1]-q[3][1])*g.height))/2,center=detection.buttons?(()=>{const q=detection.buttons.quad,rt=(q[0][1]+q[1][1])/2,rb=(q[2][1]+q[3][1])/2,t=clamp(((top+bottom)/2-rt)/(rb-rt),0,1);return (q[0][0]+q[1][0])/2*(1-t)+(q[2][0]+q[3][0])/2*t;})():g.centerTop+(g.centerHip-g.centerTop)*clamp(((top+bottom)/2-g.top)/(g.hip-g.top),0,1.8);return {width:width*scale,height:(bottom-top)*g.height*scale,top:Math.max(0,(top-g.top)*g.height*scale),offset:(mid(q)-center)*g.width*scale};};
  return {print:detection.print?placement(detection.print.quad):null,row:detection.buttons?{...placement(detection.buttons.quad),offset:0,linkPrint:true,raised:true}:null};
 }

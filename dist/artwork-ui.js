@@ -1,7 +1,7 @@
-import {detectArtwork,rectifyArtwork,artworkFabricColor} from './artwork.js?v=preview21';
-import {installVisualSelection} from './artwork-selector-ui.js?v=preview21';
-import {detectButtons} from './garment-details.js?v=preview21';
-import {detectGarmentDetails,automaticPlacement} from './garment-auto.js?v=preview21';
+import {detectArtwork,rectifyArtwork,artworkFabricColor} from './artwork.js?v=preview22';
+import {installVisualSelection} from './artwork-selector-ui.js?v=preview22';
+import {detectButtons} from './garment-details.js?v=preview22';
+import {detectGarmentDetails,automaticPlacement} from './garment-auto.js?v=preview22';
 export function installArtwork({photos,getBody,resetFit,analyzeGarment,setBusy,onAutomatic=()=>{}}){
  const $=s=>document.querySelector(s),mode=()=>$('#garment-texture-mode').value,editors={};let colorManual=false;
  const select=(el,value)=>{const options=[...el.querySelectorAll('option')];for(const o of options)o.selected=false;const target=options.find(o=>o.value===String(value));if(target)target.selected=true;};
@@ -44,7 +44,7 @@ export function installArtwork({photos,getBody,resetFit,analyzeGarment,setBusy,o
   if(result.worn||result.status==='detected')select($('#garment-texture-mode'),'artwork');
   if(view==='front'&&!colorManual&&result.color)$('#art-color').value=hex(result.color);
   status.textContent=warning+result.message+' Ready to apply. No manual crop is required.';
-  $('#garment-texture-note').textContent='Automatic details use the original photo pixels. Their size and position follow the entered garment length. Optional correction remains available.';
+  $('#garment-texture-note').textContent='Automatic details use the original photo pixels. Print scale uses the measured garment chest where available; length sets the dress hem. Optional correction remains available.';
   onAutomatic(view,result);show();draw(view);
  }
  const selector=installVisualSelection({photos,getBody,onUse(view,quad,kind){
@@ -76,8 +76,8 @@ export function installArtwork({photos,getBody,resetFit,analyzeGarment,setBusy,o
    for(const v of ['front','back'])if(photos[v]&&!editors[v]?.confirmed)throw new Error(`Automatic ${v} detection was uncertain. Try a clearer garment photo, or use optional correction.`);
    const length=+$('#garment-length').value;
    return {photoSources:sources,buttonLayout:{...Object.fromEntries(['width','height','top','offset'].map(k=>[k,+$('#button-'+k).value])),linkPrint:$('#button-link-print').checked,raised:$('#button-raised').checked},artwork:Object.fromEntries(['front','back'].filter(v=>photos[v]).map(v=>{
-    const e=editors[v],layout=e.automatic?automaticPlacement(e.automatic,length):null;
-    return [v,{quad:e.quad,confirmed:true,empty:!!e.empty,automatic:!!e.automatic,...(layout?.print?{placement:layout.print}:{}),...(layout?.row?{buttonLayout:layout.row}:{}),...(e.buttons?{buttons:e.buttons}:{})}];
+    const e=editors[v],layout=e.automatic?automaticPlacement(e.automatic,length,{chest:+$('#garment-chest').value}):null;
+    return [v,{quad:e.quad,confirmed:true,empty:!!e.empty,automatic:!!e.automatic,...(e.automatic?.print?.isolate?{isolate:true,fabricColor:e.automatic.color}:{}),...(layout?.print?{placement:layout.print}:{}),...(layout?.row?{buttonLayout:layout.row}:{}),...(e.buttons?{buttons:e.buttons}:{})}];
    })),artPlacement:Object.fromEntries(['width','height','top'].map(k=>[k,+$('#art-'+k).value])),artColor:$('#art-color').value.match(/\w\w/g).map(x=>parseInt(x,16))};
   },
   restore(saved){if(saved?.buttonLayout){for(const k of ['width','height','top','offset'])if(Number.isFinite(saved.buttonLayout[k]))$('#button-'+k).value=saved.buttonLayout[k];$('#button-link-print').checked=!!saved.buttonLayout.linkPrint;$('#button-raised').checked=!!saved.buttonLayout.raised;}for(const key of ['width','height','top'])if(Number.isFinite(saved?.artPlacement?.[key]))$('#art-'+key).value=saved.artPlacement[key];if(saved?.artColor)$('#art-color').value=hex(saved.artColor);for(const v of ['front','back'])if(editors[v]){editors[v].confirmed=false;delete editors[v].buttons;delete editors[v].automatic;draw(v);$(`#auto-${v}-status`).textContent='Draft metadata only. Upload the garment photo again for automatic detection.';}show();}

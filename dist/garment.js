@@ -1,23 +1,24 @@
 import * as THREE from 'three';
-import { decodeHuman } from './human-shape.js?v=preview21';
-import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview21';
+import { decodeHuman } from './human-shape.js?v=preview22';
+import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview22';
 
-import {fitDress} from './dress-fit.js?v=preview21';
+import {isolatePrint} from './garment-matte.js?v=preview22';
+import {fitDress} from './dress-fit.js?v=preview22';
 
-import {rectifyArtwork,artworkPlacement} from './artwork.js?v=preview21';
+import {rectifyArtwork,artworkPlacement} from './artwork.js?v=preview22';
 
-import {detectButtons,detailPlacement,rowPlacement,surfaceAt} from './garment-details.js?v=preview21';
+import {detectButtons,detailPlacement,rowPlacement,surfaceAt} from './garment-details.js?v=preview22';
 
 export class DetailedGarment{
  static async load(config){
   const root=new URL('./assets/garments/',import.meta.url),kind=config.category==='dress'?'dresses':'shirts',[m,b]=await Promise.all([fetch(new URL(kind+'.json',root)),fetch(new URL(kind+'.bin',root))]);if(!m.ok||!b.ok)throw new Error('The 3D clothing files could not load. Refresh and retry.');return new DetailedGarment(decodeHuman(await m.json(),await b.arrayBuffer()),config);
  }
- constructor(asset,config){this.asset=asset;this.config=config;this.part=asset.parts.find(p=>p.name===(config.style?.startsWith('sleeved-')?'sleeved':config.style));if(!this.part)throw new Error('Choose a supported clothing style.');this.group=new THREE.Group();this.group.name=config.category==='dress'?'Fitted image frock':'Fitted image shirt';this.artworkCanvases={};this.buttonPatches={};this.buttonMeshes=[];this.front=this.texture(config.front,config.frontCrop,config.color,'front');this.back=this.texture(config.back,config.backCrop,config.color,'back');this.materials=[this.front,this.back].map(map=>new THREE.MeshPhysicalMaterial({map,roughness:.94,metalness:0,specularIntensity:.2,sheen:.05,sheenRoughness:.9,sheenColor:0xc5bfd0,side:THREE.DoubleSide}));this.geometry=new THREE.BufferGeometry();this.mesh=new THREE.Mesh(this.geometry,this.materials);this.mesh.name=`${config.category==='dress'?'Frock':'Shirt'} ${config.style}`;this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.group.add(this.mesh);}
- patch(image,quad){const source=document.createElement('canvas');source.width=image.width;source.height=image.height;const ctx=source.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const pixels=rectifyArtwork(ctx.getImageData(0,0,source.width,source.height),quad),canvas=document.createElement('canvas');canvas.width=pixels.width;canvas.height=pixels.height;const ac=canvas.getContext('2d'),out=ac.createImageData(pixels.width,pixels.height);out.data.set(pixels.data);ac.putImageData(out,0,0);return {canvas,aspect:pixels.aspect,pixels};}
+ constructor(asset,config){this.asset=asset;this.config=config;this.part=asset.parts.find(p=>p.name===(config.style?.startsWith('tee-')?'tee':config.style?.startsWith('sleeved-')?'sleeved':config.style));if(!this.part)throw new Error('Choose a supported clothing style.');this.group=new THREE.Group();this.group.name=config.category==='dress'?'Fitted image frock':'Fitted image shirt';this.artworkCanvases={};this.buttonPatches={};this.buttonMeshes=[];this.front=this.texture(config.front,config.frontCrop,config.color,'front');this.back=this.texture(config.back,config.backCrop,config.color,'back');this.materials=[this.front,this.back].map(map=>new THREE.MeshPhysicalMaterial({map,roughness:.94,metalness:0,specularIntensity:.2,sheen:.05,sheenRoughness:.9,sheenColor:0xc5bfd0,side:THREE.DoubleSide}));this.geometry=new THREE.BufferGeometry();this.mesh=new THREE.Mesh(this.geometry,this.materials);this.mesh.name=`${config.category==='dress'?'Frock':'Shirt'} ${config.style}`;this.mesh.castShadow=true;this.mesh.receiveShadow=true;this.group.add(this.mesh);}
+ patch(image,quad,isolation=null){const source=document.createElement('canvas');source.width=image.width;source.height=image.height;const ctx=source.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);const original=rectifyArtwork(ctx.getImageData(0,0,source.width,source.height),quad),pixels=isolation?isolatePrint(original,isolation):original,canvas=document.createElement('canvas');canvas.width=pixels.width;canvas.height=pixels.height;const ac=canvas.getContext('2d'),out=ac.createImageData(pixels.width,pixels.height);out.data.set(pixels.data);ac.putImageData(out,0,0);return {canvas,aspect:pixels.aspect,pixels};}
  texture(image,crop,color,view){
   const canvas=document.createElement('canvas'),size=image?2048:4;canvas.width=canvas.height=size;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.fillStyle=`rgb(${color.join(',')})`;ctx.fillRect(0,0,size,size);
   if(image&&this.config.textureMode==='artwork'){
-   const selection=this.config.artwork?.[view];if(!selection?.confirmed)throw new Error(`Review and confirm the ${view} artwork first.`);if(!selection.empty)this.artworkCanvases[view]=this.patch(image,selection.quad);
+   const selection=this.config.artwork?.[view];if(!selection?.confirmed)throw new Error(`Review and confirm the ${view} artwork first.`);if(!selection.empty)this.artworkCanvases[view]=this.patch(image,selection.quad,selection.isolate?selection.fabricColor||this.config.color:null);
    if(selection.buttons){if(!selection.buttons.confirmed)throw new Error(`Confirm the ${view} buttons strip first.`);const patch=this.patch(image,selection.buttons.quad);patch.points=selection.buttons.automatic&&selection.buttons.points?selection.buttons.points.map(point=>{const q=selection.buttons.quad,t=(point.y-q[0][1])/(q[3][1]-q[0][1]),left=q[0][0]*(1-t)+q[3][0]*t,right=q[1][0]*(1-t)+q[2][0]*t;return {u:(point.x-left)/(right-left),v:t,radius:point.radius/(right-left)};}).filter(p=>p.u>=0&&p.u<=1&&p.v>=0&&p.v<=1):detectButtons(patch.pixels);this.buttonPatches[view]=patch;}
   }else if(image){const c=crop||{left:0,right:1,top:0,bottom:1};ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(image,c.left*image.width,c.top*image.height,(c.right-c.left)*image.width,(c.bottom-c.top)*image.height,0,0,size,size);const pixels=ctx.getImageData(0,0,size,size);pixels.data.set(cleanGarmentTexture(pixels,color,this.config.textureMode||'print'));ctx.putImageData(pixels,0,0);}
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;return texture;
@@ -33,7 +34,7 @@ export class DetailedGarment{
   for(const view of ['front','back']){
    const texture=this[view],canvas=texture.image,ctx=canvas.getContext('2d'),art=this.artworkCanvases[view],row=this.buttonPatches[view],selection=this.config.artwork?.[view],settings=selection?.buttonLayout||this.config.buttonLayout;
    ctx.fillStyle=`rgb(${this.config.color.join(',')})`;ctx.fillRect(0,0,canvas.width,canvas.height);
-   if(art){let placement=selection?.placement||this.config.artPlacement;if(!selection?.placement&&row&&settings?.linkPrint)placement=detailPlacement(selection.quad,selection.buttons.quad,this.config[view],settings);this.drawPatch(ctx,art,artworkPlacement(bounds,placement,art.aspect),canvas.width,!!row);}
+   if(art){let placement=selection?.placement||this.config.artPlacement;if(!selection?.placement&&row&&settings?.linkPrint)placement=detailPlacement(selection.quad,selection.buttons.quad,this.config[view],settings);this.drawPatch(ctx,art,artworkPlacement(bounds,placement,art.aspect),canvas.width,true);}
    if(row&&settings){const placement=rowPlacement(settings,row.aspect),box=artworkPlacement(bounds,placement,row.aspect);this.drawPatch(ctx,row,box,canvas.width,true);captured+=row.points.length;if(settings.raised)raised+=this.makeButtons(view,row,placement,bounds);}
    texture.needsUpdate=true;
   }
