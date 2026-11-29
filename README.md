@@ -1,4 +1,8 @@
-# Avra Avatar Studio
+# Avra Commerce Studio
+
+Avatar and virtual try-on prototype for a future custom ecommerce site. The current UI can be redesigned independently of its measurement, garment and rendering modules. This repository does not yet implement a production shop, customer accounts, payments or orders.
+
+See [SECURITY.md](SECURITY.md) for the current privacy boundaries and production requirements. Third-party asset licences are documented in [ASSET-SOURCES.md](ASSET-SOURCES.md).
 
 A private, browser-based photo-to-measurements prototype and live editable, textured 3D human. Serve `dist/` over HTTP or HTTPS; no build or API key is required.
 

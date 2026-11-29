@@ -5,3 +5,22 @@ qa-output/
 output/
 source-assets/makehuman/system/skins/*special_suit/
 source-assets/makehuman/system/clothes/
+
+# Local secrets and development state. Keep only redacted configuration examples.
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+.aws/
+.ssh/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.log
+.vscode/
+.idea/
