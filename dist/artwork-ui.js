@@ -1,7 +1,7 @@
-import {detectArtwork,rectifyArtwork,artworkFabricColor} from './artwork.js?v=preview22';
-import {installVisualSelection} from './artwork-selector-ui.js?v=preview22';
-import {detectButtons} from './garment-details.js?v=preview22';
-import {detectGarmentDetails,automaticPlacement} from './garment-auto.js?v=preview22';
+import {detectArtwork,rectifyArtwork,artworkFabricColor} from './artwork.js?v=preview23';
+import {installVisualSelection} from './artwork-selector-ui.js?v=preview23';
+import {detectButtons} from './garment-details.js?v=preview23';
+import {detectGarmentDetails,automaticPlacement} from './garment-auto.js?v=preview23';
 export function installArtwork({photos,getBody,resetFit,analyzeGarment,setBusy,onAutomatic=()=>{}}){
  const $=s=>document.querySelector(s),mode=()=>$('#garment-texture-mode').value,editors={};let colorManual=false;
  const select=(el,value)=>{const options=[...el.querySelectorAll('option')];for(const o of options)o.selected=false;const target=options.find(o=>o.value===String(value));if(target)target.selected=true;};

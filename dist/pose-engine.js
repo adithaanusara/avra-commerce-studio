@@ -1,7 +1,7 @@
-import { measurePose, measureLandmarks, PhotoInputError } from './pose-measurements.js?v=preview22';
-import {detectGarmentDetails} from './garment-auto.js?v=preview22';
-import {analyzeGarmentImage} from './garment-fit.js?v=preview22';
-import { MaskReadbackError } from './pose-mask.js?v=preview22';
+import { measurePose, measureLandmarks, PhotoInputError } from './pose-measurements.js?v=preview23';
+import {detectGarmentDetails} from './garment-auto.js?v=preview23';
+import {analyzeGarmentImage} from './garment-fit.js?v=preview23';
+import { MaskReadbackError } from './pose-mask.js?v=preview23';
 
 const asset=name=>new URL(`./vendor/${name}`,import.meta.url).href;
 const cacheName='avra-pose-assets-v1';

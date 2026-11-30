@@ -1,5 +1,5 @@
-import {deformHuman} from './human-shape.js?v=preview22';
-import {fitShirtSurface} from './garment-fit.js?v=preview22';
+import {deformHuman} from './human-shape.js?v=preview23';
+import {fitShirtSurface} from './garment-fit.js?v=preview23';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dressFields={chest:[60,180],waist:[45,180],hips:[60,200],hem:[65,350],length:[60,160]};
 export const sleevedDressFields={...dressFields,sleeve:[8,75]};

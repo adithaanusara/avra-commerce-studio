@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 const require=createRequire(path.resolve(process.argv[2]||'.','package.json'));
 const {parseHTML}=require('linkedom');
 const {window,document}=parseHTML(await fs.readFile('dist/index.html','utf8'));
-if(process.argv[3]==='restored'){const options=[...document.querySelector('#body-type').querySelectorAll('option')];for(const o of options)o.selected=false;options.find(o=>o.value==='female').selected=true;}
+if(process.argv[3]==='restored'){const options=[...document.querySelector('#body-type').querySelectorAll('option')];for(const o of options)o.selected=false;options.find(o=>o.value==='female').selected=true;for(const o of document.querySelector('#garment-category').querySelectorAll('option'))o.selected=o.value==='dress';}
 window.HTMLElement.prototype.scrollIntoView=function(){};
 window.HTMLElement.prototype.focus=function(){};
 for(const dialog of document.querySelectorAll('dialog')){dialog.showModal=function(){this.open=true;};dialog.close=function(){this.open=false;};}
@@ -39,7 +39,7 @@ const app=await load('dist/app.js');await app.evaluate();
 const $=selector=>document.querySelector(selector),delay=ms=>new Promise(r=>setTimeout(r,ms));
 function chooseBody(value,event){const options=[...$('#body-type').querySelectorAll('option')];for(const o of options)o.selected=false;options.find(o=>o.value===value).selected=true;if(event)$('#body-type').dispatchEvent(new window.Event(event));}
 async function until(predicate){for(let i=0;i<100;i++){if(predicate())return;await delay(10);}throw new Error('UI did not settle');}
-if(process.argv[3]==='restored'){assert.equal(TestStudio.lastType,'female','A choice restored before app startup must be honoured');$('#save-draft').onclick();assert.equal(JSON.parse(saved.get('avra-draft')).bodyType,'female');chooseBody('','input');}
+if(process.argv[3]==='restored'){assert.equal($('#garment-waist').closest('label').hidden,false,'A category restored before module startup must configure its fields');assert.equal($('#garment-style').value,'shift');for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='shirt';$('#garment-category').oninput();assert.equal(TestStudio.lastType,'female','A choice restored before app startup must be honoured');$('#save-draft').onclick();assert.equal(JSON.parse(saved.get('avra-draft')).bodyType,'female');chooseBody('','input');}
 assert.equal(document.querySelectorAll('.measurement-row').length,7);
 assert.equal($('#framing-button').disabled,true);
 for(const view of ['front','side']){const input=$(`#${view}-file`);input.files=[{name:`${view}.jpg`,type:'image/jpeg',size:10000}];input.dispatchEvent(new window.Event('change'));await until(()=>$(`#${view}-preview`).hidden===false);}
@@ -84,6 +84,25 @@ $('#save-draft').onclick();const dressedDraft=JSON.parse(saved.get('avra-draft')
 $('#garment-chest').value='60';$('#garment-chest').onchange();await $('#apply-garment').onclick();assert.equal(TestStudio.lastGarment,null);assert($('#garment-status').textContent.includes('Too small'));
 $('#drafts-nav').onclick();assert.equal($('#garment-chest').value,'108');assert.equal($('#garment-print-scale').value,'110');assert.equal($('#garment-print-y').value,'5');assert($('#garment-status').textContent.includes('Clothing images are not saved'));
 await delay(120);
+// Reproduce a browser-restored Frock selection without a change event.
+for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='dress';
+$('#garment-waist').value='';$('#garment-shoulders').value='100';$('#garment-length').value='120';$('#garment-sleeve').value='120';
+await $('#apply-garment').onclick();
+assert.equal($('#garment-waist').closest('label').hidden,false,'A visible Frock choice must reveal waist before validation');
+assert.equal($('#garment-hips').closest('label').hidden,false);
+assert.equal($('#garment-shoulders').closest('label').hidden,true);
+assert.equal($('#garment-style').value,'shift','Frock cannot keep a restored Crew-neck shirt template');
+assert.equal($('#garment-waist').getAttribute('aria-invalid'),'true');
+assert($('#garment-status').textContent.includes('Waist circumference'));
+assert.equal(TestStudio.lastGarment,null);
+for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='shirt';
+$('#garment-category').oninput();assert.equal($('#garment-waist').closest('label').hidden,true,'Input-only category changes must synchronize the form');
+for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='dress';
+window.dispatchEvent(new window.Event('pageshow'));assert.equal($('#garment-waist').closest('label').hidden,false);
+for(const o of $('#garment-style').querySelectorAll('option'))o.selected=false;[...$('#garment-style').querySelectorAll('option')].find(o=>o.value==='tee-short').selected=true;
+window.dispatchEvent(new window.Event('focus'));assert.equal($('#garment-sleeve').closest('label').hidden,false,'A restored sleeve template must reveal its measurement');
+assert.equal(+$('#garment-sleeve').max,75);assert.equal($('#garment-sleeve').value,'120','Restored manual values must be validated, not silently replaced');
+for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='shirt';$('#garment-category').onchange();
 for(const o of $('#garment-category').querySelectorAll('option'))o.selected=o.value==='dress';$('#garment-category').onchange();
 assert.equal($('#garment-style').value,'shift');assert.equal($('#garment-texture-mode').value,'photo');assert.equal($('#garment-waist').closest('label').hidden,false);assert.equal($('#garment-sleeve').closest('label').hidden,true);assert.equal($('#garment-sleeve').disabled,true);
 for(const [key,value]of Object.entries({chest:108,waist:94,hips:114,hem:170,length:105})){$(`#garment-${key}`).value=String(value);$(`#garment-${key}`).onchange();}

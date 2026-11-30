@@ -1,6 +1,6 @@
 // AI pose landmarks constrain the search. Pixel components preserve visible
 // print and buttons; this is not a trained garment reconstruction model.
-import {validateQuad,detectArtwork} from './artwork.js?v=preview22';
+import {validateQuad,detectArtwork} from './artwork.js?v=preview23';
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const median=a=>a.sort((x,y)=>x-y)[Math.floor(a.length/2)]||0;
 const rect=(l,t,r,b,w,h)=>[[l/w,t/h],[r/w,t/h],[r/w,b/h],[l/w,b/h]];

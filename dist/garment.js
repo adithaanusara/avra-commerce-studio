@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { decodeHuman } from './human-shape.js?v=preview22';
-import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview22';
+import { decodeHuman } from './human-shape.js?v=preview23';
+import { fitShirt, garmentPhotoUV, cleanGarmentTexture } from './garment-fit.js?v=preview23';
 
-import {isolatePrint} from './garment-matte.js?v=preview22';
-import {fitDress} from './dress-fit.js?v=preview22';
+import {isolatePrint} from './garment-matte.js?v=preview23';
+import {fitDress} from './dress-fit.js?v=preview23';
 
-import {rectifyArtwork,artworkPlacement} from './artwork.js?v=preview22';
+import {rectifyArtwork,artworkPlacement} from './artwork.js?v=preview23';
 
-import {detectButtons,detailPlacement,rowPlacement,surfaceAt} from './garment-details.js?v=preview22';
+import {detectButtons,detailPlacement,rowPlacement,surfaceAt} from './garment-details.js?v=preview23';
 
 export class DetailedGarment{
  static async load(config){
