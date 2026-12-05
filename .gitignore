@@ -27,3 +27,6 @@ __pycache__/
 
 # Store runtime data (database, customer orders, uploads, invoices)
 store/data/
+
+# Raw source media (originals; optimised copies go in store/public/media)
+store/media-source/

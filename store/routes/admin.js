@@ -343,6 +343,12 @@ router.put('/settings', (req, res) => {
     if (v && !/^https:\/\//.test(v)) throw bad(`${k} link must start with https://`);
     patch[k] = v;
   }
+  if ('heroMode' in b) patch.heroMode = b.heroMode === 'images' ? 'images' : 'video';
+  if ('heroLink' in b) {
+    const v = str(b.heroLink, { max: 200 });
+    if (v && !v.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
+    patch.heroLink = v || '/shop.html';
+  }
   if ('contactPhone' in b) patch.contactPhone = str(b.contactPhone, { max: 30 });
   if ('ownerWhatsapp' in b) {
     const v = str(b.ownerWhatsapp, { max: 20 });

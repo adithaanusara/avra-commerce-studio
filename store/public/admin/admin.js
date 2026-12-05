@@ -358,7 +358,12 @@ async function settings() {
       <button class="btn">Save settings</button>
     </div>
     <div>
-      <div class="card stack"><h2>Homepage banners</h2>
+      <div class="card stack"><h2>Homepage top banner</h2>
+        <label>Show<select name="heroMode"><option value="video" ${s.heroMode !== 'images' ? 'selected' : ''}>Video</option><option value="images" ${s.heroMode === 'images' ? 'selected' : ''}>Image slides (below)</option></select></label>
+        ${f('heroLink', 'Video “Shop now” button link', 'text', 'Site path, e.g. /shop.html or /shop.html?category=dresses')}
+        <p class="hint">To replace the video, send the new file to your developer — it is compressed into fast-loading versions (store/public/media). Click “Save settings” after changing these.</p>
+      </div>
+      <div class="card stack"><h2>Homepage image slides</h2>
         <div class="hero-list">${(s.hero || []).map((h, i) => `<figure><img src="${esc(h.thumb || h.src)}" alt=""><figcaption><span>${esc(h.title || 'Untitled')}</span><button type="button" class="btn small danger" data-hero-del="${i}">Remove</button></figcaption></figure>`).join('') || '<p class="hint">No banners — a default design is shown.</p>'}</div>
         <label>Image (wide, at least 1600px)<input type="file" id="hero-file" accept="image/jpeg,image/png,image/webp"></label>
         <div class="grid2"><label>Title<input id="hero-title" maxlength="80"></label><label>Subtitle<input id="hero-sub" maxlength="140"></label></div>

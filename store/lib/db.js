@@ -109,6 +109,8 @@ export const DEFAULT_SETTINGS = {
   tiktok: '',
   exchangeDays: 7,
   hero: [],                  // [{src, title, subtitle, link}]
+  heroMode: 'video',         // 'video' (public/media/hero-*) or 'images' (hero slides above)
+  heroLink: '/shop.html',    // where the video banner's button goes
 };
 
 export function getSettings() {

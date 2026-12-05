@@ -1,10 +1,46 @@
 import { ready, api, $, $$, esc, productCard, skeletonCards } from './common.js';
 
 $('#new-grid').innerHTML = skeletonCards(8);
+
+/* ---------- Hero video: starts immediately, before settings load ---------- */
+const video = $('#hero-video');
+let observer;
+if (video) {
+  const toggle = $('#hero-toggle');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saveData = navigator.connection?.saveData;
+  let userPaused = false;
+  const setState = (paused) => { toggle.setAttribute('aria-pressed', String(paused)); toggle.setAttribute('aria-label', paused ? 'Play video' : 'Pause video'); toggle.classList.toggle('paused', paused); };
+  const tryPlay = () => video.play().then(() => setState(false)).catch(() => setState(true));
+  if (reduce || saveData) {
+    // Respect data saver / reduced motion: show the poster only, play on request.
+    video.removeAttribute('autoplay'); video.preload = 'none'; video.pause(); setState(true); userPaused = true;
+  }
+  // Fade the video in once real frames are ready (poster shows instantly underneath).
+  const shown = () => video.classList.add('ready');
+  if (video.readyState >= 3) shown(); else video.addEventListener('playing', shown, { once: true });
+  toggle.addEventListener('click', () => { userPaused = !video.paused; if (video.paused) tryPlay(); else { video.pause(); setState(true); } });
+  // Pause while scrolled out of view or in a background tab to save battery/CPU.
+  observer = new IntersectionObserver(([e]) => { if (userPaused) return; if (e.isIntersecting) tryPlay(); else video.pause(); }, { threshold: 0.15 });
+  observer.observe(video);
+  document.addEventListener('visibilitychange', () => { if (userPaused) return; if (document.hidden) video.pause(); else tryPlay(); });
+}
+
 const cfg = await ready;
 
+if (cfg.heroMode !== 'images') {
+  if (cfg.heroLink) $('#hero-cta').href = cfg.heroLink;
+} else {
+  // Image slides chosen in admin: drop the video so it stops downloading.
+  observer?.disconnect();
+  if (video) { video.pause(); video.removeAttribute('src'); video.querySelectorAll('source').forEach((s) => s.remove()); video.load(); }
+  const hero = $('#hero');
+  hero.className = 'hero';
+  hero.innerHTML = $('#hero-default-tpl').innerHTML;
+}
+
 // Hero slides from admin settings
-if (Array.isArray(cfg.hero) && cfg.hero.length) {
+if (cfg.heroMode === 'images' && Array.isArray(cfg.hero) && cfg.hero.length) {
   const hero = $('#hero');
   hero.innerHTML = cfg.hero.map((s, i) => `
     <div class="hero-slide ${i === 0 ? 'active' : ''}">

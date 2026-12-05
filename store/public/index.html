@@ -12,11 +12,22 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/css/store.css">
+<link rel="preload" as="image" href="/media/hero-poster.webp" fetchpriority="high">
 </head>
 <body>
 <div id="site-header"></div>
 <main id="main">
-<section class="hero" id="hero" aria-label="Featured collections">
+<section class="hero hero-video" id="hero" aria-label="New season collection">
+  <video id="hero-video" muted playsinline loop autoplay preload="auto" poster="/media/hero-poster.webp" disablepictureinpicture aria-hidden="true">
+    <source src="/media/hero-480.webm" type="video/webm" media="(max-width: 767px)">
+    <source src="/media/hero-480.mp4" type="video/mp4" media="(max-width: 767px)">
+    <source src="/media/hero-720.webm" type="video/webm">
+    <source src="/media/hero-720.mp4" type="video/mp4">
+  </video>
+  <a class="btn light hero-cta" id="hero-cta" href="/shop.html">Shop now</a>
+  <button class="hero-toggle" id="hero-toggle" type="button" aria-label="Pause video" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M8 5v14M16 5v14"/><path class="i-play" d="M8 5l11 7-11 7Z"/></svg></button>
+</section>
+<template id="hero-default-tpl">
   <div class="hero-slide hero-default active">
     <svg class="hero-art" viewBox="0 0 400 700" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b6b57"/><stop offset="1" stop-color="#6e4a3c"/></linearGradient></defs><circle cx="200" cy="70" r="34" fill="#6e4a3c" opacity=".55"/><path d="M160 120 Q200 108 240 120 L252 210 Q252 228 242 240 L330 690 Q200 720 70 690 L158 240 Q148 228 148 210 Z" fill="url(#hg)"/></svg>
     <div class="hero-copy">
@@ -26,7 +37,7 @@
       <a class="btn" href="/shop.html">Shop the collection</a>
     </div>
   </div>
-</section>
+</template>
 
 <section class="section">
   <div class="wrap">

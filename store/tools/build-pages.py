@@ -35,6 +35,6 @@ for f in sorted(SRC.glob('*.html')):
     body = re.sub(r'^<!--\s*\w+:.*?-->\n', '', text, flags=re.M).strip()
     html = HEAD.format(title=meta.get('title', 'Tuutoo Clothing'), desc=meta.get('desc', 'Women’s clothing from Colombo, Sri Lanka. Custom sizes with our 3D fitting room.'),
                        script=meta.get('script', 'page.js'), body=body,
-                       robots='<meta name="robots" content="noindex">\n' if meta.get('noindex') else '')
+                       robots=('<meta name="robots" content="noindex">\n' if meta.get('noindex') else '') + (meta['head'] + '\n' if meta.get('head') else ''))
     (OUT / f.name).write_text(html)
     print('built', f.name)
