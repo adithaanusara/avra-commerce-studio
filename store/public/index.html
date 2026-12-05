@@ -12,17 +12,18 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/css/store.css">
-<link rel="preload" as="image" href="/media/hero-poster.webp?v=3" fetchpriority="high">
+<link rel="preload" as="image" href="/media/hero-poster.webp?v=4" fetchpriority="high">
 </head>
 <body>
 <div id="site-header"></div>
 <main id="main">
 <section class="hero hero-video" id="hero" aria-label="New season collection">
-  <video id="hero-video" muted playsinline loop autoplay preload="auto" poster="/media/hero-poster.webp?v=3" disablepictureinpicture>
-    <source src="/media/hero-720.webm?v=3" type="video/webm" media="(max-width: 767px)">
-    <source src="/media/hero-720.mp4?v=3" type="video/mp4" media="(max-width: 767px)">
-    <source src="/media/hero-1080.webm?v=3" type="video/webm">
-    <source src="/media/hero-1080.mp4?v=3" type="video/mp4">
+  <video id="hero-video" muted playsinline loop autoplay preload="auto" poster="/media/hero-poster.webp?v=4" disablepictureinpicture>
+    <source src="/media/hero-720.webm?v=4" type="video/webm" media="(max-width: 767px)">
+    <source src="/media/hero-720.mp4?v=4" type="video/mp4" media="(max-width: 767px)">
+    <source src="/media/hero-1440.webm?v=4" type="video/webm" media="(min-width: 1700px), (min-width: 1100px) and (min-resolution: 1.5dppx)">
+    <source src="/media/hero-1080.webm?v=4" type="video/webm">
+    <source src="/media/hero-1080.mp4?v=4" type="video/mp4">
   </video>
   <div class="hero-controls">
     <button class="hero-ctrl" id="hero-toggle" type="button" aria-label="Pause video" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M9 5v14M15 5v14"/><path class="i-play" d="M8 5l11 7-11 7Z"/></svg></button>
