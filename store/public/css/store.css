@@ -391,7 +391,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
    Height is capped; on wide screens the sides are filled with a soft blurred copy of the poster. */
 .hero.hero-video { width: 100%; aspect-ratio: auto; min-height: 0; height: min(50vw, calc(100vh - var(--hero-top, 116px))); height: min(50vw, calc(100svh - var(--hero-top, 116px))); background: #e3e5e6; isolation: isolate; }
 /* On short/wide screens the hero is capped to the visible screen; the side gaps get a soft blurred fill. */
-.hero.hero-video::before { content: ''; position: absolute; inset: -40px; background: url('/media/hero-poster.webp?v=5') 50% 37% / cover no-repeat; filter: blur(30px); opacity: .9; z-index: -1; }
+.hero.hero-video::before { content: ''; position: absolute; inset: -40px; background: url('/media/hero-poster.webp?v=6') 50% 37% / cover no-repeat; filter: blur(30px); opacity: .9; z-index: -1; }
 .hero-video video { position: absolute; inset: 0; margin: auto; height: 100%; width: auto; max-width: 100%; aspect-ratio: 2 / 1; object-fit: cover; object-position: 50% 37%; /* 2:1 = tightest crop that keeps the on-video text visible */ opacity: 0; transition: opacity .6s ease; }
 .hero-video.boxed video { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%); }
 .hero-video video.ready { opacity: 1; }
