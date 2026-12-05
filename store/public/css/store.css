@@ -396,9 +396,10 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .hero-video.boxed video { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%); }
 .hero-video video.ready { opacity: 1; }
 .hero-controls { position: absolute; right: var(--gutter); bottom: clamp(14px, 2vw, 28px); z-index: 2; display: flex; gap: 10px; }
-.hero-ctrl { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.5); backdrop-filter: blur(6px); display: grid; place-items: center; transition: background .2s, transform .2s; }
-.hero-ctrl:hover { background: rgba(0,0,0,.72); transform: scale(1.06); }
-.hero-ctrl svg { width: 19px; height: 19px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hero-ctrl { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.18); backdrop-filter: blur(4px); display: grid; place-items: center; opacity: .6; transition: opacity .2s, background .2s; }
+.hero-ctrl:hover, .hero-ctrl:focus-visible, .hero-ctrl.on { opacity: 1; background: rgba(0,0,0,.3); }
+.hero-ctrl:focus { outline: none; } .hero-ctrl:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.hero-ctrl svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .hero-ctrl .i-play { display: none; fill: #fff; }
 .hero-ctrl.paused .i-play { display: block; } .hero-ctrl.paused .i-pause { display: none; }
 .hero-ctrl .spk { fill: #fff; }
@@ -406,7 +407,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .hero-ctrl.on .i-on { display: block; } .hero-ctrl.on .i-off { display: none; }
 @media (max-width: 700px) {
   .hero-controls { right: 10px; bottom: 10px; gap: 8px; }
-  .hero-ctrl { width: 34px; height: 34px; } .hero-ctrl svg { width: 15px; height: 15px; }
+  .hero-ctrl { width: 30px; height: 30px; } .hero-ctrl svg { width: 13px; height: 13px; }
 }
 .gallery.single { grid-template-columns: 1fr; }
 .gallery.single .thumbs { display: none; }

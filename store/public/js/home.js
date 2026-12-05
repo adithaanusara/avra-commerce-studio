@@ -6,30 +6,23 @@ $('#new-grid').innerHTML = skeletonCards(8);
 const video = $('#hero-video');
 let observer;
 if (video) {
-  const toggle = $('#hero-toggle');
   const sound = $('#hero-sound');
   const saveData = navigator.connection?.saveData;
   let userPaused = false;
-  // Button icons always follow the real playback state.
-  const setState = () => { const paused = video.paused; toggle.setAttribute('aria-pressed', String(paused)); toggle.setAttribute('aria-label', paused ? 'Play video' : 'Pause video'); toggle.classList.toggle('paused', paused); };
-  video.addEventListener('play', setState); video.addEventListener('pause', setState);
   const tryPlay = () => video.play().catch(() => {
     // Browsers only autoplay muted video; fall back to muted if sound was blocked.
-    if (!video.muted) { video.muted = true; syncSound(); return video.play().catch(setState); }
-    setState();
+    if (!video.muted) { video.muted = true; syncSound(); return video.play().catch(() => {}); }
   });
   const syncSound = () => { const on = !video.muted; sound.setAttribute('aria-pressed', String(on)); sound.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on'); sound.classList.toggle('on', on); };
   sound.addEventListener('click', () => { video.muted = !video.muted; if (!video.muted && video.volume < 0.2) video.volume = 0.8; syncSound(); if (video.paused) { userPaused = false; tryPlay(); } });
   syncSound();
   if (saveData) {
-    // Data Saver: show the poster only until the visitor presses play.
+    // Data Saver: show the poster only; tapping the sound button starts playback.
     video.removeAttribute('autoplay'); video.preload = 'none'; video.pause(); userPaused = true;
   }
-  setState();
   // Fade the video in once real frames are ready (poster shows instantly underneath).
   const shown = () => video.classList.add('ready');
   if (video.readyState >= 3) shown(); else video.addEventListener('playing', shown, { once: true });
-  toggle.addEventListener('click', () => { userPaused = !video.paused; if (video.paused) tryPlay(); else video.pause(); });
   // Pause while scrolled out of view or in a background tab to save battery/CPU.
   // Fit the whole hero on screen: cap its height to the space below the header.
   const heroEl = $('#hero');
