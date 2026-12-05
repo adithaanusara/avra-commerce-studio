@@ -1,0 +1,13 @@
+<!-- title: Track my order — Tuutoo Clothing -->
+<!-- script: account.js -->
+<!-- noindex: 1 -->
+<div class="wrap">
+  <div class="page-head"><div class="crumbs"><a href="/">Home</a> / Track my order</div><h1>Track my order</h1><p>Enter your order number and the email you used at checkout.</p></div>
+  <form class="lookup" id="lookup-form" novalidate>
+    <div class="field"><label for="orderNo">Order number</label><input id="orderNo" name="orderNo" placeholder="TT261205-ABCDE" required maxlength="30" autocomplete="off"></div>
+    <div class="field"><label for="lemail">Email</label><input id="lemail" name="email" type="email" required maxlength="120" autocomplete="email"></div>
+    <p class="notice error" id="lookup-error" hidden role="alert"></p>
+    <button class="btn block" type="submit">Find my order</button>
+    <div id="recent"></div>
+  </form>
+</div>

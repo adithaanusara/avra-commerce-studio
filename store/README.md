@@ -11,7 +11,7 @@ Women's clothing store with ready-made sizes, made-to-measure ordering through t
 ```sh
 cd store
 npm install
-npm run seed                      # categories + 12 DEMO products with placeholder art
+npm run seed                      # categories, 3 banners + 26 DEMO products with sample photos (seed-data/CREDITS.md)
 npm run create-admin -- owner     # asks for a password (12+ chars)
 cp .env.example .env              # then edit: BASE_URL=http://localhost:3000, PayHere sandbox keys
 npm start                         # http://localhost:3000   admin: http://localhost:3000/admin/

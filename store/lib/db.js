@@ -96,7 +96,7 @@ CREATE TABLE IF NOT EXISTS settings (
 export const DEFAULT_SETTINGS = {
   storeName: 'Tuutoo Clothing',
   tagline: 'Women’s fashion · Colombo',
-  announcement: 'ISLANDWIDE DELIVERY · CUSTOM SIZES WITH OUR 3D FITTING ROOM',
+  announcement: 'FREE SHIPPING OVER 10000LKR',
   shippingFee: 400,          // LKR
   freeShippingOver: 10000,   // LKR, 0 disables
   ownerWhatsapp: '',         // e.g. 94771234567

@@ -1,4 +1,4 @@
-import { ready, api, $, $$, esc, money, cart, toast, productCard, priceHtml, bnplLine, icon } from './common.js';
+import { ready, api, $, $$, esc, cart, toast, productCard, priceHtml, bnplLine, icon, wishlist } from './common.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 const params = new URLSearchParams(location.search);
@@ -30,6 +30,7 @@ const showImage = (i) => {
 };
 $('#thumbs').innerHTML = p.images.length > 1 ? p.images.map((im, i) => `<button type="button" aria-label="Image ${i + 1}"><img src="${esc(im.thumb)}" alt=""></button>`).join('') : '';
 $$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => showImage(i)));
+if (p.images.length <= 1) $('.gallery').classList.add('single');
 showImage(0);
 main.addEventListener('click', (e) => {
   if (!matchMedia('(hover: hover)').matches) return;
@@ -72,6 +73,10 @@ $('#info').innerHTML = `
   <div class="buy-row">
     <button class="btn outline" id="add" type="button">Add to bag</button>
     <button class="btn" id="buy" type="button">Buy now</button>
+  </div>
+  <div class="wish-actions">
+    <button type="button" class="link-btn" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}">♡ Add to wishlist</button>
+    <button type="button" class="link-btn" data-compare="${p.id}">⇄ Compare</button>
   </div>
   <p class="notice error" id="pdp-error" hidden role="alert"></p>
   <div class="trust">

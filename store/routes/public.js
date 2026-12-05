@@ -87,6 +87,15 @@ router.get('/orders/:no', (req, res) => {
   res.json(publicOrder(authorizedOrder(req)));
 });
 
+// "Track my order": order number + the email used at checkout returns the private link token.
+const lookupLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many attempts. Please try again later.' } });
+router.post('/orders/lookup', lookupLimiter, (req, res) => {
+  const o = getOrder(str(req.body?.orderNo, { max: 30 }).toUpperCase());
+  const email = str(req.body?.email, { max: 120 }).toLowerCase();
+  if (!o || !email || !safeEqual(String(o.customer.email || '').toLowerCase(), email)) throw new HttpError(404, 'We couldn’t find an order with that number and email.');
+  res.json({ orderNo: o.order_no, token: o.access_token });
+});
+
 // Retry payment for an unpaid order (e.g. customer cancelled at the gateway).
 router.post('/orders/:no/pay', orderLimiter, (req, res) => {
   const o = authorizedOrder(req);

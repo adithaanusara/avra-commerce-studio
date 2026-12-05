@@ -1,4 +1,4 @@
-:root { --bg: #f6f3f0; --surface: #fff; --ink: #1f1a17; --muted: #857a72; --line: #e7dfd8; --accent: #9b6b57; --ok: #3f7a52; --warn: #b7791f; --bad: #b23b3b; --sans: 'Jost', system-ui, sans-serif; --serif: 'Cormorant Garamond', Georgia, serif; }
+:root { --bg: #f6f3f0; --surface: #fff; --ink: #1f1a17; --muted: #857a72; --line: #e7dfd8; --accent: #0b0b0b; --ok: #3f7a52; --warn: #b7791f; --bad: #b23b3b; --sans: 'Jost', system-ui, sans-serif; --serif: 'Jost', system-ui, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 14px/1.5 var(--sans); background: var(--bg); color: var(--ink); }
 [hidden] { display: none !important; }

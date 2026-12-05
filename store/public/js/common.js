@@ -19,6 +19,11 @@ export const ICONS = {
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   spark: '<path d="m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7Z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9Z"/>',
+  compare: '<path d="M16 4l4 4-4 4M20 8H8M8 20l-4-4 4-4M4 16h12"/>',
+  cart: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const SOCIAL = {
@@ -71,9 +76,25 @@ export const cart = {
   subtotal() { return cart.items().reduce((a, i) => a + i.price * i.qty, 0); },
 };
 
+/* ---------------- Wishlist & compare (localStorage, product ids) ---------------- */
+function idList(key, max) {
+  const read = () => { try { const a = JSON.parse(safeStorage.get(key) || '[]'); return Array.isArray(a) ? a.filter(Number.isInteger) : []; } catch { return []; } };
+  const write = (a) => { safeStorage.set(key, JSON.stringify(a)); renderCartCount(); document.dispatchEvent(new CustomEvent('lists:change')); };
+  return {
+    ids: read,
+    has: (id) => read().includes(id),
+    toggle(id) { const a = read(); const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else { if (a.length >= max) a.shift(); a.push(id); } write(a); return i < 0; },
+    drop(id) { write(read().filter((x) => x !== id)); },
+  };
+}
+export const wishlist = idList('tt-wishlist', 100);
+export const compare = idList('tt-compare', 4);
+
 function renderCartCount() {
-  const n = cart.count();
-  for (const el of $$('[data-cart-count]')) { el.textContent = n; el.hidden = n === 0; }
+  const counts = { cart: cart.count(), wish: wishlist.ids().length, compare: compare.ids().length };
+  for (const el of $$('[data-cart-count]')) { el.textContent = counts.cart; el.hidden = counts.cart === 0; }
+  for (const el of $$('[data-wish-count]')) { el.textContent = counts.wish; el.hidden = counts.wish === 0; }
+  for (const el of $$('[data-compare-count]')) { el.textContent = counts.compare; el.hidden = counts.compare === 0; }
 }
 
 /* ---------------- Toast ---------------- */
@@ -104,8 +125,12 @@ export function productCard(p, cfg) {
       ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
       ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">-${off}%</span>` : ''}
       ${p.customizable ? '<span class="badge custom">Custom fit</span>' : ''}
-      <span class="card-quick"><span class="btn">View options</span></span>
+      <span class="card-quick"><span class="btn">Select options</span></span>
     </a>
+    <div class="card-actions">
+      <button type="button" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}" aria-label="Add to wishlist" title="Wishlist">${icon('heart')}</button>
+      <button type="button" data-compare="${p.id}" class="${compare.has(p.id) ? 'compare-on' : ''}" aria-label="Compare" title="Compare">${icon('compare')}</button>
+    </div>
     <div class="card-body">
       ${p.category ? `<div class="card-cat">${esc(p.category.name)}</div>` : ''}
       <h3 class="card-title"><a href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a></h3>
@@ -124,13 +149,21 @@ async function renderLayout() {
   const cfg = await getConfig();
   const cats = await api('/categories').catch(() => []);
   const here = location.pathname + location.search;
-  const navCats = cats.filter((c) => c.count > 0 || cats.length <= 8).slice(0, 7);
+  const navCats = cats.filter((c) => c.count > 0);
+  const brand = esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''));
   const links = [
-    ['/shop.html', 'Shop all'],
+    ['/shop.html', 'Shop All'],
     ...navCats.map((c) => [`/shop.html?category=${encodeURIComponent(c.slug)}`, c.name]),
+    ['/shop.html?sale=1', 'Sale'],
     ['/fitting-room.html', '3D Fitting Room'],
+    ['/wishlist.html', 'Wishlist'],
+    ['/compare.html', 'Compare'],
+    ['/account.html', 'Track my order'],
+    ['/contact.html', 'Contact Us'],
   ];
-  const navHtml = links.map(([href, label]) => `<a href="${href}" class="${here === href ? 'active' : ''} ${/sale/i.test(label) ? 'sale-link' : ''}">${esc(label)}</a>`).join('');
+  const womenMenu = navCats.map((c) => `<a href="/shop.html?category=${encodeURIComponent(c.slug)}">${esc(c.name)}<small>${c.count}</small></a>`).join('')
+    + '<a href="/shop.html?sale=1" class="sale-link">Sale</a><a href="/fitting-room.html">3D Fitting Room</a>';
+  const isActive = (h) => (here === h ? 'active' : '');
 
   const header = $('#site-header');
   if (header) {
@@ -140,19 +173,27 @@ async function renderLayout() {
       <div class="wrap header-row">
         <div class="header-left">
           <button class="icon-btn menu-toggle" data-open="menu" aria-label="Open menu">${icon('menu')}</button>
-          <button class="icon-btn" data-open="search" aria-label="Search">${icon('search')}</button>
+          <a href="/" class="logo" aria-label="${brand} home"><img src="/img/logo.webp" alt="" width="58" height="58"><span class="logo-text">${brand}<small>CLOTHING</small></span></a>
         </div>
-        <a href="/" class="logo">${esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''))}<small>CLOTHING · COLOMBO</small></a>
+        <nav class="main-nav" aria-label="Main">
+          <div class="nav-drop"><button type="button" aria-haspopup="true">Women ${icon('chevron')}</button><div class="drop-menu">${womenMenu}</div></div>
+          <a href="/shop.html" class="${isActive('/shop.html')}">Shop All</a>
+          <a href="/wishlist.html" class="${isActive('/wishlist.html')}">Wishlist</a>
+          <a href="/contact.html" class="${isActive('/contact.html')}">Contact Us</a>
+        </nav>
         <div class="header-right">
-          <a class="icon-btn" href="/cart.html" data-open="cart" aria-label="Shopping bag">${icon('bag')}<span class="cart-count" data-cart-count hidden>0</span></a>
+          <button class="icon-btn" data-open="search" aria-label="Search">${icon('search')}</button>
+          <a class="icon-btn hide-mobile" href="/account.html" aria-label="My orders" title="Track my order">${icon('user')}</a>
+          <a class="icon-btn hide-mobile" href="/wishlist.html" aria-label="Wishlist" title="Wishlist">${icon('heart')}<span class="cart-count" data-wish-count hidden>0</span></a>
+          <a class="icon-btn hide-mobile" href="/compare.html" aria-label="Compare" title="Compare">${icon('compare')}<span class="cart-count" data-compare-count hidden>0</span></a>
+          <a class="icon-btn" href="/cart.html" data-open="cart" aria-label="Shopping cart">${icon('cart')}<span class="cart-count" data-cart-count hidden>0</span></a>
         </div>
       </div>
-      <nav class="main-nav wrap" aria-label="Main">${navHtml}</nav>
     </header>
     <div class="overlay" data-overlay></div>
     <aside class="drawer left" id="menu-drawer" aria-label="Menu">
       <div class="drawer-head"><h2>Menu</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
-      <div class="drawer-body mobile-nav">${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}<a href="/contact.html">Contact us</a></div>
+      <div class="drawer-body mobile-nav">${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}</div>
     </aside>
     <aside class="drawer right" id="cart-drawer" aria-label="Shopping bag">
       <div class="drawer-head"><h2>Your bag</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
@@ -171,7 +212,7 @@ async function renderLayout() {
     <footer class="site-footer">
       <div class="wrap footer-grid">
         <div>
-          <a href="/" class="logo footer-logo">${esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''))}</a>
+          <a href="/" class="logo footer-logo"><img src="/img/logo.webp" alt="" width="46" height="46"><span class="logo-text">${brand}</span></a>
           <p>${esc(cfg.tagline || '')}</p>
           <p>Ready-to-wear and made-to-measure pieces, tailored in Sri Lanka. Try our 3D fitting room to order in your exact size.</p>
           <div class="socials">${socials}</div>
@@ -301,5 +342,12 @@ export async function refreshCart() {
     return next;
   } catch { return items; }
 }
+
+document.addEventListener('click', (e) => {
+  const w = e.target.closest('[data-wish]');
+  if (w) { e.preventDefault(); const on = wishlist.toggle(+w.dataset.wish); w.setAttribute('aria-pressed', String(on)); toast(on ? 'Added to wishlist' : 'Removed from wishlist'); return; }
+  const c = e.target.closest('[data-compare]');
+  if (c) { e.preventDefault(); const on = compare.toggle(+c.dataset.compare); c.classList.toggle('compare-on', on); toast(on ? 'Added to compare (max 4)' : 'Removed from compare'); }
+});
 
 export const ready = renderLayout();

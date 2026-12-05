@@ -116,6 +116,11 @@ test('PayHere notify: forged rejected, valid marks paid once', async () => {
   assert.equal(st.status, 'paid');
   assert.equal(db.prepare('SELECT stock FROM products WHERE id = 1').get().stock, stockBefore - 2, 'stock decremented exactly once');
   assert.equal((await req(`/api/orders/${orderNo}?t=wrong`)).status, 404, 'order requires access token');
+  // Track-my-order lookup needs the matching email
+  assert.equal((await req('/api/orders/lookup', { method: 'POST', json: { orderNo, email: 'other@example.com' } })).status, 404);
+  const look = await req('/api/orders/lookup', { method: 'POST', json: { orderNo: orderNo.toLowerCase(), email: 'N@Example.com' } });
+  assert.equal(look.status, 200);
+  assert.equal((await look.json()).token, token);
 });
 
 test('Koko callback signature verification', async () => {
