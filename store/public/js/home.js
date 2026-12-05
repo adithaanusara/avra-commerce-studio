@@ -31,6 +31,13 @@ if (video) {
   if (video.readyState >= 3) shown(); else video.addEventListener('playing', shown, { once: true });
   toggle.addEventListener('click', () => { userPaused = !video.paused; if (video.paused) tryPlay(); else video.pause(); });
   // Pause while scrolled out of view or in a background tab to save battery/CPU.
+  // Fit the whole hero on screen: cap its height to the space below the header.
+  const heroEl = $('#hero');
+  const fit = () => {
+    document.documentElement.style.setProperty('--hero-top', `${Math.ceil(heroEl.getBoundingClientRect().top + scrollY)}px`);
+    heroEl.classList.toggle('boxed', video.getBoundingClientRect().width < heroEl.clientWidth - 2);
+  };
+  fit(); addEventListener('resize', fit, { passive: true }); new ResizeObserver(fit).observe($('#site-header'));
   observer = new IntersectionObserver(([e]) => { if (userPaused) return; if (e.isIntersecting) tryPlay(); else video.pause(); }, { threshold: 0.15 });
   observer.observe(video);
   document.addEventListener('visibilitychange', () => { if (userPaused) return; if (document.hidden) video.pause(); else tryPlay(); });
