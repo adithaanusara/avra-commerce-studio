@@ -1,0 +1,96 @@
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { db, getSettings } from '../lib/db.js';
+import { config } from '../lib/config.js';
+import { listProducts, getProductBySlug, publicProduct } from '../lib/products.js';
+import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
+import { HttpError, safeEqual, str } from '../lib/util.js';
+import * as payhere from '../lib/payhere.js';
+import * as koko from '../lib/koko.js';
+
+export const router = Router();
+
+export function enabledMethods() {
+  const m = [];
+  if (config.payhere.enabled) m.push('payhere');
+  if (config.koko.enabled) m.push('koko');
+  return m;
+}
+
+function paymentPayload(order) {
+  if (order.payment_method === 'payhere') return payhere.buildCheckout(order);
+  if (order.payment_method === 'koko') return koko.buildCheckout(order);
+  throw new HttpError(400, 'Unknown payment method.');
+}
+
+router.get('/config', (req, res) => {
+  const s = getSettings();
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json({
+    storeName: s.storeName, tagline: s.tagline, announcement: s.announcement,
+    shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, exchangeDays: s.exchangeDays,
+    contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address,
+    whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',
+    facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: s.hero,
+    paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,
+    districts: DISTRICTS, measurementRanges: MEASUREMENT_RANGES,
+  });
+});
+
+router.get('/categories', (req, res) => {
+  const rows = db.prepare(`SELECT c.name, c.slug, COUNT(p.id) AS count FROM categories c
+    LEFT JOIN products p ON p.category_id = c.id AND p.active = 1 GROUP BY c.id ORDER BY c.sort, c.name`).all();
+  res.set('Cache-Control', 'public, max-age=60');
+  res.json(rows);
+});
+
+router.get('/products', (req, res) => {
+  const page = Math.max(1, Math.min(1000, parseInt(req.query.page, 10) || 1));
+  const limit = Math.max(1, Math.min(48, parseInt(req.query.limit, 10) || 24));
+  const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 50) : undefined;
+  const r = listProducts({
+    category: str(req.query.category, { max: 80 }) || undefined,
+    q: str(req.query.q, { max: 80 }) || undefined,
+    sort: str(req.query.sort, { max: 20 }),
+    featured: req.query.featured === '1', sale: req.query.sale === '1', page, limit, ids,
+  });
+  res.json({ total: r.total, page: r.page, pages: r.pages, products: r.rows.map(publicProduct) });
+});
+
+router.get('/products/:slug', (req, res) => {
+  const p = getProductBySlug(req.params.slug);
+  if (!p) throw new HttpError(404, 'Product not found.');
+  const related = db.prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p
+    LEFT JOIN categories c ON c.id = p.category_id WHERE p.active = 1 AND p.id != ? AND p.category_id IS ?
+    ORDER BY RANDOM() LIMIT 4`).all(p.id, p.category_id);
+  res.json({ product: publicProduct(p), related: related.map(publicProduct) });
+});
+
+const orderLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many orders from this network. Please wait a few minutes.' } });
+
+router.post('/orders', orderLimiter, (req, res) => {
+  const order = createOrder(req.body || {}, enabledMethods());
+  res.status(201).json({
+    orderNo: order.order_no, token: order.access_token,
+    payment: paymentPayload(order),
+  });
+});
+
+function authorizedOrder(req) {
+  const o = getOrder(req.params.no);
+  if (!o || !safeEqual(String(req.query.t || req.body?.t || ''), o.access_token)) throw new HttpError(404, 'Order not found.');
+  return o;
+}
+
+router.get('/orders/:no', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(publicOrder(authorizedOrder(req)));
+});
+
+// Retry payment for an unpaid order (e.g. customer cancelled at the gateway).
+router.post('/orders/:no/pay', orderLimiter, (req, res) => {
+  const o = authorizedOrder(req);
+  if (o.payment_status === 'paid') throw new HttpError(409, 'This order is already paid.');
+  if (!enabledMethods().includes(o.payment_method)) throw new HttpError(400, 'Payment method unavailable.');
+  res.json({ payment: paymentPayload(o) });
+});

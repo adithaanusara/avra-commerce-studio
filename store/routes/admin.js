@@ -1,0 +1,379 @@
+import { Router } from 'express';
+import multer from 'multer';
+import { rateLimit } from 'express-rate-limit';
+import { db, getSettings, saveSettings, tx } from '../lib/db.js';
+import { login, setSessionCookie, clearSession, requireAdmin, verifyPassword, hashPassword, validatePasswordStrength } from '../lib/auth.js';
+import { listProducts, getProductById, publicProduct, SIZE_ORDER } from '../lib/products.js';
+import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
+import { saveProductImage, deleteImageFiles } from '../lib/images.js';
+import { parseCsv, csvCell } from '../lib/csv.js';
+import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone } from '../lib/util.js';
+
+export const router = Router();
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024, files: 12, fields: 40, fieldSize: 64 * 1024 },
+});
+const bulkUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 60 } });
+const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
+
+const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many login attempts. Try again later.' } });
+
+router.post('/login', loginLimiter, (req, res) => {
+  const { token, csrf, username } = login(req.body?.username, req.body?.password);
+  setSessionCookie(res, token);
+  res.json({ username, csrf });
+});
+
+router.use(requireAdmin);
+router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+router.post('/logout', (req, res) => { clearSession(req, res); res.json({ ok: true }); });
+router.get('/me', (req, res) => res.json({ username: req.admin.username, csrf: req.admin.csrf }));
+
+router.post('/password', (req, res) => {
+  const a = db.prepare('SELECT * FROM admins WHERE id = ?').get(req.admin.id);
+  if (!verifyPassword(String(req.body?.current || ''), a.password_hash)) throw bad('Current password is incorrect.');
+  const err = validatePasswordStrength(req.body?.next);
+  if (err) throw bad(err);
+  db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?').run(hashPassword(req.body.next), a.id);
+  db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(a.id);
+  clearSession(req, res);
+  res.json({ ok: true });
+});
+
+router.get('/stats', (req, res) => {
+  const q = (sql, ...a) => db.prepare(sql).get(...a);
+  res.json({
+    products: q('SELECT COUNT(*) n FROM products').n,
+    activeProducts: q('SELECT COUNT(*) n FROM products WHERE active = 1').n,
+    lowStock: q('SELECT COUNT(*) n FROM products WHERE active = 1 AND stock <= 2').n,
+    ordersToday: q(`SELECT COUNT(*) n FROM orders WHERE payment_status = 'paid' AND date(created_at) = date('now')`).n,
+    toProcess: q(`SELECT COUNT(*) n FROM orders WHERE status IN ('paid','processing')`).n,
+    revenue30: q(`SELECT COALESCE(SUM(total),0) s FROM orders WHERE payment_status = 'paid' AND created_at >= datetime('now','-30 days')`).s,
+    paid30: q(`SELECT COUNT(*) n FROM orders WHERE payment_status = 'paid' AND created_at >= datetime('now','-30 days')`).n,
+    recent: db.prepare(`SELECT order_no, status, payment_status, total, customer, created_at FROM orders ORDER BY id DESC LIMIT 8`).all()
+      .map((o) => ({ ...o, customer: json(o.customer, {}) })),
+  });
+});
+
+/* ---------------- Categories ---------------- */
+router.get('/categories', (req, res) => {
+  res.json(db.prepare(`SELECT c.*, COUNT(p.id) AS count FROM categories c LEFT JOIN products p ON p.category_id = c.id GROUP BY c.id ORDER BY c.sort, c.name`).all());
+});
+router.post('/categories', (req, res) => {
+  const name = str(req.body?.name, { max: 60, required: true, name: 'Category name' });
+  const sort = Number.isInteger(+req.body?.sort) ? +req.body.sort : 0;
+  let slug = slugify(name);
+  if (db.prepare('SELECT 1 FROM categories WHERE slug = ?').get(slug)) throw bad('A category with that name exists.');
+  const r = db.prepare('INSERT INTO categories (name, slug, sort) VALUES (?, ?, ?)').run(name, slug, sort);
+  res.status(201).json({ id: Number(r.lastInsertRowid) });
+});
+router.put('/categories/:id', (req, res) => {
+  const name = str(req.body?.name, { max: 60, required: true, name: 'Category name' });
+  const sort = Number.isInteger(+req.body?.sort) ? +req.body.sort : 0;
+  db.prepare('UPDATE categories SET name = ?, sort = ? WHERE id = ?').run(name, sort, int(req.params.id, { min: 1 }));
+  res.json({ ok: true });
+});
+router.delete('/categories/:id', (req, res) => {
+  db.prepare('DELETE FROM categories WHERE id = ?').run(int(req.params.id, { min: 1 }));
+  res.json({ ok: true });
+});
+
+/* ---------------- Products ---------------- */
+function adminProduct(p) {
+  return { ...publicProduct(p), stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []) };
+}
+
+router.get('/products', (req, res) => {
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const r = listProducts({ admin: true, q: str(req.query.q, { max: 80 }) || undefined, category: str(req.query.category, { max: 80 }) || undefined, sort: str(req.query.sort, { max: 20 }) || 'newest', page, limit: 30 });
+  res.json({ total: r.total, page: r.page, pages: r.pages, products: r.rows.map(adminProduct) });
+});
+
+router.get('/products/:id', (req, res) => {
+  const p = getProductById(int(req.params.id, { min: 1 }));
+  if (!p) throw new HttpError(404, 'Product not found.');
+  res.json(adminProduct(p));
+});
+
+function uniqueSlug(base, exceptId = 0) {
+  let slug = slugify(base), n = 1;
+  while (db.prepare('SELECT 1 FROM products WHERE slug = ? AND id != ?').get(slug, exceptId)) slug = `${slugify(base)}-${++n}`;
+  return slug;
+}
+
+function parseSizes(v) {
+  const arr = Array.isArray(v) ? v : String(v || '').split(/[,|]/);
+  const sizes = [...new Set(arr.map((s) => str(s, { max: 20 })).filter(Boolean))].slice(0, 15);
+  return sizes.sort((a, b) => (SIZE_ORDER.indexOf(a) + 1 || 99) - (SIZE_ORDER.indexOf(b) + 1 || 99));
+}
+
+function parseProductFields(b) {
+  const garmentType = ['dress', 'shirt', 'other'].includes(b.garmentType) ? b.garmentType : 'dress';
+  const optInt = (v, name, lo, hi) => (v === '' || v == null ? null : int(v, { min: lo, max: hi, name }));
+  const categoryId = b.categoryId ? int(b.categoryId, { min: 1, name: 'Category' }) : null;
+  if (categoryId && !db.prepare('SELECT 1 FROM categories WHERE id = ?').get(categoryId)) throw bad('Unknown category.');
+  const price = rupeesToCents(b.price, { name: 'Price' });
+  if (price < 100) throw bad('Price must be at least Rs. 1.');
+  return {
+    name: str(b.name, { max: 140, required: true, name: 'Product name' }),
+    sku: str(b.sku, { max: 40, name: 'SKU' }) || null,
+    description: str(b.description, { max: 5000, name: 'Description' }),
+    category_id: categoryId,
+    price,
+    compare_price: rupeesToCents(b.comparePrice, { name: 'Original price', allowEmpty: true }),
+    sizes: JSON.stringify(parseSizes(b.sizes)),
+    stock: int(b.stock || 0, { min: 0, max: 100000, name: 'Stock' }),
+    garment_type: garmentType,
+    garment_length: optInt(b.garmentLength, 'Garment length', 30, 180),
+    sleeve_length: optInt(b.sleeveLength, 'Sleeve length', 0, 90),
+    customizable: b.customizable === 'false' || b.customizable === false ? 0 : 1,
+    featured: b.featured === 'true' || b.featured === true ? 1 : 0,
+    active: b.active === 'false' || b.active === false ? 0 : 1,
+  };
+}
+
+function skuTaken(sku, exceptId = 0) {
+  return sku && db.prepare('SELECT 1 FROM products WHERE sku = ? AND id != ?').get(sku, exceptId);
+}
+
+async function processImages(files) {
+  const out = [];
+  for (const f of files || []) out.push(await saveProductImage(f.buffer));
+  return out;
+}
+
+function chooseTryOn(images, index) {
+  const i = Number.isInteger(+index) ? +index : 0;
+  return (images[i] || images[0])?.tryon || null;
+}
+
+router.post('/products', upload.array('images', 12), async (req, res) => {
+  const f = parseProductFields(req.body);
+  if (skuTaken(f.sku)) throw bad('That SKU is already used.');
+  const images = await processImages(req.files);
+  const slug = uniqueSlug(f.name);
+  const r = db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, images, try_on_image, garment_type, garment_length, sleeve_length, customizable, featured, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+    f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock,
+    JSON.stringify(images), chooseTryOn(images, req.body.tryOnIndex), f.garment_type, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active);
+  res.status(201).json(adminProduct(getProductById(r.lastInsertRowid)));
+});
+
+router.put('/products/:id', upload.array('images', 12), async (req, res) => {
+  const id = int(req.params.id, { min: 1 });
+  const existing = getProductById(id);
+  if (!existing) throw new HttpError(404, 'Product not found.');
+  const f = parseProductFields(req.body);
+  if (skuTaken(f.sku, id)) throw bad('That SKU is already used.');
+  // keepImages: JSON array of existing image src values, in desired order.
+  const current = json(existing.images, []);
+  const keepSrc = json(req.body.keepImages, null);
+  const kept = Array.isArray(keepSrc) ? keepSrc.map((s) => current.find((im) => im.src === s)).filter(Boolean) : current;
+  const removed = current.filter((im) => !kept.includes(im));
+  const added = await processImages(req.files);
+  const images = [...kept, ...added].slice(0, 15);
+  const slug = f.name !== existing.name ? uniqueSlug(f.name, id) : existing.slug;
+  db.prepare(`UPDATE products SET sku=?, slug=?, name=?, description=?, category_id=?, price=?, compare_price=?, sizes=?, stock=?, images=?, try_on_image=?, garment_type=?, garment_length=?, sleeve_length=?, customizable=?, featured=?, active=?, updated_at=datetime('now') WHERE id=?`).run(
+    f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, JSON.stringify(images),
+    chooseTryOn(images, req.body.tryOnIndex), f.garment_type, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, id);
+  deleteImageFiles(removed);
+  res.json(adminProduct(getProductById(id)));
+});
+
+router.patch('/products/:id', (req, res) => {
+  // Quick inline edits from the product table: stock / active / price
+  const id = int(req.params.id, { min: 1 });
+  const p = getProductById(id);
+  if (!p) throw new HttpError(404, 'Product not found.');
+  const b = req.body || {};
+  const stock = b.stock !== undefined ? int(b.stock, { min: 0, max: 100000, name: 'Stock' }) : p.stock;
+  const active = b.active !== undefined ? (b.active ? 1 : 0) : p.active;
+  const price = b.price !== undefined ? rupeesToCents(b.price) : p.price;
+  db.prepare(`UPDATE products SET stock=?, active=?, price=?, updated_at=datetime('now') WHERE id=?`).run(stock, active, price, id);
+  res.json(adminProduct(getProductById(id)));
+});
+
+router.delete('/products/:id', (req, res) => {
+  const p = getProductById(int(req.params.id, { min: 1 }));
+  if (!p) throw new HttpError(404, 'Product not found.');
+  db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
+  deleteImageFiles(json(p.images, []));
+  res.json({ ok: true });
+});
+
+// CSV import: creates or updates by SKU. Columns:
+// sku,name,category,price,compare_price,sizes,stock,description,garment_type,garment_length,sleeve_length,featured,active
+router.post('/products/import', csvUpload.single('file'), (req, res) => {
+  if (!req.file) throw bad('Choose a CSV file.');
+  const rows = parseCsv(req.file.buffer.toString('utf8'));
+  if (!rows.length) throw bad('The CSV has no rows.');
+  if (rows.length > 2000) throw bad('Import at most 2000 rows at a time.');
+  const report = { created: 0, updated: 0, errors: [] };
+  const catBySlug = (name) => {
+    if (!name) return null;
+    const slug = slugify(name);
+    let c = db.prepare('SELECT id FROM categories WHERE slug = ?').get(slug);
+    if (!c) c = { id: Number(db.prepare('INSERT INTO categories (name, slug) VALUES (?, ?)').run(name.slice(0, 60), slug).lastInsertRowid) };
+    return c.id;
+  };
+  tx(() => {
+    rows.forEach((r, i) => {
+      try {
+        const f = parseProductFields({
+          name: r.name, sku: r.sku, description: r.description, price: r.price, comparePrice: r.compare_price,
+          sizes: r.sizes, stock: r.stock || 0, garmentType: r.garment_type || 'dress', garmentLength: r.garment_length,
+          sleeveLength: r.sleeve_length, featured: /^(1|yes|true)$/i.test(r.featured || '') ? 'true' : 'false',
+          active: /^(0|no|false)$/i.test(r.active || '') ? 'false' : 'true', customizable: /^(0|no|false)$/i.test(r.customizable || '') ? 'false' : 'true',
+        });
+        f.category_id = catBySlug(str(r.category, { max: 60 }));
+        const existing = f.sku && db.prepare('SELECT id, name, slug FROM products WHERE sku = ?').get(f.sku);
+        if (existing) {
+          db.prepare(`UPDATE products SET name=?, description=?, category_id=?, price=?, compare_price=?, sizes=?, stock=?, garment_type=?, garment_length=?, sleeve_length=?, customizable=?, featured=?, active=?, updated_at=datetime('now') WHERE id=?`)
+            .run(f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, f.garment_type, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, existing.id);
+          report.updated++;
+        } else {
+          db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, garment_type, garment_length, sleeve_length, customizable, featured, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+            .run(f.sku, uniqueSlug(f.name), f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, f.garment_type, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active);
+          report.created++;
+        }
+      } catch (e) {
+        if (!(e instanceof HttpError)) throw e;
+        report.errors.push(`Row ${i + 2}: ${e.message}`);
+      }
+    });
+  });
+  res.json(report);
+});
+
+router.get('/products-export.csv', (req, res) => {
+  const rows = db.prepare(`SELECT p.*, c.name AS category FROM products p LEFT JOIN categories c ON c.id = p.category_id ORDER BY p.id`).all();
+  const cols = ['sku', 'name', 'category', 'price', 'compare_price', 'sizes', 'stock', 'description', 'garment_type', 'garment_length', 'sleeve_length', 'featured', 'active'];
+  const lines = [cols.join(',')].concat(rows.map((p) => [p.sku, p.name, p.category, p.price / 100, p.compare_price ? p.compare_price / 100 : '', json(p.sizes, []).join('|'), p.stock, p.description, p.garment_type, p.garment_length ?? '', p.sleeve_length ?? '', p.featured, p.active].map(csvCell).join(',')));
+  res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', 'attachment; filename="products.csv"').send('﻿' + lines.join('\r\n'));
+});
+
+// Bulk images: file names like "TT1023.jpg", "TT1023-2.jpg" attach to product SKU TT1023.
+router.post('/products/bulk-images', bulkUpload.array('images', 60), async (req, res) => {
+  const report = { attached: 0, errors: [] };
+  const groups = new Map();
+  for (const f of req.files || []) {
+    const base = f.originalname.replace(/\.[^.]+$/, '');
+    const m = base.match(/^(.+?)(?:[-_ ](\d{1,2}))?$/);
+    const sku = m[1].trim(), n = m[2] ? +m[2] : 1;
+    if (!groups.has(sku)) groups.set(sku, []);
+    groups.get(sku).push({ n, f });
+  }
+  for (const [sku, list] of groups) {
+    const p = db.prepare('SELECT id, images, try_on_image FROM products WHERE sku = ?').get(sku);
+    if (!p) { report.errors.push(`${sku}: no product with this SKU`); continue; }
+    list.sort((a, b) => a.n - b.n);
+    const images = json(p.images, []);
+    for (const { f } of list) {
+      try { images.push(await saveProductImage(f.buffer)); report.attached++; }
+      catch (e) { report.errors.push(`${f.originalname}: ${e.message}`); }
+    }
+    db.prepare(`UPDATE products SET images = ?, try_on_image = COALESCE(try_on_image, ?), updated_at = datetime('now') WHERE id = ?`)
+      .run(JSON.stringify(images.slice(0, 15)), images[0]?.tryon || null, p.id);
+  }
+  res.json(report);
+});
+
+/* ---------------- Orders ---------------- */
+const ORDER_STATUSES = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'failed'];
+
+router.get('/orders', (req, res) => {
+  const where = [], args = [];
+  const status = str(req.query.status, { max: 30 });
+  if (status && ORDER_STATUSES.includes(status)) { where.push('status = ?'); args.push(status); }
+  else if (req.query.status !== 'all') where.push(`status != 'pending_payment'`);
+  const q = str(req.query.q, { max: 80 });
+  if (q) { where.push('(order_no LIKE ? OR customer LIKE ?)'); args.push(`%${q}%`, `%${q}%`); }
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
+  const total = db.prepare(`SELECT COUNT(*) n FROM orders ${w}`).get(...args).n;
+  const rows = db.prepare(`SELECT * FROM orders ${w} ORDER BY id DESC LIMIT 30 OFFSET ?`).all(...args, (page - 1) * 30).map(hydrate);
+  res.json({ total, page, pages: Math.max(1, Math.ceil(total / 30)), orders: rows.map(({ access_token, ...o }) => o) });
+});
+
+function orderOr404(no) {
+  const o = getOrder(no);
+  if (!o) throw new HttpError(404, 'Order not found.');
+  return o;
+}
+
+router.get('/orders/:no', (req, res) => {
+  const { access_token, ...o } = orderOr404(req.params.no);
+  o.events = db.prepare('SELECT provider, verified, payload, created_at FROM payment_events WHERE order_no = ? ORDER BY id').all(o.order_no);
+  res.json(o);
+});
+
+router.patch('/orders/:no', (req, res) => {
+  const o = orderOr404(req.params.no);
+  const status = str(req.body?.status, { max: 30 });
+  if (!ORDER_STATUSES.includes(status)) throw bad('Invalid status.');
+  if (status === 'paid' && o.payment_status !== 'paid') throw bad('Payment status comes from the payment gateway. It cannot be set to paid manually.');
+  db.prepare(`UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(status, o.id);
+  res.json({ ok: true });
+});
+
+router.get('/orders/:no/pdf', async (req, res) => {
+  const o = orderOr404(req.params.no);
+  const buf = await invoiceFor(o);
+  res.set('Content-Type', 'application/pdf').set('Content-Disposition', `inline; filename="Order-${o.order_no}.pdf"`).send(buf);
+});
+
+router.post('/orders/:no/whatsapp', async (req, res) => {
+  const o = orderOr404(req.params.no);
+  res.json({ status: await notifyOwner(o) });
+});
+
+/* ---------------- Settings ---------------- */
+router.get('/settings', (req, res) => res.json(getSettings()));
+
+router.put('/settings', (req, res) => {
+  const b = req.body || {};
+  const patch = {};
+  for (const k of ['storeName', 'tagline', 'announcement', 'contactEmail', 'address']) if (k in b) patch[k] = str(b[k], { max: 200, name: k });
+  for (const k of ['facebook', 'instagram', 'tiktok']) if (k in b) {
+    const v = str(b[k], { max: 300, name: k });
+    if (v && !/^https:\/\//.test(v)) throw bad(`${k} link must start with https://`);
+    patch[k] = v;
+  }
+  if ('contactPhone' in b) patch.contactPhone = str(b.contactPhone, { max: 30 });
+  if ('ownerWhatsapp' in b) {
+    const v = str(b.ownerWhatsapp, { max: 20 });
+    if (v && !normalizeSriLankaPhone(v)) throw bad('Owner WhatsApp must be a Sri Lankan mobile number, e.g. 0771234567.');
+    patch.ownerWhatsapp = v ? normalizeSriLankaPhone(v) : '';
+  }
+  if ('shippingFee' in b) patch.shippingFee = int(b.shippingFee, { min: 0, max: 100000, name: 'Delivery fee' });
+  if ('freeShippingOver' in b) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, max: 10000000, name: 'Free delivery threshold' });
+  if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });
+  saveSettings(patch);
+  res.json(getSettings());
+});
+
+router.post('/settings/hero', upload.single('image'), async (req, res) => {
+  const s = getSettings();
+  const hero = Array.isArray(s.hero) ? s.hero : [];
+  if (hero.length >= 5) throw bad('Up to 5 banner slides.');
+  if (!req.file) throw bad('Choose an image.');
+  const img = await saveProductImage(req.file.buffer);
+  const link = str(req.body.link, { max: 200 });
+  if (link && !link.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
+  hero.push({ src: img.src, thumb: img.thumb, tryon: img.tryon, title: str(req.body.title, { max: 80 }), subtitle: str(req.body.subtitle, { max: 140 }), link });
+  saveSettings({ hero });
+  res.json(getSettings());
+});
+
+router.delete('/settings/hero/:index', (req, res) => {
+  const s = getSettings();
+  const i = int(req.params.index, { min: 0, max: 10 });
+  const [removed] = s.hero.splice(i, 1);
+  if (removed) deleteImageFiles([removed]);
+  saveSettings({ hero: s.hero });
+  res.json(getSettings());
+});
+

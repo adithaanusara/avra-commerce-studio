@@ -1,6 +1,6 @@
 # Avra Commerce Studio
 
-Avatar and virtual try-on prototype for a future custom ecommerce site. The current UI can be redesigned independently of its measurement, garment and rendering modules. This repository does not yet implement a production shop, customer accounts, payments or orders.
+Avatar and virtual try-on studio, plus the **Tuutoo Clothing online store** in [`store/`](store/README.md): products, admin panel, PayHere/Koko payments, WhatsApp order PDFs, and custom-size ordering through this studio (served by the store at `/studio/`). See [store/README.md](store/README.md) for setup and deployment. The sections below describe the studio module in `dist/`.
 
 See [SECURITY.md](SECURITY.md) for the current privacy boundaries and production requirements. Third-party asset licences are documented in [ASSET-SOURCES.md](ASSET-SOURCES.md).
 

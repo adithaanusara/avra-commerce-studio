@@ -1,0 +1,23 @@
+/* Shop branding over the studio's own palette */
+:root { --purple: #9b6b57; }
+.prototype-pill { display: none !important; }
+.wordmark { letter-spacing: .2em !important; font-family: 'Cormorant Garamond', Georgia, serif !important; font-weight: 600 !important; text-transform: uppercase; }
+
+/* Shop bar injected above the 3D studio */
+.tt-bridge { position: sticky; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px clamp(12px, 3vw, 28px); background: #1f1a17; color: #f4ece6; font: 400 14px/1.4 'Jost', 'DM Sans', system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0, 0, 0, .18); }
+.tt-bridge img { width: 40px; height: 52px; object-fit: cover; border-radius: 3px; }
+.tt-back { color: #f4ece6; text-decoration: none; font-size: 18px; padding: 4px 8px; border-radius: 4px; }
+.tt-back:hover { background: rgba(255, 255, 255, .1); }
+.tt-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 20px; letter-spacing: .06em; }
+.tt-info { display: flex; flex-direction: column; min-width: 0; }
+.tt-info strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.tt-info span { font-size: 12px; color: #cdbfb5; }
+.tt-kicker { font-size: 10px !important; letter-spacing: .2em; text-transform: uppercase; color: #d9a88f !important; }
+.tt-steps { display: flex; gap: 14px; flex: 1; justify-content: center; font-size: 12px; color: #cdbfb5; flex-wrap: wrap; }
+.tt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tt-btn { border: 1px solid #c58f76; background: #c58f76; color: #1f1a17; padding: 10px 16px; border-radius: 4px; font: 500 12px/1 inherit; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
+.tt-btn.ghost { background: transparent; color: #f4ece6; border-color: #8f776a; }
+.tt-btn:hover { filter: brightness(1.08); }
+.tt-note { flex-basis: 100%; margin: 0; font-size: 12px; color: #cdbfb5; }
+.tt-note.warn { color: #ffd2b8; }
+@media (max-width: 860px) { .tt-steps { display: none; } .tt-actions { width: 100%; } .tt-btn { flex: 1; } }

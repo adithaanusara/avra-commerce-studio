@@ -1,0 +1,60 @@
+<!-- title: Product — Tuutoo Clothing -->
+<!-- script: product.js -->
+<div class="wrap">
+  <div class="crumbs" id="crumbs"><a href="/">Home</a> / <a href="/shop.html">Shop</a></div>
+  <div class="pdp" id="pdp">
+    <div class="gallery">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="main-image skeleton" id="main-image"></div>
+    </div>
+    <div class="pdp-info" id="info">
+      <div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div>
+    </div>
+  </div>
+  <section class="section" id="related-section" hidden>
+    <div class="section-head"><h2>You may also like</h2></div>
+    <div class="grid" id="related"></div>
+  </section>
+</div>
+
+<dialog class="modal" id="size-chart">
+  <div class="modal-head"><h2>Size chart</h2><button class="icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="modal-body">
+    <p class="hint">Body measurements in inches (cm in brackets). Between sizes? Choose <strong>Custom size</strong> and we’ll tailor it.</p>
+    <table class="chart">
+      <thead><tr><th>Size</th><th>UK</th><th>Bust</th><th>Waist</th><th>Hips</th></tr></thead>
+      <tbody>
+        <tr><td>XS</td><td>6</td><td>32 (81)</td><td>26 (66)</td><td>35 (89)</td></tr>
+        <tr><td>S</td><td>8</td><td>34 (86)</td><td>28 (71)</td><td>37 (94)</td></tr>
+        <tr><td>M</td><td>10</td><td>36 (91)</td><td>30 (76)</td><td>39 (99)</td></tr>
+        <tr><td>L</td><td>12</td><td>38 (97)</td><td>32 (81)</td><td>41 (104)</td></tr>
+        <tr><td>XL</td><td>14</td><td>40 (102)</td><td>34 (86)</td><td>43 (109)</td></tr>
+        <tr><td>XXL</td><td>16</td><td>42 (107)</td><td>36 (91)</td><td>45 (114)</td></tr>
+        <tr><td>XXXL</td><td>18</td><td>44 (112)</td><td>38 (97)</td><td>47 (119)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</dialog>
+
+<dialog class="modal" id="measure-dialog">
+  <form method="dialog" id="measure-form" novalidate>
+    <div class="modal-head"><h2>Your measurements</h2><button class="icon-btn" type="button" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="modal-body">
+      <div class="measure-guide">
+        <svg viewBox="0 0 60 120" aria-hidden="true"><g fill="none" stroke="#9b6b57" stroke-width="1.4"><circle cx="30" cy="12" r="8"/><path d="M18 28 Q30 24 42 28 L45 52 Q45 56 43 59 L52 112 Q30 117 8 112 L17 59 Q15 56 15 52 Z"/><path d="M14 40h32M16 58h28M10 76h40" stroke-dasharray="2 2"/></g></svg>
+        <div>Measure over light clothing with a soft tape, keeping it snug but not tight. <strong>Bust</strong>: fullest part. <strong>Waist</strong>: narrowest part. <strong>Hips</strong>: fullest part of the hips. Values in <strong>centimetres</strong>.</div>
+      </div>
+      <div class="measure-grid">
+        <div class="field"><label for="m-bust">Bust (cm) *</label><input id="m-bust" name="bust" type="number" inputmode="decimal" step="0.5" min="60" max="160" required></div>
+        <div class="field"><label for="m-waist">Waist (cm) *</label><input id="m-waist" name="waist" type="number" inputmode="decimal" step="0.5" min="45" max="150" required></div>
+        <div class="field"><label for="m-hips">Hips (cm) *</label><input id="m-hips" name="hips" type="number" inputmode="decimal" step="0.5" min="65" max="170" required></div>
+        <div class="field"><label for="m-shoulder">Shoulder width (cm)</label><input id="m-shoulder" name="shoulder" type="number" inputmode="decimal" step="0.5" min="28" max="60"></div>
+        <div class="field"><label for="m-height">Height (cm)</label><input id="m-height" name="height" type="number" inputmode="decimal" step="0.5" min="120" max="230"></div>
+        <div class="field"><label for="m-length">Preferred dress length (cm)</label><input id="m-length" name="length" type="number" inputmode="decimal" step="0.5" min="40" max="170"></div>
+      </div>
+      <div class="field"><label for="m-note">Note for the tailor (optional)</label><textarea id="m-note" name="note" rows="2" maxlength="300" placeholder="e.g. a little loose at the waist"></textarea></div>
+      <p class="notice error" id="measure-error" hidden></p>
+    </div>
+    <div class="modal-foot"><button class="btn outline" type="button" data-close-dialog>Cancel</button><button class="btn" type="submit">Use these measurements</button></div>
+  </form>
+</dialog>

@@ -16,6 +16,10 @@ Do not commit credentials, environment secrets, customer photographs, customer m
 
 If a real credential is ever committed, revoke/rotate it and remove it from repository history. Adding it to `.gitignore` alone does not remove a tracked secret.
 
+## Store (store/)
+
+The store implements server-side validation and pricing, signature-verified payment callbacks (PayHere MD5 signature, Koko RSA), hosted payment pages (no card data on our server), an admin panel with scrypt password hashing, strict session cookies, CSRF tokens and lockout, a strict CSP, and re-encoded uploads. Customer orders, including custom measurements, are stored in `store/data/` (git-ignored) and sent to the owner's WhatsApp as a PDF. See store/README.md → Security summary. Store policy pages live in `store/tools/pages/` and must be reviewed by the business owner before launch.
+
 ## Before launching ecommerce
 
 Implement and verify authentication, server-side authorization and validation for any accounts/admin APIs, keep API credentials on the server, and use a payment provider's hosted/tokenized flow. Define retention, deletion, access and consent for any stored photos/measurements. Publish a privacy policy that matches the final business, hosting, analytics, payment and AI providers and actual processing practices.

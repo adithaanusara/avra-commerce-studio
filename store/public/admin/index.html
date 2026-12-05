@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin — Tuutoo Clothing</title>
+<link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Jost:wght@400;500&display=swap">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<div id="login-view" class="login" hidden>
+  <form id="login-form" class="login-card" autocomplete="on">
+    <div class="brand">TUUTOO <small>ADMIN</small></div>
+    <label>Username<input name="username" autocomplete="username" required maxlength="40"></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
+    <p class="err" id="login-error" hidden role="alert"></p>
+    <button class="btn" type="submit">Sign in</button>
+  </form>
+</div>
+
+<div id="app" class="shell" hidden>
+  <aside class="side">
+    <div class="brand">TUUTOO <small>ADMIN</small></div>
+    <nav>
+      <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
+      <a href="#/orders" data-nav="orders">Orders</a>
+      <a href="#/products" data-nav="products">Products</a>
+      <a href="#/import" data-nav="import">Bulk import</a>
+      <a href="#/categories" data-nav="categories">Categories</a>
+      <a href="#/settings" data-nav="settings">Settings</a>
+    </nav>
+    <div class="side-foot">
+      <a href="/" target="_blank" rel="noopener">View store ↗</a>
+      <span id="who"></span>
+      <button class="link" id="logout" type="button">Sign out</button>
+    </div>
+  </aside>
+  <main id="view" class="view"></main>
+</div>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="/admin/admin.js"></script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+// Integration tests: run with `npm test`. Uses a temporary data directory and
+// fake gateway credentials; no network calls are made to PayHere/Koko/WhatsApp.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-store-'));
+const { publicKey: kokoPub, privateKey: kokoPriv } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+const { publicKey: merchPub, privateKey: merchPriv } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+Object.assign(process.env, {
+  DATA_DIR: tmp, NODE_ENV: 'test', BASE_URL: 'http://localhost',
+  PAYHERE_MERCHANT_ID: '1211149', PAYHERE_MERCHANT_SECRET: 'test-secret-xyz', PAYHERE_SANDBOX: 'true',
+  KOKO_MERCHANT_ID: 'kmid', KOKO_API_KEY: 'kkey', KOKO_SANDBOX: 'true',
+  KOKO_PRIVATE_KEY: merchPriv.export({ type: 'pkcs8', format: 'pem' }),
+  KOKO_PUBLIC_KEY: kokoPub.export({ type: 'spki', format: 'pem' }),
+});
+
+const { default: app } = await import('../server.js');
+const { db } = await import('../lib/db.js');
+const { hashPassword } = await import('../lib/auth.js');
+const payhere = await import('../lib/payhere.js');
+const { parseCsv, csvCell } = await import('../lib/csv.js');
+
+let server, base;
+before(async () => {
+  await new Promise((r) => { server = app.listen(0, r); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  db.prepare("INSERT INTO categories (name, slug) VALUES ('Dresses','dresses')").run();
+  db.prepare(`INSERT INTO products (sku, slug, name, category_id, price, sizes, stock, images) VALUES ('T1','test-dress','Test Dress',1,500000,'["S","M"]',3,'[]')`).run();
+  db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images, active) VALUES ('T2','hidden','Hidden',100000,'["M"]',5,'[]',0)`).run();
+  db.prepare('INSERT INTO admins (username, password_hash) VALUES (?, ?)').run('owner', hashPassword('correct-horse-42-battery'));
+});
+after(() => { server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+const req = (p, opts = {}) => fetch(base + p, { redirect: 'manual', ...opts, headers: { ...(opts.json ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) }, body: opts.json ? JSON.stringify(opts.json) : opts.body });
+const customer = { firstName: 'Nimali', lastName: 'Perera', email: 'n@example.com', phone: '0771234567', address: '12 Galle Rd', city: 'Colombo', district: 'Colombo' };
+
+test('lists only active products', async () => {
+  const r = await (await req('/api/products')).json();
+  assert.equal(r.total, 1);
+  assert.equal(r.products[0].slug, 'test-dress');
+  assert.equal((await req('/api/products/hidden')).status, 404);
+});
+
+test('security headers are present', async () => {
+  const r = await req('/');
+  assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(r.headers.get('x-powered-by'), null);
+});
+
+test('PayHere checkout hash matches documented formula', () => {
+  const h = payhere.checkoutHash({ merchantId: '1211149', orderId: 'ItemNo12345', amount: '1000.00', currency: 'LKR', secret: 'secret' });
+  const expected = crypto.createHash('md5').update('1211149ItemNo123451000.00LKR' + crypto.createHash('md5').update('secret').digest('hex').toUpperCase()).digest('hex').toUpperCase();
+  assert.equal(h, expected);
+});
+
+test('order uses server prices, rejects bad input', async () => {
+  let r = await req('/api/orders', { method: 'POST', json: { customer: { ...customer, phone: '123' }, paymentMethod: 'payhere', items: [{ productId: 1, size: 'S', qty: 1 }] } });
+  assert.equal(r.status, 400);
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 1, size: 'XL', qty: 1 }] } });
+  assert.equal(r.status, 400, 'unknown size rejected');
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 1, size: 'S', qty: 9 }] } });
+  assert.equal(r.status, 400, 'over-stock rejected');
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 2, size: 'M', qty: 1 }] } });
+  assert.equal(r.status, 400, 'inactive product rejected');
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'cash', items: [{ productId: 1, size: 'S', qty: 1 }] } });
+  assert.equal(r.status, 400, 'unknown payment method rejected');
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 1, size: 'S', qty: 1, price: 1 }] } });
+  assert.equal(r.status, 201);
+  const o = await r.json();
+  assert.equal(o.payment.fields.amount, '5400.00', 'Rs 5000 + Rs 400 delivery, client price ignored');
+});
+
+test('cross-site POST is blocked', async () => {
+  const r = await req('/api/orders', { method: 'POST', headers: { Origin: 'https://evil.example' }, json: { customer } });
+  assert.equal(r.status, 403);
+});
+
+test('custom size measurements are validated', async () => {
+  let r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 1, qty: 1, custom: { source: '3d-avatar', measurements: { bust: 500, waist: 70, hips: 95 } } }] } });
+  assert.equal(r.status, 400);
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 1, qty: 1, custom: { source: '3d-avatar', measurements: { bust: 88, waist: 70, hips: 95, evil: '<script>' } } }] } });
+  assert.equal(r.status, 201);
+  const { orderNo } = await r.json();
+  const row = db.prepare('SELECT items FROM orders WHERE order_no = ?').get(orderNo);
+  const item = JSON.parse(row.items)[0];
+  assert.equal(item.size, 'Custom');
+  assert.deepEqual(item.custom.measurements, { bust: 88, waist: 70, hips: 95 });
+});
+
+test('PayHere notify: forged rejected, valid marks paid once', async () => {
+  const r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: 1, size: 'M', qty: 2 }] } });
+  const { orderNo, token } = await r.json();
+  const stockBefore = db.prepare('SELECT stock FROM products WHERE id = 1').get().stock;
+  const form = (o) => new URLSearchParams(o).toString();
+  const sig = (amount, status) => payhere.notifySignature({ merchantId: '1211149', orderId: orderNo, amount, currency: 'LKR', statusCode: status, secret: 'test-secret-xyz' });
+  const post = (o) => req('/api/payments/payhere/notify', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form(o) });
+
+  let res = await post({ merchant_id: '1211149', order_id: orderNo, payhere_amount: '10000.00', payhere_currency: 'LKR', status_code: '2', md5sig: 'BAD' });
+  assert.equal(res.status, 400);
+  // Valid signature but wrong amount (attacker paid less)
+  res = await post({ merchant_id: '1211149', order_id: orderNo, payhere_amount: '1.00', payhere_currency: 'LKR', status_code: '2', md5sig: sig('1.00', '2') });
+  assert.equal(res.status, 400);
+  let st = await (await req(`/api/orders/${orderNo}?t=${token}`)).json();
+  assert.equal(st.paymentStatus, 'pending');
+
+  const good = { merchant_id: '1211149', order_id: orderNo, payment_id: '320025', payhere_amount: '10000.00', payhere_currency: 'LKR', status_code: '2', md5sig: sig('10000.00', '2') };
+  assert.equal((await post(good)).status, 200);
+  assert.equal((await post(good)).status, 200);
+  st = await (await req(`/api/orders/${orderNo}?t=${token}`)).json();
+  assert.equal(st.paymentStatus, 'paid');
+  assert.equal(st.status, 'paid');
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = 1').get().stock, stockBefore - 2, 'stock decremented exactly once');
+  assert.equal((await req(`/api/orders/${orderNo}?t=wrong`)).status, 404, 'order requires access token');
+});
+
+test('Koko callback signature verification', async () => {
+  const r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'koko', items: [{ productId: 1, size: 'S', qty: 1 }] } });
+  const { orderNo, token, payment } = await r.json();
+  assert.match(payment.action, /devapi\.paykoko\.com/);
+  assert.ok(crypto.verify('sha256', Buffer.from(payment.fields.dataString), merchPub, Buffer.from(payment.fields.signature, 'base64')), 'request signed with merchant key');
+  const post = (o) => req('/api/payments/koko/notify', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(o).toString() });
+  const signature = (s) => crypto.sign('sha256', Buffer.from(s), kokoPriv).toString('base64');
+  assert.equal((await post({ orderId: orderNo, trnId: 'K1', status: 'SUCCESS', signature: signature(orderNo + 'K1FAILED') })).status, 400);
+  assert.equal((await post({ orderId: orderNo, trnId: 'K1', status: 'SUCCESS', signature: signature(orderNo + 'K1SUCCESS') })).status, 200);
+  const st = await (await req(`/api/orders/${orderNo}?t=${token}`)).json();
+  assert.equal(st.paymentStatus, 'paid');
+});
+
+test('admin: auth, CSRF and brute-force lockout', async () => {
+  assert.equal((await req('/api/admin/stats')).status, 401);
+  let r = await req('/api/admin/login', { method: 'POST', json: { username: 'owner', password: 'wrong' } });
+  assert.equal(r.status, 401);
+  r = await req('/api/admin/login', { method: 'POST', json: { username: 'owner', password: 'correct-horse-42-battery' } });
+  assert.equal(r.status, 200);
+  const { csrf } = await r.json();
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  assert.match(r.headers.get('set-cookie'), /HttpOnly/i);
+  assert.match(r.headers.get('set-cookie'), /SameSite=Strict/i);
+  assert.equal((await req('/api/admin/stats', { headers: { cookie } })).status, 200);
+  assert.equal((await req('/api/admin/categories', { method: 'POST', headers: { cookie }, json: { name: 'Tops' } })).status, 403, 'missing CSRF token');
+  assert.equal((await req('/api/admin/categories', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf }, json: { name: 'Tops' } })).status, 201);
+  // Admin cannot mark an unpaid order as paid
+  const o = db.prepare("SELECT order_no FROM orders WHERE payment_status = 'pending' LIMIT 1").get();
+  assert.equal((await req(`/api/admin/orders/${o.order_no}`, { method: 'PATCH', headers: { cookie, 'x-csrf-token': csrf }, json: { status: 'paid' } })).status, 400);
+  // PDF renders
+  const pdf = await req(`/api/admin/orders/${o.order_no}/pdf`, { headers: { cookie } });
+  assert.equal(pdf.status, 200);
+  assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+  // lockout after 5 failures
+  db.prepare('INSERT INTO admins (username, password_hash) VALUES (?, ?)').run('victim', hashPassword('another-pass-123456'));
+  for (let i = 0; i < 5; i++) await req('/api/admin/login', { method: 'POST', json: { username: 'victim', password: 'x' } });
+  r = await req('/api/admin/login', { method: 'POST', json: { username: 'victim', password: 'another-pass-123456' } });
+  assert.equal(r.status, 429);
+});
+
+test('product page injects escaped SEO meta', async () => {
+  db.prepare(`UPDATE products SET name = ? WHERE id = 1`).run('Dress "<script>alert(1)</script>"');
+  const html = await (await req('/product/test-dress')).text();
+  assert.ok(!html.includes('<script>alert(1)'));
+  assert.match(html, /application\/ld\+json/);
+});
+
+test('CSV parse + formula-injection-safe export', () => {
+  const rows = parseCsv('﻿sku,name,sizes\r\nA1,"Rose, ""Wrap"" Dress",S|M\n');
+  assert.deepEqual(rows, [{ sku: 'A1', name: 'Rose, "Wrap" Dress', sizes: 'S|M' }]);
+  assert.equal(csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
+});

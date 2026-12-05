@@ -1,0 +1,396 @@
+// Tuutoo admin panel (single page, hash routing)
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = (c) => 'Rs. ' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const date = (s) => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString('en-GB', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
+const STATUS = { pending_payment: 'Awaiting payment', paid: 'Paid — new', processing: 'Processing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', failed: 'Payment failed' };
+const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free size'];
+const MLABEL = { height: 'Height', bust: 'Bust', chest: 'Bust', waist: 'Waist', hips: 'Hips', shoulder: 'Shoulder', arm: 'Arm length', inseam: 'Inseam', length: 'Dress length', sleeve: 'Sleeve' };
+let csrf = '';
+
+function toast(msg, bad = false) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'toast show' + (bad ? ' bad' : '');
+  clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = 'toast'), 3500);
+}
+
+async function api(path, { method = 'GET', body, form } = {}) {
+  const headers = {};
+  if (method !== 'GET') headers['X-CSRF-Token'] = csrf;
+  if (body) headers['Content-Type'] = 'application/json';
+  const res = await fetch('/api/admin' + path, { method, headers, body: form || (body ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
+  if (res.status === 401) { showLogin(); throw new Error('Please sign in.'); }
+  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
+  if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
+  return data;
+}
+
+/* ---------------- Auth ---------------- */
+function showLogin() { $('#app').hidden = true; $('#login-view').hidden = false; $('[name=username]').focus(); }
+$('#login-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $('#login-error');
+  err.hidden = true;
+  try {
+    const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: f.username.value, password: f.password.value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    f.password.value = '';
+    csrf = d.csrf; start(d.username);
+  } catch (e2) { err.textContent = e2.message; err.hidden = false; }
+});
+$('#logout').addEventListener('click', async () => { await api('/logout', { method: 'POST' }).catch(() => {}); csrf = ''; showLogin(); });
+
+function start(username) {
+  $('#login-view').hidden = true; $('#app').hidden = false;
+  $('#who').textContent = username;
+  route();
+}
+
+/* ---------------- Router ---------------- */
+const view = $('#view');
+window.addEventListener('hashchange', route);
+async function route() {
+  const [, page = 'dashboard', arg] = location.hash.split('?')[0].split('/');
+  $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === page));
+  view.innerHTML = '<p class="empty">Loading…</p>';
+  try {
+    if (page === 'orders' && arg) await orderDetail(decodeURIComponent(arg));
+    else if (page === 'orders') await orders();
+    else if (page === 'products' && arg) await productForm(arg);
+    else if (page === 'products') await products();
+    else if (page === 'import') importView();
+    else if (page === 'categories') await categories();
+    else if (page === 'settings') await settings();
+    else await dashboard();
+  } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+}
+const pill = (s, label) => `<span class="pill ${esc(s)}">${esc(label || STATUS[s] || s)}</span>`;
+
+/* ---------------- Dashboard ---------------- */
+async function dashboard() {
+  const s = await api('/stats');
+  view.innerHTML = `<h1>Dashboard</h1>
+    <div class="stats">
+      <div class="stat"><b>${s.toProcess}</b><span>Orders to process</span></div>
+      <div class="stat"><b>${s.ordersToday}</b><span>Paid orders today</span></div>
+      <div class="stat"><b>${money(s.revenue30)}</b><span>Revenue, last 30 days (${s.paid30} orders)</span></div>
+      <div class="stat"><b>${s.activeProducts} / ${s.products}</b><span>Active products</span></div>
+      <div class="stat"><b>${s.lowStock}</b><span>Low stock (≤ 2)</span></div>
+    </div>
+    <div class="card"><h2>Recent orders</h2>${orderTable(s.recent)}</div>`;
+  wireOrderRows();
+}
+function orderTable(rows) {
+  if (!rows.length) return '<p class="empty">No orders yet.</p>';
+  return `<div class="table-wrap"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead><tbody>
+    ${rows.map((o) => `<tr class="click" data-order="${esc(o.order_no)}"><td><strong>${esc(o.order_no)}</strong></td><td>${date(o.created_at)}</td><td>${esc(o.customer.firstName)} ${esc(o.customer.lastName)}<br><small>${esc(o.customer.phone)}</small></td><td>${money(o.total)}</td><td>${pill(o.status)}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+function wireOrderRows() { $$('[data-order]').forEach((r) => r.addEventListener('click', () => (location.hash = `#/orders/${encodeURIComponent(r.dataset.order)}`))); }
+
+/* ---------------- Orders ---------------- */
+async function orders(page = 1) {
+  const qs = new URLSearchParams(location.hash.split('?')[1] || '');
+  const status = qs.get('status') || '', q = qs.get('q') || '';
+  const r = await api(`/orders?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&page=${page}`);
+  view.innerHTML = `<div class="head"><h1>Orders</h1></div>
+    <form class="tools" id="order-filter">
+      <select name="status"><option value="">All placed orders</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === status ? 'selected' : ''}>${v}</option>`).join('')}<option value="all" ${status === 'all' ? 'selected' : ''}>Everything incl. unpaid</option></select>
+      <input name="q" placeholder="Order no, name, phone…" value="${esc(q)}">
+      <button class="btn outline">Filter</button>
+    </form>
+    ${orderTable(r.orders)}
+    <div class="pager">${r.total} orders · page ${r.page}/${r.pages} ${r.page > 1 ? '<button class="btn small outline" id="prev">Prev</button>' : ''}${r.page < r.pages ? '<button class="btn small outline" id="next">Next</button>' : ''}</div>`;
+  wireOrderRows();
+  $('#order-filter').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; location.hash = `#/orders?status=${encodeURIComponent(f.status.value)}&q=${encodeURIComponent(f.q.value)}`; });
+  $('#prev')?.addEventListener('click', () => orders(page - 1));
+  $('#next')?.addEventListener('click', () => orders(page + 1));
+}
+
+async function orderDetail(no) {
+  const o = await api(`/orders/${encodeURIComponent(no)}`);
+  const c = o.customer;
+  view.innerHTML = `<div class="head"><h1>Order ${esc(o.order_no)}</h1>
+      <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank">Open PDF</a><button class="btn outline" id="wa">Send PDF to WhatsApp</button><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
+    <div class="form-grid">
+      <div>
+        <div class="card"><h2>Items</h2>
+          ${o.items.map((i) => `<div class="card">
+            <strong>${esc(i.name)}</strong> ${i.sku ? `<small>(${esc(i.sku)})</small>` : ''}<br>
+            Size: <b>${esc(i.size)}</b> · Qty ${i.qty} · ${money(i.price)} each = <b>${money(i.price * i.qty)}</b>
+            ${i.custom ? `<div class="measure"><b>Custom measurements (cm)</b> — ${i.custom.source === '3d-avatar' ? 'from 3D avatar, reviewed by customer' : 'entered by customer'}<br>
+              ${Object.entries(i.custom.measurements).map(([k, v]) => `${MLABEL[k] || esc(k)}: <strong>${esc(v)}</strong>`).join(' · ')}
+              ${i.custom.note ? `<br>Note: ${esc(i.custom.note)}` : ''}</div>` : ''}
+          </div>`).join('')}
+          <dl class="kv"><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd><dt>Delivery</dt><dd>${o.shipping ? money(o.shipping) : 'Free'}</dd><dt><strong>Total</strong></dt><dd><strong>${money(o.total)}</strong></dd></dl>
+        </div>
+        ${o.notes ? `<div class="card"><h2>Customer note</h2>${esc(o.notes)}</div>` : ''}
+      </div>
+      <div>
+        <div class="card"><h2>Status</h2>
+          <p>${pill(o.status)} · Payment ${pill(o.payment_status, o.payment_status)} via <strong>${esc(o.payment_method)}</strong></p>
+          ${o.payment_ref ? `<p class="hint">Gateway reference: ${esc(o.payment_ref)}</p>` : ''}
+          <label>Update order status<select id="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <p class="hint">“Paid” can only be set by the payment gateway.</p>
+          <button class="btn" id="save-status">Save status</button>
+        </div>
+        <div class="card"><h2>Customer</h2><dl class="kv">
+          <dt>Name</dt><dd>${esc(c.firstName)} ${esc(c.lastName)}</dd>
+          <dt>Phone</dt><dd><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></dd>
+          <dt>Email</dt><dd><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>
+          <dt>Address</dt><dd>${esc(c.address)}, ${esc(c.city)}${c.district ? ', ' + esc(c.district) : ''} ${esc(c.postalCode || '')}</dd>
+          <dt>Placed</dt><dd>${date(o.created_at)}</dd>
+          <dt>WhatsApp PDF</dt><dd>${esc(o.whatsapp_status || 'not sent')}</dd>
+        </dl></div>
+        <div class="card"><h2>Payment log</h2>${o.events.length ? o.events.map((e) => `<pre class="log">${esc(date(e.created_at))} · ${esc(e.provider)} · ${e.verified ? 'verified' : 'REJECTED'}\n${esc(e.payload)}</pre>`).join('') : '<p class="hint">No gateway callbacks yet.</p>'}</div>
+      </div>
+    </div>`;
+  $('#save-status').addEventListener('click', async () => {
+    try { await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body: { status: $('#status').value } }); toast('Status updated'); orderDetail(no); }
+    catch (e) { toast(e.message, true); }
+  });
+  $('#wa').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const r = await api(`/orders/${encodeURIComponent(no)}/whatsapp`, { method: 'POST' }); toast('WhatsApp: ' + r.status, !r.status.startsWith('sent')); orderDetail(no); }
+    catch (err) { toast(err.message, true); e.target.disabled = false; }
+  });
+}
+
+/* ---------------- Products ---------------- */
+let catCache = null;
+const getCats = async (force) => (catCache = !force && catCache ? catCache : await api('/categories'));
+
+async function products(page = 1, q = '', category = '') {
+  const [r, cats] = await Promise.all([api(`/products?page=${page}&q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`), getCats()]);
+  view.innerHTML = `<div class="head"><h1>Products</h1><div class="tools"><a class="btn outline" href="/api/admin/products-export.csv">Export CSV</a><a class="btn" href="#/products/new">+ Add product</a></div></div>
+    <form class="tools" id="pfilter"><input name="q" placeholder="Search name or SKU" value="${esc(q)}"><select name="category"><option value="">All categories</option>${cats.map((c) => `<option value="${esc(c.slug)}" ${c.slug === category ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select><button class="btn outline">Search</button></form>
+    ${r.products.length ? `<div class="table-wrap"><table><thead><tr><th></th><th>Product</th><th>Price (Rs.)</th><th>Stock</th><th>Visible</th><th>3D try-on</th><th></th></tr></thead><tbody>
+      ${r.products.map((p) => `<tr data-id="${p.id}">
+        <td>${p.images[0] ? `<img class="thumb" src="${esc(p.images[0].thumb)}" alt="">` : '<div class="thumb"></div>'}</td>
+        <td><a href="#/products/${p.id}"><strong>${esc(p.name)}</strong></a><br><small>${esc(p.sku || '—')} · ${esc(p.category?.name || 'No category')}</small></td>
+        <td><input class="inline" data-f="price" type="number" step="0.01" min="1" value="${p.price / 100}"></td>
+        <td><input class="inline" data-f="stock" type="number" min="0" value="${p.stock}"></td>
+        <td><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''} aria-label="Visible"></td>
+        <td>${p.tryOnImage && p.garmentType !== 'other' ? pill('on', 'Ready') : pill('off', p.customizable ? 'Measurements only' : 'Off')}</td>
+        <td><a class="btn small outline" href="#/products/${p.id}">Edit</a></td></tr>`).join('')}
+    </tbody></table></div>` : '<p class="empty">No products found.</p>'}
+    <div class="pager">${r.total} products · page ${r.page}/${r.pages} ${r.page > 1 ? '<button class="btn small outline" id="prev">Prev</button>' : ''}${r.page < r.pages ? '<button class="btn small outline" id="next">Next</button>' : ''}</div>`;
+  $('#pfilter').addEventListener('submit', (e) => { e.preventDefault(); products(1, e.target.q.value, e.target.category.value); });
+  $('#prev')?.addEventListener('click', () => products(page - 1, q, category));
+  $('#next')?.addEventListener('click', () => products(page + 1, q, category));
+  for (const input of $$('[data-f]')) input.addEventListener('change', async () => {
+    const id = input.closest('tr').dataset.id, f = input.dataset.f;
+    const value = f === 'active' ? input.checked : input.value;
+    try { await api(`/products/${id}`, { method: 'PATCH', body: { [f]: value } }); toast('Saved'); }
+    catch (e) { toast(e.message, true); }
+  });
+}
+
+async function productForm(idArg) {
+  const isNew = idArg === 'new';
+  const [p, cats] = await Promise.all([isNew ? null : api(`/products/${idArg}`), getCats(true)]);
+  const images = p ? p.rawImages.map((im) => ({ ...im, existing: true })) : [];
+  let tryOnIndex = Math.max(0, p ? images.findIndex((im) => im.tryon === p.tryOnImage) : 0);
+  const newFiles = [];
+  view.innerHTML = `<div class="head"><h1>${isNew ? 'Add product' : 'Edit product'}</h1><div class="tools">${!isNew ? `<a class="btn outline" href="/product/${esc(p.slug)}" target="_blank">View in store ↗</a><button class="btn danger" id="del" type="button">Delete</button>` : ''}</div></div>
+  <form id="pform" class="form-grid" novalidate>
+    <div>
+      <div class="card stack">
+        <label>Product name *<input name="name" required maxlength="140" value="${esc(p?.name)}"></label>
+        <div class="grid2"><label>SKU (code)<input name="sku" maxlength="40" value="${esc(p?.sku)}" placeholder="e.g. TT1023"></label>
+          <label>Category<select name="categoryId"><option value="">— none —</option>${cats.map((c) => `<option value="${c.id}" ${p?.categoryId === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label></div>
+        <label>Description<textarea name="description" rows="7" maxlength="5000">${esc(p?.description)}</textarea></label>
+        <div class="grid3"><label>Price (Rs.) *<input name="price" type="number" min="1" step="0.01" required value="${p ? p.price / 100 : ''}"></label>
+          <label>Original price (Rs.)<input name="comparePrice" type="number" min="0" step="0.01" value="${p?.comparePrice ? p.comparePrice / 100 : ''}" placeholder="for sale items"></label>
+          <label>Stock (ready-made)<input name="stock" type="number" min="0" value="${p?.stock ?? 0}"></label></div>
+        <div><label>Ready-made sizes</label><div class="sizes-pick">${SIZES.map((s) => `<label><input type="checkbox" name="size" value="${s}" ${(p ? p.sizes.includes(s) : ['S', 'M', 'L', 'XL'].includes(s)) ? 'checked' : ''}> ${s}</label>`).join('')}</div></div>
+      </div>
+      <div class="card stack"><h2>Images</h2>
+        <div class="images" id="images"></div>
+        <label>Add images (JPG/PNG/WebP, up to 12 at once)<input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple></label>
+        <p class="hint">First image is the main photo. The image marked <b>3D</b> is used in the 3D try-on — choose a clear front photo of the garment on a plain background.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card stack"><h2>Custom size &amp; 3D fitting</h2>
+        <label class="check"><input type="checkbox" name="customizable" ${p ? (p.customizable ? 'checked' : '') : 'checked'}> Offer custom (made-to-measure) size</label>
+        <label>Garment type for 3D try-on<select name="garmentType">
+          <option value="dress" ${p?.garmentType === 'dress' || !p ? 'selected' : ''}>Dress / frock</option>
+          <option value="shirt" ${p?.garmentType === 'shirt' ? 'selected' : ''}>Top / blouse / shirt</option>
+          <option value="other" ${p?.garmentType === 'other' ? 'selected' : ''}>Other (no 3D preview, measurements only)</option></select></label>
+        <div class="grid2"><label>Length, shoulder to hem (cm)<input name="garmentLength" type="number" min="30" max="180" value="${p?.garmentLength ?? ''}"></label>
+          <label>Sleeve length (cm)<input name="sleeveLength" type="number" min="0" max="90" value="${p?.sleeveLength ?? ''}"></label></div>
+      </div>
+      <div class="card stack"><h2>Visibility</h2>
+        <label class="check"><input type="checkbox" name="active" ${p ? (p.active ? 'checked' : '') : 'checked'}> Visible in store</label>
+        <label class="check"><input type="checkbox" name="featured" ${p?.featured ? 'checked' : ''}> Featured (shown first)</label>
+      </div>
+      <p class="err" id="perr" hidden></p>
+      <button class="btn" type="submit" id="psave">${isNew ? 'Create product' : 'Save changes'}</button>
+    </div>
+  </form>`;
+
+  function renderImages() {
+    const all = [...images, ...newFiles.map((f) => ({ src: f.url, file: f.file }))];
+    if (tryOnIndex >= all.length) tryOnIndex = 0;
+    $('#images').innerHTML = all.map((im, i) => `<div class="img-tile ${i === tryOnIndex ? 'tryon' : ''}"><img src="${esc(im.thumb || im.src)}" alt="">${i === tryOnIndex ? '<span class="tag">3D</span>' : ''}
+      <div class="bar"><button type="button" data-left="${i}" title="Move left">←</button><button type="button" data-try="${i}" title="Use for 3D try-on">3D</button><button type="button" data-rm="${i}" title="Remove">✕</button></div></div>`).join('') || '<p class="hint">No images yet.</p>';
+    const move = (i, j) => {
+      const nE = images.length;
+      if (i < nE && j < nE) { [images[i], images[j]] = [images[j], images[i]]; }
+      else if (i >= nE && j >= nE) { [newFiles[i - nE], newFiles[j - nE]] = [newFiles[j - nE], newFiles[i - nE]]; }
+      else return toast('New images are added after saved ones. Save first to reorder them.');
+      if (tryOnIndex === i) tryOnIndex = j; else if (tryOnIndex === j) tryOnIndex = i;
+      renderImages();
+    };
+    $$('[data-left]').forEach((b) => b.onclick = () => { const i = +b.dataset.left; if (i > 0) move(i, i - 1); });
+    $$('[data-try]').forEach((b) => b.onclick = () => { tryOnIndex = +b.dataset.try; renderImages(); });
+    $$('[data-rm]').forEach((b) => b.onclick = () => {
+      const i = +b.dataset.rm;
+      if (i < images.length) images.splice(i, 1); else { URL.revokeObjectURL(newFiles[i - images.length].url); newFiles.splice(i - images.length, 1); }
+      if (tryOnIndex === i) tryOnIndex = 0; else if (tryOnIndex > i) tryOnIndex--;
+      renderImages();
+    });
+  }
+  renderImages();
+  $('#files').addEventListener('change', (e) => {
+    for (const file of e.target.files) {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast(`${file.name}: use JPG, PNG or WebP`, true); continue; }
+      if (file.size > 10 * 1024 * 1024) { toast(`${file.name} is over 10 MB`, true); continue; }
+      newFiles.push({ file, url: URL.createObjectURL(file) });
+    }
+    e.target.value = ''; renderImages();
+  });
+
+  $('#del')?.addEventListener('click', async () => {
+    if (!confirm(`Delete "${p.name}" permanently? Past orders keep their details.`)) return;
+    try { await api(`/products/${p.id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#/products'; }
+    catch (e) { toast(e.message, true); }
+  });
+
+  $('#pform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, err = $('#perr'); err.hidden = true;
+    if (!f.name.value.trim() || !f.price.value) { err.textContent = 'Name and price are required.'; err.hidden = false; return; }
+    const fd = new FormData();
+    for (const k of ['name', 'sku', 'categoryId', 'description', 'price', 'comparePrice', 'stock', 'garmentType', 'garmentLength', 'sleeveLength']) fd.append(k, f[k].value);
+    fd.append('sizes', $$('[name=size]:checked', f).map((c) => c.value).join(','));
+    for (const k of ['customizable', 'active', 'featured']) fd.append(k, f[k].checked ? 'true' : 'false');
+    fd.append('keepImages', JSON.stringify(images.map((im) => im.src)));
+    fd.append('tryOnIndex', String(tryOnIndex));
+    for (const nf of newFiles) fd.append('images', nf.file, nf.file.name);
+    const btn = $('#psave'); btn.disabled = true; btn.textContent = newFiles.length ? 'Uploading images…' : 'Saving…';
+    try {
+      const saved = await api(isNew ? '/products' : `/products/${p.id}`, { method: isNew ? 'POST' : 'PUT', form: fd });
+      newFiles.forEach((nf) => URL.revokeObjectURL(nf.url));
+      toast('Saved');
+      if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
+    } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }
+  });
+}
+
+/* ---------------- Bulk import ---------------- */
+function importView() {
+  view.innerHTML = `<h1>Bulk import</h1>
+    <div class="card stack"><h2>1. Import products from CSV</h2>
+      <p class="hint">Columns: <code>sku,name,category,price,compare_price,sizes,stock,description,garment_type,garment_length,sleeve_length,featured,active</code>. Sizes separated by <code>|</code> (e.g. <code>S|M|L</code>). Rows with an existing SKU are updated. Tip: export the current list first and use it as a template.</p>
+      <div class="tools"><a class="btn outline" href="/api/admin/products-export.csv">Download current products CSV</a></div>
+      <label>CSV file<input type="file" id="csv" accept=".csv,text/csv"></label>
+      <button class="btn" id="do-csv">Import CSV</button>
+      <pre class="log" id="csv-out" hidden></pre>
+    </div>
+    <div class="card stack"><h2>2. Upload images by SKU</h2>
+      <p class="hint">Name files after the product SKU: <code>TT1023.jpg</code>, <code>TT1023-2.jpg</code>, <code>TT1023-3.jpg</code>. Up to 60 images per upload. Images are added in number order; the first image becomes the 3D try-on photo if none is set.</p>
+      <label>Images<input type="file" id="bulk" accept="image/jpeg,image/png,image/webp" multiple></label>
+      <button class="btn" id="do-bulk">Upload images</button>
+      <pre class="log" id="bulk-out" hidden></pre>
+    </div>
+    <div class="card"><h2>Moving products from Facebook</h2><p class="hint">Download the product photos from the Facebook page (Photos → album → download), rename each file with its SKU, list the products in the CSV, import the CSV, then upload the images here.</p></div>`;
+  $('#do-csv').addEventListener('click', async (e) => {
+    const file = $('#csv').files[0]; if (!file) return toast('Choose a CSV file', true);
+    const fd = new FormData(); fd.append('file', file);
+    e.target.disabled = true;
+    try { const r = await api('/products/import', { method: 'POST', form: fd }); const out = $('#csv-out'); out.hidden = false; out.textContent = `Created: ${r.created}\nUpdated: ${r.updated}\n${r.errors.length ? 'Problems:\n' + r.errors.join('\n') : 'No problems.'}`; catCache = null; }
+    catch (err) { toast(err.message, true); } finally { e.target.disabled = false; }
+  });
+  $('#do-bulk').addEventListener('click', async (e) => {
+    const files = [...$('#bulk').files]; if (!files.length) return toast('Choose images', true);
+    if (files.length > 60) return toast('Max 60 images per upload', true);
+    const fd = new FormData(); files.forEach((f) => fd.append('images', f, f.name));
+    e.target.disabled = true; e.target.textContent = 'Uploading…';
+    try { const r = await api('/products/bulk-images', { method: 'POST', form: fd }); const out = $('#bulk-out'); out.hidden = false; out.textContent = `Attached: ${r.attached}\n${r.errors.length ? 'Problems:\n' + r.errors.join('\n') : 'No problems.'}`; }
+    catch (err) { toast(err.message, true); } finally { e.target.disabled = false; e.target.textContent = 'Upload images'; }
+  });
+}
+
+/* ---------------- Categories ---------------- */
+async function categories() {
+  const cats = await getCats(true);
+  view.innerHTML = `<h1>Categories</h1>
+    <form class="tools card" id="cform"><input name="name" placeholder="New category name" required maxlength="60"><input name="sort" type="number" placeholder="Order" value="${cats.length}"><button class="btn">Add</button></form>
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Order</th><th>Products</th><th></th></tr></thead><tbody>
+    ${cats.map((c) => `<tr data-id="${c.id}"><td><input data-k="name" value="${esc(c.name)}" maxlength="60"></td><td><input data-k="sort" type="number" class="inline" value="${c.sort}"></td><td>${c.count}</td><td><button class="btn small outline" data-save>Save</button> <button class="btn small danger" data-del>Delete</button></td></tr>`).join('')}
+    </tbody></table></div>`;
+  $('#cform').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('/categories', { method: 'POST', body: { name: e.target.name.value, sort: +e.target.sort.value } }); toast('Added'); categories(); } catch (err) { toast(err.message, true); } });
+  for (const tr of $$('tr[data-id]')) {
+    $('[data-save]', tr).onclick = async () => { try { await api(`/categories/${tr.dataset.id}`, { method: 'PUT', body: { name: $('[data-k=name]', tr).value, sort: +$('[data-k=sort]', tr).value } }); toast('Saved'); } catch (e) { toast(e.message, true); } };
+    $('[data-del]', tr).onclick = async () => { if (!confirm('Delete this category? Products stay but lose this category.')) return; try { await api(`/categories/${tr.dataset.id}`, { method: 'DELETE' }); categories(); } catch (e) { toast(e.message, true); } };
+  }
+}
+
+/* ---------------- Settings ---------------- */
+async function settings() {
+  const s = await api('/settings');
+  const f = (k, label, type = 'text', hint = '') => `<label>${label}<input name="${k}" type="${type}" value="${esc(s[k])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
+  view.innerHTML = `<h1>Settings</h1>
+  <form id="sform" class="form-grid">
+    <div>
+      <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}${f('announcement', 'Announcement bar text')}</div>
+      <div class="card stack"><h2>Orders &amp; WhatsApp</h2>
+        ${f('ownerWhatsapp', 'Owner WhatsApp number (receives order PDFs)', 'tel', 'Sri Lankan mobile, e.g. 0771234567. Also shown as the chat button on the site.')}
+        <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
+      </div>
+      <div class="card stack"><h2>Contact &amp; social</h2>
+        <div class="grid2">${f('contactPhone', 'Phone')}${f('contactEmail', 'Email', 'email')}</div>${f('address', 'Address')}
+        ${f('facebook', 'Facebook URL', 'url')}${f('instagram', 'Instagram URL', 'url')}${f('tiktok', 'TikTok URL', 'url')}
+      </div>
+      <button class="btn">Save settings</button>
+    </div>
+    <div>
+      <div class="card stack"><h2>Homepage banners</h2>
+        <div class="hero-list">${(s.hero || []).map((h, i) => `<figure><img src="${esc(h.thumb || h.src)}" alt=""><figcaption><span>${esc(h.title || 'Untitled')}</span><button type="button" class="btn small danger" data-hero-del="${i}">Remove</button></figcaption></figure>`).join('') || '<p class="hint">No banners — a default design is shown.</p>'}</div>
+        <label>Image (wide, at least 1600px)<input type="file" id="hero-file" accept="image/jpeg,image/png,image/webp"></label>
+        <div class="grid2"><label>Title<input id="hero-title" maxlength="80"></label><label>Subtitle<input id="hero-sub" maxlength="140"></label></div>
+        <label>Link<input id="hero-link" placeholder="/shop.html?category=dresses" maxlength="200"></label>
+        <button type="button" class="btn outline" id="hero-add">Add banner</button>
+      </div>
+      <div class="card stack"><h2>Change password</h2>
+        <label>Current password<input type="password" id="pw-cur" autocomplete="current-password"></label>
+        <label>New password (12+ chars, letters &amp; numbers)<input type="password" id="pw-new" autocomplete="new-password"></label>
+        <button type="button" class="btn outline" id="pw-save">Change password</button>
+      </div>
+    </div>
+  </form>`;
+  $('#sform').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target));
+    try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
+  });
+  $('#hero-add').addEventListener('click', async () => {
+    const file = $('#hero-file').files[0]; if (!file) return toast('Choose an image', true);
+    const fd = new FormData(); fd.append('image', file); fd.append('title', $('#hero-title').value); fd.append('subtitle', $('#hero-sub').value); fd.append('link', $('#hero-link').value);
+    try { await api('/settings/hero', { method: 'POST', form: fd }); toast('Banner added'); settings(); } catch (err) { toast(err.message, true); }
+  });
+  $$('[data-hero-del]').forEach((b) => b.addEventListener('click', async () => { try { await api(`/settings/hero/${b.dataset.heroDel}`, { method: 'DELETE' }); settings(); } catch (err) { toast(err.message, true); } }));
+  $('#pw-save').addEventListener('click', async () => {
+    try { await api('/password', { method: 'POST', body: { current: $('#pw-cur').value, next: $('#pw-new').value } }); toast('Password changed. Please sign in again.'); showLogin(); }
+    catch (err) { toast(err.message, true); }
+  });
+}
+
+/* ---------------- Boot ---------------- */
+fetch('/api/admin/me', { credentials: 'same-origin' }).then(async (r) => {
+  if (!r.ok) return showLogin();
+  const d = await r.json(); csrf = d.csrf; start(d.username);
+}).catch(showLogin);

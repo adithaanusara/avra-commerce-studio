@@ -24,3 +24,6 @@ __pycache__/
 *.log
 .vscode/
 .idea/
+
+# Store runtime data (database, customer orders, uploads, invoices)
+store/data/

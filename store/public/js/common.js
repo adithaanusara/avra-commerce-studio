@@ -1,0 +1,305 @@
+// Shared storefront code: header/footer, cart, helpers.
+export const $ = (s, el = document) => el.querySelector(s);
+export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const money = (cents) => 'Rs. ' + (cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export const ICONS = {
+  search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  bag: '<path d="M5 8h14l-1 13H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  menu: '<path d="M3 7h18M3 12h18M3 17h18"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  truck: '<path d="M3 6h11v10H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  shield: '<path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6Z"/><path d="m8 12 3 3 5-6"/>',
+  ruler: '<path d="M3 17 17 3l4 4L7 21Z"/><path d="m7 13 2 2m1-5 2 2m1-5 2 2"/>',
+  cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  spark: '<path d="m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7Z"/>',
+};
+export const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+const SOCIAL = {
+  facebook: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8V6.5c0-.8.2-1.3 1.4-1.3H17V2.1C16.6 2 15.5 2 14.3 2 11.8 2 10 3.5 10 6.3V8H7.5v3.4H10V22h4V11.4h2.7l.4-3.4Z"/></svg>',
+  instagram: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10Zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4ZM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM12 2c-2.7 0-3 0-4.1.1C4.3 2.2 2.2 4.3 2.1 7.9 2 9 2 9.3 2 12s0 3 .1 4.1c.1 3.6 2.2 5.7 5.8 5.8 1.1.1 1.4.1 4.1.1s3 0 4.1-.1c3.6-.1 5.7-2.2 5.8-5.8.1-1.1.1-1.4.1-4.1s0-3-.1-4.1c-.1-3.6-2.2-5.7-5.8-5.8C15 2 14.7 2 12 2Z"/></svg>',
+  tiktok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.2v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.6a5.9 5.9 0 1 0 5 5.8V9.1a7.4 7.4 0 0 0 4.3 1.4V7.3a4.3 4.3 0 0 1-3.2-1.5Z"/></svg>',
+  whatsapp: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.7-1.4 1.3-2 1.4-.5.1-1.1.1-1.8-.1a16 16 0 0 1-1.6-.6c-2.9-1.2-4.7-4.1-4.9-4.3-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .7.5l1 2.4c.1.2.1.4 0 .6l-.3.5-.5.5c-.1.2-.3.3-.1.6.2.3.7 1.2 1.6 2 1.1.9 2 1.2 2.3 1.4.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2.3 1.1c.3.2.5.2.6.4.1.1.1.7-.1 1.3Z"/></svg>',
+};
+
+/* ---------------- API ---------------- */
+export async function api(path, opts = {}) {
+  const res = await fetch('/api' + path, {
+    ...opts,
+    headers: { ...(opts.body && !(opts.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}), ...(opts.headers || {}) },
+    body: opts.body && !(opts.body instanceof FormData) && typeof opts.body !== 'string' ? JSON.stringify(opts.body) : opts.body,
+    credentials: 'same-origin',
+  });
+  const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
+  if (!res.ok) throw new Error(data?.error || `Request failed (${res.status})`);
+  return data;
+}
+
+let configPromise;
+export const getConfig = () => (configPromise ||= api('/config').catch(() => ({ storeName: 'Tuutoo Clothing', paymentMethods: [], hero: [], districts: [] })));
+
+/* ---------------- Cart (localStorage) ---------------- */
+const CART_KEY = 'tt-cart-v1';
+const safeStorage = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+};
+export const cart = {
+  items() {
+    try { const a = JSON.parse(safeStorage.get(CART_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
+  },
+  save(items) { safeStorage.set(CART_KEY, JSON.stringify(items)); renderCartCount(); document.dispatchEvent(new CustomEvent('cart:change')); },
+  key(i) { return `${i.productId}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`; },
+  add(item) {
+    const items = cart.items();
+    const k = cart.key(item);
+    const found = items.find((i) => cart.key(i) === k);
+    if (found) found.qty = Math.min(20, found.qty + item.qty);
+    else items.push({ ...item, id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()) });
+    cart.save(items);
+  },
+  update(id, qty) { cart.save(cart.items().map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))); },
+  remove(id) { cart.save(cart.items().filter((i) => i.id !== id)); },
+  clear() { cart.save([]); },
+  count() { return cart.items().reduce((a, i) => a + i.qty, 0); },
+  subtotal() { return cart.items().reduce((a, i) => a + i.price * i.qty, 0); },
+};
+
+function renderCartCount() {
+  const n = cart.count();
+  for (const el of $$('[data-cart-count]')) { el.textContent = n; el.hidden = n === 0; }
+}
+
+/* ---------------- Toast ---------------- */
+let toastTimer;
+export function toast(msg) {
+  let t = $('#toast');
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ---------------- Product card ---------------- */
+export function bnplLine(price, cfg) {
+  if (!cfg?.paymentMethods?.includes('koko')) return '';
+  return `<div class="bnpl">or 3 × <b>${money(Math.ceil(price / 3))}</b> with Koko</div>`;
+}
+
+export function priceHtml(p) {
+  return `<div class="price ${p.comparePrice ? 'on-sale' : ''}"><span class="now">${money(p.price)}</span>${p.comparePrice ? `<span class="was">${money(p.comparePrice)}</span>` : ''}</div>`;
+}
+
+export function productCard(p, cfg) {
+  const img = p.images[0], alt = p.images[1];
+  const off = p.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
+  return `<article class="card">
+    <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}">
+      ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
+      ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
+      ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">-${off}%</span>` : ''}
+      ${p.customizable ? '<span class="badge custom">Custom fit</span>' : ''}
+      <span class="card-quick"><span class="btn">View options</span></span>
+    </a>
+    <div class="card-body">
+      ${p.category ? `<div class="card-cat">${esc(p.category.name)}</div>` : ''}
+      <h3 class="card-title"><a href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a></h3>
+      ${priceHtml(p)}
+      ${bnplLine(p.price, cfg)}
+    </div>
+  </article>`;
+}
+
+export function skeletonCards(n = 8) {
+  return Array.from({ length: n }, () => `<div class="card"><div class="card-media skeleton"></div><div class="card-body"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>`).join('');
+}
+
+/* ---------------- Layout ---------------- */
+async function renderLayout() {
+  const cfg = await getConfig();
+  const cats = await api('/categories').catch(() => []);
+  const here = location.pathname + location.search;
+  const navCats = cats.filter((c) => c.count > 0 || cats.length <= 8).slice(0, 7);
+  const links = [
+    ['/shop.html', 'Shop all'],
+    ...navCats.map((c) => [`/shop.html?category=${encodeURIComponent(c.slug)}`, c.name]),
+    ['/fitting-room.html', '3D Fitting Room'],
+  ];
+  const navHtml = links.map(([href, label]) => `<a href="${href}" class="${here === href ? 'active' : ''} ${/sale/i.test(label) ? 'sale-link' : ''}">${esc(label)}</a>`).join('');
+
+  const header = $('#site-header');
+  if (header) {
+    header.outerHTML = `
+    ${cfg.announcement ? `<div class="announce">${esc(cfg.announcement)}</div>` : ''}
+    <header class="site-header">
+      <div class="wrap header-row">
+        <div class="header-left">
+          <button class="icon-btn menu-toggle" data-open="menu" aria-label="Open menu">${icon('menu')}</button>
+          <button class="icon-btn" data-open="search" aria-label="Search">${icon('search')}</button>
+        </div>
+        <a href="/" class="logo">${esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''))}<small>CLOTHING · COLOMBO</small></a>
+        <div class="header-right">
+          <a class="icon-btn" href="/cart.html" data-open="cart" aria-label="Shopping bag">${icon('bag')}<span class="cart-count" data-cart-count hidden>0</span></a>
+        </div>
+      </div>
+      <nav class="main-nav wrap" aria-label="Main">${navHtml}</nav>
+    </header>
+    <div class="overlay" data-overlay></div>
+    <aside class="drawer left" id="menu-drawer" aria-label="Menu">
+      <div class="drawer-head"><h2>Menu</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
+      <div class="drawer-body mobile-nav">${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}<a href="/contact.html">Contact us</a></div>
+    </aside>
+    <aside class="drawer right" id="cart-drawer" aria-label="Shopping bag">
+      <div class="drawer-head"><h2>Your bag</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
+      <div class="drawer-body" id="mini-cart"></div>
+      <div class="drawer-foot" id="mini-cart-foot"></div>
+    </aside>
+    <div class="search-panel" id="search-panel" role="dialog" aria-label="Search">
+      <form action="/shop.html" role="search"><input name="q" type="search" placeholder="Search dresses, tops, skirts…" aria-label="Search products" maxlength="80"><button class="btn" type="submit">Search</button><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></form>
+    </div>`;
+  }
+
+  const footer = $('#site-footer');
+  if (footer) {
+    const socials = ['facebook', 'instagram', 'tiktok'].filter((k) => cfg[k]).map((k) => `<a href="${esc(cfg[k])}" target="_blank" rel="noopener noreferrer" aria-label="${k}">${SOCIAL[k]}</a>`).join('');
+    footer.outerHTML = `
+    <footer class="site-footer">
+      <div class="wrap footer-grid">
+        <div>
+          <a href="/" class="logo footer-logo">${esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''))}</a>
+          <p>${esc(cfg.tagline || '')}</p>
+          <p>Ready-to-wear and made-to-measure pieces, tailored in Sri Lanka. Try our 3D fitting room to order in your exact size.</p>
+          <div class="socials">${socials}</div>
+        </div>
+        <div><h4>Shop</h4><ul>
+          <li><a href="/shop.html">Shop all</a></li>
+          <li><a href="/shop.html?sort=newest">New arrivals</a></li>
+          <li><a href="/shop.html?sale=1">Sale</a></li>
+          <li><a href="/fitting-room.html">3D fitting room</a></li>
+          <li><a href="/size-guide.html">Size guide</a></li>
+        </ul></div>
+        <div><h4>Help</h4><ul>
+          <li><a href="/contact.html">Contact us</a></li>
+          <li><a href="/shipping-returns.html">Delivery &amp; exchanges</a></li>
+          <li><a href="/privacy.html">Privacy policy</a></li>
+          <li><a href="/terms.html">Terms &amp; conditions</a></li>
+          <li><a href="/refund.html">Refund policy</a></li>
+        </ul></div>
+        <div><h4>Contact</h4><ul>
+          ${cfg.address ? `<li>${esc(cfg.address)}</li>` : ''}
+          ${cfg.contactPhone ? `<li><a href="tel:${esc(cfg.contactPhone.replace(/\s/g, ''))}">${esc(cfg.contactPhone)}</a></li>` : ''}
+          ${cfg.contactEmail ? `<li><a href="mailto:${esc(cfg.contactEmail)}">${esc(cfg.contactEmail)}</a></li>` : ''}
+        </ul>
+          <h4 class="pay-title">Secure payments</h4>
+          <div class="pay-logos"><span>VISA</span><span>Mastercard</span><span>AMEX</span>${cfg.paymentMethods?.includes('payhere') ? '<span>PayHere</span>' : ''}${cfg.paymentMethods?.includes('koko') ? '<span>Koko</span>' : ''}</div>
+        </div>
+      </div>
+      <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. All rights reserved.</span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
+    </footer>
+    ${cfg.whatsapp ? `<a class="wa-float" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">${SOCIAL.whatsapp}</a>` : ''}`;
+  }
+
+  wireDrawers();
+  renderCartCount();
+  return cfg;
+}
+
+function wireDrawers() {
+  const overlay = $('[data-overlay]');
+  const panels = { menu: $('#menu-drawer'), cart: $('#cart-drawer'), search: $('#search-panel') };
+  const closeAll = () => { Object.values(panels).forEach((p) => p?.classList.remove('open')); overlay?.classList.remove('open'); document.body.style.overflow = ''; };
+  const open = (name) => {
+    closeAll();
+    panels[name]?.classList.add('open'); overlay?.classList.add('open');
+    if (name !== 'search') document.body.style.overflow = 'hidden';
+    if (name === 'search') setTimeout(() => $('#search-panel input')?.focus(), 50);
+    if (name === 'cart') renderMiniCart();
+  };
+  for (const b of $$('[data-open]')) b.addEventListener('click', (e) => {
+    if (b.dataset.open === 'cart' && location.pathname.startsWith('/cart')) return;
+    if (b.dataset.open === 'cart' && location.pathname.startsWith('/checkout')) return;
+    e.preventDefault(); open(b.dataset.open);
+  });
+  for (const b of $$('[data-close]')) b.addEventListener('click', closeAll);
+  overlay?.addEventListener('click', closeAll);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+  document.addEventListener('cart:open', () => open('cart'));
+  document.addEventListener('cart:change', () => { if (panels.cart?.classList.contains('open')) renderMiniCart(); });
+}
+
+export async function renderMiniCart() {
+  const body = $('#mini-cart'), foot = $('#mini-cart-foot');
+  if (!body) return;
+  const cfg = await getConfig();
+  const items = cart.items();
+  if (!items.length) {
+    body.innerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn outline" href="/shop.html">Continue shopping</a></div>`;
+    foot.innerHTML = '';
+    return;
+  }
+  body.innerHTML = items.map(cartLineHtml).join('');
+  wireCartLines(body);
+  const sub = cart.subtotal();
+  foot.innerHTML = `${shipProgress(sub, cfg)}<div class="totals"><div><span>Subtotal</span><strong>${money(sub)}</strong></div></div>
+    <a class="btn block" href="/checkout.html">Checkout</a><a class="btn outline block" href="/cart.html">View bag</a>`;
+}
+
+export function shipProgress(sub, cfg) {
+  const over = (cfg.freeShippingOver || 0) * 100;
+  if (!over) return '';
+  const left = over - sub;
+  const pct = Math.min(100, (sub / over) * 100);
+  return `<div class="ship-progress">${left > 0 ? `Add <strong>${money(left)}</strong> more for free delivery` : 'You’ve unlocked <strong>free delivery</strong>'}<div class="bar"><i data-w="${pct}"></i></div></div>`;
+}
+export function applyBars(root = document) { for (const i of $$('.bar i[data-w]', root)) i.style.width = i.dataset.w + '%'; }
+
+export function cartLineHtml(i) {
+  const m = i.custom?.measurements;
+  return `<div class="cart-line" data-id="${esc(i.id)}">
+    <a href="/product/${encodeURIComponent(i.slug)}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
+    <div>
+      <a class="name" href="/product/${encodeURIComponent(i.slug)}">${esc(i.name)}</a>
+      <div class="meta">Size: ${esc(i.size)}${i.custom ? `<span class="tag">${i.custom.source === '3d-avatar' ? '3D fit' : 'Custom'}</span>` : ''}</div>
+      ${m ? `<div class="meta">${Object.entries(m).filter(([k]) => ['bust', 'chest', 'waist', 'hips'].includes(k)).map(([k, v]) => `${k === 'chest' ? 'bust' : k} ${esc(v)}`).join(' · ')} cm</div>` : ''}
+      <div class="controls">
+        <div class="qty"><button type="button" data-dec aria-label="Decrease">−</button><input type="number" min="1" max="20" value="${i.qty}" aria-label="Quantity"><button type="button" data-inc aria-label="Increase">+</button></div>
+        <button class="link-btn" data-remove type="button">Remove</button>
+      </div>
+    </div>
+    <strong>${money(i.price * i.qty)}</strong>
+  </div>`;
+}
+
+export function wireCartLines(root) {
+  for (const line of $$('.cart-line', root)) {
+    const id = line.dataset.id, input = $('input', line);
+    $('[data-dec]', line).onclick = () => cart.update(id, +input.value - 1);
+    $('[data-inc]', line).onclick = () => cart.update(id, +input.value + 1);
+    input.onchange = () => cart.update(id, +input.value || 1);
+    $('[data-remove]', line).onclick = () => cart.remove(id);
+  }
+}
+
+/** Refresh cart prices/availability from the server (prices can change). */
+export async function refreshCart() {
+  const items = cart.items();
+  if (!items.length) return items;
+  const ids = [...new Set(items.map((i) => i.productId))].join(',');
+  try {
+    const { products } = await api(`/products?ids=${ids}&limit=48`);
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const next = items.filter((i) => byId.has(i.productId)).map((i) => {
+      const p = byId.get(i.productId);
+      return { ...i, price: p.price, name: p.name, slug: p.slug, image: p.images[0]?.thumb || i.image };
+    });
+    if (JSON.stringify(next) !== JSON.stringify(items)) cart.save(next);
+    return next;
+  } catch { return items; }
+}
+
+export const ready = renderLayout();
