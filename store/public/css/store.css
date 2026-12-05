@@ -34,7 +34,18 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .eyebrow { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
 
 /* ---------- Announcement + header (logo left · nav centre · icons right) ---------- */
-.announce { background: #0b0b0b; color: #fff; font-size: 14px; letter-spacing: .02em; text-align: center; padding: 10px 16px; text-transform: uppercase; font-weight: 500; }
+.announce { background: #0b0b0b; color: #fff; font-size: 14px; letter-spacing: .04em; text-transform: uppercase; font-weight: 500; overflow: hidden; white-space: nowrap; padding: 10px 0; position: relative; }
+.announce-track { display: inline-flex; width: max-content; animation: announce-ltr 45s linear infinite; will-change: transform; }
+.announce:hover .announce-track { animation-play-state: paused; }
+.announce-group { display: inline-flex; align-items: center; }
+.announce-group span { padding: 0 28px; }
+.announce-group i { font-style: normal; color: var(--brand); font-size: 11px; }
+/* left → right: start shifted left by half the track (2 of 4 copies), slide to 0 */
+@keyframes announce-ltr { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .announce-track { animation: none; justify-content: center; width: 100%; }
+  .announce-group:not(:first-child) { display: none; }
+}
 .site-header { position: sticky; top: 0; z-index: 40; background: #fff; border-bottom: 1px solid var(--line); }
 .header-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 90px; gap: 16px; }
 .logo { display: inline-flex; align-items: center; gap: 12px; line-height: 1; justify-self: start; }

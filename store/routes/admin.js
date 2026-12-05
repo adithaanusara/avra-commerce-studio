@@ -336,7 +336,8 @@ router.get('/settings', (req, res) => res.json(getSettings()));
 router.put('/settings', (req, res) => {
   const b = req.body || {};
   const patch = {};
-  for (const k of ['storeName', 'tagline', 'announcement', 'contactEmail', 'address']) if (k in b) patch[k] = str(b[k], { max: 200, name: k });
+  for (const k of ['storeName', 'tagline', 'contactEmail', 'address']) if (k in b) patch[k] = str(b[k], { max: 200, name: k });
+  if ('announcement' in b) patch.announcement = str(b.announcement, { max: 600, name: 'Announcement' });
   for (const k of ['facebook', 'instagram', 'tiktok']) if (k in b) {
     const v = str(b[k], { max: 300, name: k });
     if (v && !/^https:\/\//.test(v)) throw bad(`${k} link must start with https://`);

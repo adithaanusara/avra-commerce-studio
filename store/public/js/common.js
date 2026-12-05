@@ -144,6 +144,18 @@ export function skeletonCards(n = 8) {
   return Array.from({ length: n }, () => `<div class="card"><div class="card-media skeleton"></div><div class="card-body"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>`).join('');
 }
 
+/* ---------------- Announcement marquee ---------------- */
+// Messages scroll left → right. The track holds the list twice so the loop is seamless.
+function announceBar(text) {
+  const msgs = String(text || '').split('|').map((m) => m.trim()).filter(Boolean);
+  if (!msgs.length) return '';
+  const group = `<span class="announce-group">${msgs.map((m) => `<span>${esc(m)}</span><i aria-hidden="true">✦</i>`).join('')}</span>`;
+  return `<div class="announce" role="region" aria-label="Store announcements">
+    <span class="sr-only">${esc(msgs.join('. '))}</span>
+    <div class="announce-track" aria-hidden="true">${group.repeat(4)}</div>
+  </div>`;
+}
+
 /* ---------------- Layout ---------------- */
 async function renderLayout() {
   const cfg = await getConfig();
@@ -168,7 +180,7 @@ async function renderLayout() {
   const header = $('#site-header');
   if (header) {
     header.outerHTML = `
-    ${cfg.announcement ? `<div class="announce">${esc(cfg.announcement)}</div>` : ''}
+    ${announceBar(cfg.announcement)}
     <header class="site-header">
       <div class="wrap header-row">
         <div class="header-left">

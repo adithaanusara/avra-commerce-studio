@@ -346,7 +346,7 @@ async function settings() {
   view.innerHTML = `<h1>Settings</h1>
   <form id="sform" class="form-grid">
     <div>
-      <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}${f('announcement', 'Announcement bar text')}</div>
+      <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}${f('announcement', 'Announcement bar messages', 'text', 'Scrolls left to right. Separate messages with | (e.g. FREE SHIPPING OVER 10000LKR | NEW ARRIVALS EVERY WEEK)')}</div>
       <div class="card stack"><h2>Orders &amp; WhatsApp</h2>
         ${f('ownerWhatsapp', 'Owner WhatsApp number (receives order PDFs)', 'tel', 'Sri Lankan mobile, e.g. 0771234567. Also shown as the chat button on the site.')}
         <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
