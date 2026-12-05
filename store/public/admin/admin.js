@@ -360,7 +360,6 @@ async function settings() {
     <div>
       <div class="card stack"><h2>Homepage top banner</h2>
         <label>Show<select name="heroMode"><option value="video" ${s.heroMode !== 'images' ? 'selected' : ''}>Video</option><option value="images" ${s.heroMode === 'images' ? 'selected' : ''}>Image slides (below)</option></select></label>
-        ${f('heroLink', 'Video “Shop now” button link', 'text', 'Site path, e.g. /shop.html or /shop.html?category=dresses')}
         <p class="hint">To replace the video, send the new file to your developer — it is compressed into fast-loading versions (store/public/media). Click “Save settings” after changing these.</p>
       </div>
       <div class="card stack"><h2>Homepage image slides</h2>

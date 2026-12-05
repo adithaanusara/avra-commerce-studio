@@ -387,20 +387,27 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .wish-actions { display: flex; gap: 8px; margin-top: 8px; }
 .lookup { max-width: 460px; margin: 0 auto 60px; }
 /* ---------- Hero video ---------- */
-.hero.hero-video { height: auto; min-height: 0; aspect-ratio: 16 / 9; max-height: calc(100vh - 128px); width: 100%; background: #dfe3e6 url('/media/hero-poster.webp') center / cover no-repeat; }
-.hero-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .6s ease; }
+/* The whole 16:9 frame is always visible (no cropping of the video's captions).
+   Height is capped; on wide screens the sides are filled with a soft blurred copy of the poster. */
+.hero.hero-video { width: 100%; height: min(56.25vw, 62vh); min-height: 0; background: #d9dde0; isolation: isolate; }
+.hero.hero-video::before { content: ''; position: absolute; inset: -40px; background: url('/media/hero-poster.webp') center / cover no-repeat; filter: blur(28px) saturate(1.05); opacity: .85; z-index: -1; }
+.hero-video video { position: absolute; inset: 0; margin: auto; height: 100%; width: auto; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; opacity: 0; transition: opacity .6s ease;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%); }
+@media (max-width: 700px) { .hero-video video { -webkit-mask-image: none; mask-image: none; } }
 .hero-video video.ready { opacity: 1; }
-/* Bottom-right corner: the video's own captions sit top-left, bottom-left and lower centre */
-.hero-cta { position: absolute; right: calc(var(--gutter) + 52px); bottom: clamp(16px, 2.6vw, 36px); z-index: 2; box-shadow: 0 6px 24px rgba(0,0,0,.18); }
-.hero-toggle { position: absolute; right: var(--gutter); bottom: calc(clamp(16px, 2.6vw, 36px) + 4px); z-index: 2; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; }
-.hero-toggle svg { width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 2.2; }
-.hero-toggle .i-play { display: none; fill: #fff; }
-.hero-toggle.paused .i-play { display: block; } .hero-toggle.paused .i-pause { display: none; }
+.hero-controls { position: absolute; right: var(--gutter); bottom: clamp(14px, 2vw, 28px); z-index: 2; display: flex; gap: 10px; }
+.hero-ctrl { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.5); backdrop-filter: blur(6px); display: grid; place-items: center; transition: background .2s, transform .2s; }
+.hero-ctrl:hover { background: rgba(0,0,0,.72); transform: scale(1.06); }
+.hero-ctrl svg { width: 19px; height: 19px; stroke: #fff; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.hero-ctrl .i-play { display: none; fill: #fff; }
+.hero-ctrl.paused .i-play { display: block; } .hero-ctrl.paused .i-pause { display: none; }
+.hero-ctrl .spk { fill: #fff; }
+.hero-ctrl .i-on { display: none; }
+.hero-ctrl.on .i-on { display: block; } .hero-ctrl.on .i-off { display: none; }
 @media (max-width: 700px) {
-  /* Phones: keep the video clear and put the button in a strip right under it */
-  .hero.hero-video { max-height: none; overflow: visible; margin-bottom: 48px; }
-  .btn.hero-cta { top: 100%; bottom: auto; left: 0; right: 0; width: 100%; min-height: 48px; background: #0b0b0b; color: #fff; border-color: #0b0b0b; box-shadow: none; }
-  .hero-toggle { width: 30px; height: 30px; right: 10px; bottom: 10px; }
+  .hero.hero-video { height: 56.25vw; }
+  .hero-controls { right: 10px; bottom: 10px; gap: 8px; }
+  .hero-ctrl { width: 34px; height: 34px; } .hero-ctrl svg { width: 15px; height: 15px; }
 }
 .gallery.single { grid-template-columns: 1fr; }
 .gallery.single .thumbs { display: none; }
