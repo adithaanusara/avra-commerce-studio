@@ -81,6 +81,7 @@ const tuutoo = [
   ['TT-005', 'Navy Lotus Line-Art Shirt Dress', 'Dresses', 5450, ['tt-lotus-1', 'tt-lotus-2'], 'dress', 105, 45, 'Navy shirt dress with wooden buttons, a lotus line-art pocket and a framed lotus print across the back.'],
   ['TT-006', 'Two-Tone Folk Embroidered Tie Shirt', 'Tops & Blouses', 3950, ['tt-folk-1', 'tt-folk-2'], 'shirt', 55, 45, 'Cropped two-tone blue shirt with a tie front, rolled cuffs and white folk-art embroidery across the back yoke.'],
   ['TT-007', 'Black Tribal Portrait Kurta', 'Dresses', 5950, ['tt-kurta-1', 'tt-kurta-2'], 'dress', 125, 45, 'Long black cotton kurta with white piping, a framed tribal portrait panel on the front and a smaller matching panel on the back. Side slits and pockets.'],
+  ['TT-008', 'Black Daisy Appliqué Shift Dress', 'Dresses', 4950, ['tt-daisy-1', 'tt-daisy-2'], 'dress', 95, 8, 'Black cotton shift dress with flutter sleeves, oversized white daisy appliqués on a lime vine across the front, a keyhole button back and side pockets.'],
 ];
 let createdTT = 0;
 // Newest first in list order, all newer than the demo products.

@@ -130,7 +130,6 @@ export function productCard(p, cfg) {
         ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
         ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">-${off}%</span>` : ''}
         ${p.customizable ? '<span class="badge custom">Custom fit</span>' : ''}
-        <span class="card-quick"><span class="btn">Select options</span></span>
         ${n > 1 ? `<span class="card-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''}
       </a>
       ${n > 1 ? `<button type="button" class="card-nav prev" data-card-step="-1" aria-label="Previous photo" tabindex="-1">${icon('left')}</button><button type="button" class="card-nav next" data-card-step="1" aria-label="Next photo" tabindex="-1">${icon('right')}</button>` : ''}
