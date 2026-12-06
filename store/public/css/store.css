@@ -202,7 +202,6 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .badge { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; color: var(--ink); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 5px 9px; border-radius: 2px; }
 .badge.sale { background: var(--sale); color: #fff; }
 .badge.soldout { background: var(--ink); color: #fff; }
-.badge.custom { left: auto; right: 10px; background: rgba(255, 255, 255, .9); color: var(--accent); }
 .card-body { padding-top: 12px; }
 .card-cat { font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
 .card-title { font-size: 14px; letter-spacing: .06em; text-transform: uppercase; margin: 3px 0 4px; font-weight: 500; line-height: 1.35; }
@@ -441,7 +440,6 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .card-actions svg { width: 18px; height: 18px; stroke: #111; fill: none; stroke-width: 1.7; }
 .card-actions button[aria-pressed="true"] svg { fill: #d12f2f; stroke: #d12f2f; }
 .card-actions button.compare-on svg { stroke: #fff; } .card-actions button.compare-on { background: #111; }
-.badge.custom { left: 10px; right: auto; top: auto; bottom: 10px; background: #111; color: var(--brand); }
 .feature { border-radius: 0; }
 .site-footer { background: #0b0b0b; color: #d9d9d9; }
 .site-footer h4 { color: #fff; }
