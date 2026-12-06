@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db, getSettings, saveSettings } from '../lib/db.js';
 import { ROOT } from '../lib/config.js';
-import { saveProductImage, deleteImageFiles } from '../lib/images.js';
+import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
 import { slugify, json } from '../lib/util.js';
 
 const IMG = path.join(ROOT, 'seed-data', 'images');
@@ -108,5 +108,10 @@ if (!s.hero?.length) {
   const hero = [];
   for (const [f, title, subtitle, link] of slides) { const im = await saveProductImage(read(f)); hero.push({ src: im.src, thumb: im.thumb, tryon: im.tryon, title, subtitle, link }); }
   saveSettings({ hero });
+}
+if (!s.banner) {
+  // Full-width homepage banner (Admin → Settings can replace or remove it).
+  const b = await saveBannerImage(read('banner-1.webp'), { maxWidth: 2400, minWidth: 1200 });
+  saveSettings({ banner: { ...b, link: '/shop.html?category=dresses', alt: 'Tuutoo Clothing — new dresses' } });
 }
 console.log(`Categories and banners ready. Created ${createdTT} Tuutoo products (SKU TT-xxx) and ${created} demo products (SKU DEMO-xxx). Remove them later with: npm run seed -- --remove-demo`);
