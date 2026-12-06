@@ -75,6 +75,27 @@ test('order uses server prices, rejects bad input', async () => {
   assert.equal(o.payment.fields.amount, '5400.00', 'Rs 5000 + Rs 400 delivery, client price ignored');
 });
 
+test('colour variants: public colours, order needs a valid colour', async () => {
+  const images = [
+    { src: '/uploads/r1.webp', thumb: '/uploads/r1-t.webp', color: 'Red' },
+    { src: '/uploads/n1.webp', thumb: '/uploads/n1-t.webp', color: 'Navy' },
+    { src: '/uploads/s1.webp', thumb: '/uploads/s1-t.webp' },
+  ];
+  db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images) VALUES ('T3','two-colour','Two Colour Tee',250000,'["M"]',5,?)`).run(JSON.stringify(images));
+  const { product } = await (await req('/api/products/two-colour')).json();
+  assert.deepEqual(product.colors, [{ name: 'Red', thumb: '/uploads/r1-t.webp' }, { name: 'Navy', thumb: '/uploads/n1-t.webp' }]);
+  const id = product.id;
+  let r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: id, size: 'M', qty: 1 }] } });
+  assert.equal(r.status, 400, 'missing colour rejected');
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: id, size: 'M', qty: 1, color: 'Green' }] } });
+  assert.equal(r.status, 400, 'unknown colour rejected');
+  r = await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: id, size: 'M', qty: 1, color: 'Navy' }] } });
+  assert.equal(r.status, 201);
+  const item = JSON.parse(db.prepare('SELECT items FROM orders WHERE order_no = ?').get((await r.json()).orderNo).items)[0];
+  assert.equal(item.color, 'Navy');
+  assert.equal(item.image, '/uploads/n1-t.webp', 'line image matches the chosen colour');
+});
+
 test('cross-site POST is blocked', async () => {
   const r = await req('/api/orders', { method: 'POST', headers: { Origin: 'https://evil.example' }, json: { customer } });
   assert.equal(r.status, 403);

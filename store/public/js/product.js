@@ -22,24 +22,18 @@ const state = { size: null, qty: 1, custom: null };
 $('#crumbs').innerHTML = `<a href="/">Home</a> / <a href="/shop.html">Shop</a>${p.category ? ` / <a href="/shop.html?category=${encodeURIComponent(p.category.slug)}">${esc(p.category.name)}</a>` : ''}`;
 const main = $('#main-image');
 main.classList.remove('skeleton');
-const imgs = p.images, n = imgs.length;
-const navBtns = (cls) => n > 1 ? `<button type="button" class="${cls} prev" data-step="-1" aria-label="Previous photo">${icon('left')}</button><button type="button" class="${cls} next" data-step="1" aria-label="Next photo">${icon('right')}</button>` : '';
-const alt = (i) => esc(`${p.name}${n > 1 ? ` – photo ${i + 1} of ${n}` : ''}`);
-main.innerHTML = `
-  <div class="slides" id="slides" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Product photos">
-    ${imgs.map((im, i) => `<div class="slide"><img src="${esc(im.src)}" alt="${alt(i)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" draggable="false"></div>`).join('')}
-  </div>
-  ${navBtns('g-nav')}
-  ${n > 1 ? '<span class="g-count" id="g-count" aria-live="polite"></span>' : ''}
-  ${n ? `<button type="button" class="g-full" id="g-full" aria-label="View photos full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}`;
-$('#thumbs').innerHTML = n > 1 ? imgs.map((im, i) => `<button type="button" aria-label="Show photo ${i + 1}"><img src="${esc(im.thumb)}" alt="" loading="lazy"></button>`).join('') : '';
-if (n <= 1) $('.gallery').classList.add('single');
+// Colours come from the photos (each photo can be tagged with a colour in Admin).
+// Photos without a colour are shown with every colour.
+const colors = p.colors || [];
+const photosFor = (c) => (c ? p.images.filter((im) => !im.color || im.color === c) : p.images);
+state.color = colors.length ? (colors.find((c) => c.name === params.get('color')) || colors[0]).name : null;
 
 /** A scroll-snap track: native swipe on touch; arrows, thumbs and keys call go(). */
-function slider(track, onChange) {
+function slider(track, onChange, signal) {
   let cur = 0, raf = 0;
   const count = track.children.length;
   const go = (i, smooth = true) => {
+    if (!count) return;
     cur = (i + count) % count;
     track.scrollTo({ left: cur * track.clientWidth, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
     onChange(cur);
@@ -50,45 +44,18 @@ function slider(track, onChange) {
       const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
       if (i !== cur && i >= 0 && i < count) { cur = i; onChange(cur); }
     });
-  }, { passive: true });
-  addEventListener('resize', () => track.scrollTo({ left: cur * track.clientWidth }), { passive: true });
+  }, { passive: true, signal });
+  addEventListener('resize', () => track.scrollTo({ left: cur * track.clientWidth }), { passive: true, signal });
   return { go, step: (d) => go(cur + d), get index() { return cur; } };
 }
 
-const slides = $('#slides');
-const unzoom = () => $$('.slide img', slides).forEach((im) => im.classList.toggle('zoom', false));
-const gallery = slider(slides, (i) => {
-  $$('#thumbs button').forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); });
-  if ($('#g-count')) $('#g-count').textContent = `${i + 1} / ${n}`;
-  unzoom();
-});
-gallery.go(0, false);
-$$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => gallery.go(i)));
-$$('.g-nav', main).forEach((b) => b.addEventListener('click', () => gallery.step(+b.dataset.step)));
-
-// Hover zoom on desktop (follows the pointer); a click opens the full-screen viewer.
 const fine = matchMedia('(hover: hover) and (pointer: fine)');
-slides.addEventListener('mousemove', (e) => {
-  if (!fine.matches) return;
-  const im = e.target.closest('.slide')?.querySelector('img');
-  if (!im) return;
-  const r = im.getBoundingClientRect();
-  im.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
-  im.classList.add('zoom');
-});
-slides.addEventListener('mouseleave', unzoom);
-
-/* ---------- Full-screen viewer ---------- */
 const lb = document.createElement('dialog');
 lb.className = 'lightbox';
 lb.setAttribute('aria-label', `${p.name} photos`);
-lb.innerHTML = `
-  <div class="lb-track">${imgs.map((im, i) => `<div class="lb-slide"><img src="${esc(im.src)}" alt="${alt(i)}" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
-  ${navBtns('lb-nav')}
-  <span class="lb-count"></span>
-  <button type="button" class="lb-close" aria-label="Close">${icon('x')}</button>`;
 document.body.append(lb);
-const lbSlider = slider($('.lb-track', lb), (i) => { $('.lb-count', lb).textContent = n > 1 ? `${i + 1} / ${n}` : ''; });
+let imgs = [], n = 0, gallery = null, lbSlider = null, slides = null, galleryAbort = null;
+const unzoom = () => slides && $$('.slide img', slides).forEach((im) => im.classList.toggle('zoom', false));
 const openViewer = () => {
   if (!n) return;
   unzoom();
@@ -96,12 +63,60 @@ const openViewer = () => {
   document.documentElement.classList.add('lb-open');
   requestAnimationFrame(() => lbSlider.go(gallery.index, false));
 };
-lb.addEventListener('close', () => { document.documentElement.classList.toggle('lb-open', false); gallery.go(lbSlider.index, false); });
-$$('.lb-nav', lb).forEach((b) => b.addEventListener('click', () => lbSlider.step(+b.dataset.step)));
-$('.lb-close', lb).addEventListener('click', () => lb.close());
+lb.addEventListener('close', () => { document.documentElement.classList.toggle('lb-open', false); gallery?.go(lbSlider.index, false); });
 lb.addEventListener('click', (e) => { if (e.target.classList.contains('lb-slide')) lb.close(); });
-slides.addEventListener('click', openViewer);
-$('#g-full')?.addEventListener('click', openViewer);
+
+function renderGallery() {
+  galleryAbort?.abort();
+  galleryAbort = new AbortController();
+  const { signal } = galleryAbort;
+  imgs = photosFor(state.color); n = imgs.length;
+  const label = `${p.name}${state.color ? ` – ${state.color}` : ''}`;
+  const alt = (i) => esc(`${label}${n > 1 ? ` – photo ${i + 1} of ${n}` : ''}`);
+  const navBtns = (cls) => (n > 1 ? `<button type="button" class="${cls} prev" data-step="-1" aria-label="Previous photo">${icon('left')}</button><button type="button" class="${cls} next" data-step="1" aria-label="Next photo">${icon('right')}</button>` : '');
+  main.innerHTML = `
+    <div class="slides" id="slides" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Product photos">
+      ${imgs.map((im, i) => `<div class="slide"><img src="${esc(im.src)}" alt="${alt(i)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" draggable="false"></div>`).join('')}
+    </div>
+    ${navBtns('g-nav')}
+    ${n > 1 ? '<span class="g-count" id="g-count" aria-live="polite"></span>' : ''}
+    ${n ? `<button type="button" class="g-full" id="g-full" aria-label="View photos full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}`;
+  $('#thumbs').innerHTML = n > 1 ? imgs.map((im, i) => `<button type="button" aria-label="Show photo ${i + 1}"><img src="${esc(im.thumb)}" alt="" loading="lazy"></button>`).join('') : '';
+  $('.gallery').classList.toggle('single', n <= 1);
+
+  slides = $('#slides');
+  gallery = slider(slides, (i) => {
+    $$('#thumbs button').forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); });
+    if ($('#g-count')) $('#g-count').textContent = `${i + 1} / ${n}`;
+    unzoom();
+  }, signal);
+  gallery.go(0, false);
+  $$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => gallery.go(i)));
+  $$('.g-nav', main).forEach((b) => b.addEventListener('click', () => gallery.step(+b.dataset.step)));
+  // Hover zoom on desktop (follows the pointer); a click opens the full-screen viewer.
+  slides.addEventListener('mousemove', (e) => {
+    if (!fine.matches) return;
+    const im = e.target.closest('.slide')?.querySelector('img');
+    if (!im) return;
+    const r = im.getBoundingClientRect();
+    im.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+    im.classList.add('zoom');
+  });
+  slides.addEventListener('mouseleave', unzoom);
+  slides.addEventListener('click', openViewer);
+  $('#g-full')?.addEventListener('click', openViewer);
+
+  /* Full-screen viewer for the same photos */
+  lb.innerHTML = `
+    <div class="lb-track">${imgs.map((im, i) => `<div class="lb-slide"><img src="${esc(im.src)}" alt="${alt(i)}" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
+    ${navBtns('lb-nav')}
+    <span class="lb-count"></span>
+    <button type="button" class="lb-close" aria-label="Close">${icon('x')}</button>`;
+  lbSlider = slider($('.lb-track', lb), (i) => { $('.lb-count', lb).textContent = n > 1 ? `${i + 1} / ${n}` : ''; }, signal);
+  $$('.lb-nav', lb).forEach((b) => b.addEventListener('click', () => lbSlider.step(+b.dataset.step)));
+  $('.lb-close', lb).addEventListener('click', () => lb.close());
+}
+renderGallery();
 
 // ← / → change photos (in the viewer when it is open, otherwise on the page).
 document.addEventListener('keydown', (e) => {
@@ -121,6 +136,10 @@ $('#info').innerHTML = `
   ${priceHtml(p)}
   ${bnplLine(p.price, cfg)}
   ${p.sku ? `<div class="sku">SKU: ${esc(p.sku)}</div>` : ''}
+  ${colors.length ? `<div class="opt-label"><span>Colour: <b id="color-name">${esc(state.color)}</b></span></div>
+  <div class="colors" id="colors" role="group" aria-label="Colour">
+    ${colors.map((c) => `<button type="button" class="color-btn" data-color="${esc(c.name)}" aria-pressed="${c.name === state.color}" title="${esc(c.name)}"><img src="${esc(c.thumb)}" alt="${esc(c.name)}"></button>`).join('')}
+  </div>` : ''}
   <div class="opt-label"><span>Size${state.size ? '' : ''}</span><button type="button" class="link-btn" id="open-chart">Size chart</button></div>
   <div class="sizes" id="sizes">
     ${p.sizes.map((s) => `<button type="button" class="size-btn" data-size="${esc(s)}" aria-pressed="false" ${soldOut ? 'disabled' : ''}>${esc(s)}</button>`).join('')}
@@ -157,6 +176,16 @@ $('#info').innerHTML = `
     ${p.garmentLength || p.sleeveLength ? `<details><summary>Measurements</summary><div class="content">${p.garmentLength ? `Length (shoulder to hem): ${p.garmentLength} cm\n` : ''}${p.sleeveLength ? `Sleeve length: ${p.sleeveLength} cm` : ''}</div></details>` : ''}
     <details><summary>Delivery &amp; exchange</summary><div class="content">Ready-to-wear: dispatched in 2–5 working days. Custom size: 7–14 working days.\nExchanges within ${cfg.exchangeDays || 7} days for ready-to-wear sizes (unworn, tags on). Custom-made pieces are altered free if they don’t match the measurements you gave. <a href="/shipping-returns.html">Full policy</a></div></details>
   </div>`;
+
+/* ---------- Colour selection ---------- */
+$$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {
+  if (b.dataset.color === state.color) return;
+  state.color = b.dataset.color;
+  $$('#colors .color-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $('#color-name').textContent = state.color;
+  renderGallery();
+  const u = new URL(location.href); u.searchParams.set('color', state.color); history.replaceState(null, '', u);
+}));
 
 /* ---------- Size selection ---------- */
 function selectSize(size) {
@@ -232,8 +261,8 @@ function addToCart() {
     if (!(m.bust || m.chest) || !m.waist || !m.hips) return fail('Custom size needs bust, waist and hip measurements.');
   } else if (soldOut) return fail('This size is sold out.');
   cart.add({
-    productId: p.id, slug: p.slug, name: p.name, price: p.price, image: p.images[0]?.thumb || null,
-    size: state.size, qty: state.qty, custom: state.size === 'Custom' ? state.custom : null,
+    productId: p.id, slug: p.slug, name: p.name, price: p.price, image: photosFor(state.color)[0]?.thumb || null,
+    color: state.color, size: state.size, qty: state.qty, custom: state.size === 'Custom' ? state.custom : null,
   });
   return true;
 }

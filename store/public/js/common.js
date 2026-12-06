@@ -62,7 +62,7 @@ export const cart = {
     try { const a = JSON.parse(safeStorage.get(CART_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
   },
   save(items) { safeStorage.set(CART_KEY, JSON.stringify(items)); renderCartCount(); document.dispatchEvent(new CustomEvent('cart:change')); },
-  key(i) { return `${i.productId}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`; },
+  key(i) { return `${i.productId}|${i.color || ''}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`; },
   add(item) {
     const items = cart.items();
     const k = cart.key(item);
@@ -119,11 +119,13 @@ export function priceHtml(p) {
 }
 
 export function productCard(p, cfg) {
-  const img = p.images[0], alt = p.images[1], n = p.images.length;
+  const first = p.colors?.[0]?.name;
+  const photos = first ? p.images.filter((im) => !im.color || im.color === first) : p.images;
+  const img = photos[0], alt = photos[1], n = photos.length;
   const off = p.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
   return `<article class="card">
     <div class="card-fig">
-      <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}"${n > 1 ? ` data-imgs="${esc(p.images.map((im) => im.thumb).join('|'))}"` : ''}>
+      <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}"${n > 1 ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
         ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
         ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
         ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">-${off}%</span>` : ''}
@@ -141,6 +143,7 @@ export function productCard(p, cfg) {
       ${p.category ? `<div class="card-cat">${esc(p.category.name)}</div>` : ''}
       <h3 class="card-title"><a href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a></h3>
       ${priceHtml(p)}
+      ${p.colors?.length > 1 ? `<div class="card-colors">${p.colors.length} colours</div>` : ''}
       ${bnplLine(p.price, cfg)}
     </div>
   </article>`;
@@ -269,9 +272,9 @@ async function renderLayout() {
   const hasCat = (slug) => navCats.some((c) => c.slug === slug);
   // Mega menu picture tiles (photos from the brand video); fall back to Shop All if a category is empty.
   const tiles = [
-    ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp', 'New arrivals', 'Red butterfly print top'],
-    [hasCat('t-shirts') ? catUrl('t-shirts') : hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp', 'Tops & tees', 'Black graphic tee'],
-    [hasCat('dresses') ? catUrl('dresses') : '/shop.html', '/img/menu/dresses.webp', 'Dresses', 'Pastel tiered dress'],
+    ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp?v=2', 'New arrivals', 'Red butterfly V-back tee dress'],
+    [hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp?v=2', 'Tops & blouses', 'Two-tone folk embroidered shirt'],
+    [hasCat('dresses') ? catUrl('dresses') : '/shop.html', '/img/menu/dresses.webp?v=2', 'Dresses', 'Lilac butterfly tiered dress'],
   ];
   const womenMenu = `
     <div class="wrap mega-inner">
@@ -453,7 +456,7 @@ export function cartLineHtml(i) {
     <a href="/product/${encodeURIComponent(i.slug)}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
     <div>
       <a class="name" href="/product/${encodeURIComponent(i.slug)}">${esc(i.name)}</a>
-      <div class="meta">Size: ${esc(i.size)}${i.custom ? `<span class="tag">${i.custom.source === '3d-avatar' ? '3D fit' : 'Custom'}</span>` : ''}</div>
+      <div class="meta">${i.color ? `Colour: ${esc(i.color)} · ` : ''}Size: ${esc(i.size)}${i.custom ? `<span class="tag">${i.custom.source === '3d-avatar' ? '3D fit' : 'Custom'}</span>` : ''}</div>
       ${m ? `<div class="meta">${Object.entries(m).filter(([k]) => ['bust', 'chest', 'waist', 'hips'].includes(k)).map(([k, v]) => `${k === 'chest' ? 'bust' : k} ${esc(v)}`).join(' · ')} cm</div>` : ''}
       <div class="controls">
         <div class="qty"><button type="button" data-dec aria-label="Decrease">−</button><input type="number" min="1" max="20" value="${i.qty}" aria-label="Quantity"><button type="button" data-inc aria-label="Increase">+</button></div>
@@ -484,7 +487,8 @@ export async function refreshCart() {
     const byId = new Map(products.map((p) => [p.id, p]));
     const next = items.filter((i) => byId.has(i.productId)).map((i) => {
       const p = byId.get(i.productId);
-      return { ...i, price: p.price, name: p.name, slug: p.slug, image: p.images[0]?.thumb || i.image };
+      const im = (i.color && p.images.find((x) => x.color === i.color)) || p.images[0];
+      return { ...i, price: p.price, name: p.name, slug: p.slug, image: im?.thumb || i.image };
     });
     if (JSON.stringify(next) !== JSON.stringify(items)) cart.save(next);
     return next;

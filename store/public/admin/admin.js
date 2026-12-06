@@ -118,7 +118,7 @@ async function orderDetail(no) {
         <div class="card"><h2>Items</h2>
           ${o.items.map((i) => `<div class="card">
             <strong>${esc(i.name)}</strong> ${i.sku ? `<small>(${esc(i.sku)})</small>` : ''}<br>
-            Size: <b>${esc(i.size)}</b> · Qty ${i.qty} · ${money(i.price)} each = <b>${money(i.price * i.qty)}</b>
+            ${i.color ? `Colour: <b>${esc(i.color)}</b> · ` : ''}Size: <b>${esc(i.size)}</b> · Qty ${i.qty} · ${money(i.price)} each = <b>${money(i.price * i.qty)}</b>
             ${i.custom ? `<div class="measure"><b>Custom measurements (cm)</b> — ${i.custom.source === '3d-avatar' ? 'from 3D avatar, reviewed by customer' : 'entered by customer'}<br>
               ${Object.entries(i.custom.measurements).map(([k, v]) => `${MLABEL[k] || esc(k)}: <strong>${esc(v)}</strong>`).join(' · ')}
               ${i.custom.note ? `<br>Note: ${esc(i.custom.note)}` : ''}</div>` : ''}
@@ -190,9 +190,16 @@ async function products(page = 1, q = '', category = '') {
 async function productForm(idArg) {
   const isNew = idArg === 'new';
   const [p, cats] = await Promise.all([isNew ? null : api(`/products/${idArg}`), getCats(true)]);
-  const images = p ? p.rawImages.map((im) => ({ ...im, existing: true })) : [];
-  let tryOnIndex = Math.max(0, p ? images.findIndex((im) => im.tryon === p.tryOnImage) : 0);
-  const newFiles = [];
+  // Photos are grouped by colour. A group with no name = the product has a single colour.
+  const groups = [];
+  for (const im of p ? p.rawImages : []) {
+    const color = im.color || '';
+    let g = groups.find((x) => x.color === color);
+    if (!g) groups.push(g = { color, items: [] });
+    g.items.push({ ...im, existing: true });
+  }
+  if (!groups.length) groups.push({ color: '', items: [] });
+  let tryOnItem = (p && groups.flatMap((g) => g.items).find((im) => im.tryon === p.tryOnImage)) || null;
   view.innerHTML = `<div class="head"><h1>${isNew ? 'Add product' : 'Edit product'}</h1><div class="tools">${!isNew ? `<a class="btn outline" href="/product/${esc(p.slug)}" target="_blank">View in store ↗</a><button class="btn danger" id="del" type="button">Delete</button>` : ''}</div></div>
   <form id="pform" class="form-grid" novalidate>
     <div>
@@ -206,10 +213,11 @@ async function productForm(idArg) {
           <label>Stock (ready-made)<input name="stock" type="number" min="0" value="${p?.stock ?? 0}"></label></div>
         <div><label>Ready-made sizes</label><div class="sizes-pick">${SIZES.map((s) => `<label><input type="checkbox" name="size" value="${s}" ${(p ? p.sizes.includes(s) : ['S', 'M', 'L', 'XL'].includes(s)) ? 'checked' : ''}> ${s}</label>`).join('')}</div></div>
       </div>
-      <div class="card stack"><h2>Images</h2>
-        <div class="images" id="images"></div>
-        <label>Add images (JPG/PNG/WebP, up to 12 at once)<input type="file" id="files" accept="image/jpeg,image/png,image/webp" multiple></label>
-        <p class="hint">First image is the main photo. The image marked <b>3D</b> is used in the 3D try-on — choose a clear front photo of the garment on a plain background.</p>
+      <div class="card stack"><h2>Colours &amp; photos</h2>
+        <p class="hint">Add the photos for each colour of this design (front, back, details). Shoppers pick a colour on the product page and see only that colour's photos. The first photo of each colour is its colour button. <b>One colour only?</b> Leave the colour name empty.</p>
+        <div id="groups" class="cgroups"></div>
+        <div><button type="button" class="btn outline" id="add-group">+ Add another colour</button></div>
+        <p class="hint">Drag photos onto a colour box or click <b>Add photos</b>. Use ← → to change the order. The photo marked <b>3D</b> is used in the 3D try-on — choose a clear front photo on a plain background. JPG, PNG or WebP, up to 10 MB each, 20 new photos per save.</p>
       </div>
     </div>
     <div>
@@ -231,36 +239,75 @@ async function productForm(idArg) {
     </div>
   </form>`;
 
-  function renderImages() {
-    const all = [...images, ...newFiles.map((f) => ({ src: f.url, file: f.file }))];
-    if (tryOnIndex >= all.length) tryOnIndex = 0;
-    $('#images').innerHTML = all.map((im, i) => `<div class="img-tile ${i === tryOnIndex ? 'tryon' : ''}"><img src="${esc(im.thumb || im.src)}" alt="">${i === tryOnIndex ? '<span class="tag">3D</span>' : ''}
-      <div class="bar"><button type="button" data-left="${i}" title="Move left">←</button><button type="button" data-try="${i}" title="Use for 3D try-on">3D</button><button type="button" data-rm="${i}" title="Remove">✕</button></div></div>`).join('') || '<p class="hint">No images yet.</p>';
-    const move = (i, j) => {
-      const nE = images.length;
-      if (i < nE && j < nE) { [images[i], images[j]] = [images[j], images[i]]; }
-      else if (i >= nE && j >= nE) { [newFiles[i - nE], newFiles[j - nE]] = [newFiles[j - nE], newFiles[i - nE]]; }
-      else return toast('New images are added after saved ones. Save first to reorder them.');
-      if (tryOnIndex === i) tryOnIndex = j; else if (tryOnIndex === j) tryOnIndex = i;
-      renderImages();
-    };
-    $$('[data-left]').forEach((b) => b.onclick = () => { const i = +b.dataset.left; if (i > 0) move(i, i - 1); });
-    $$('[data-try]').forEach((b) => b.onclick = () => { tryOnIndex = +b.dataset.try; renderImages(); });
-    $$('[data-rm]').forEach((b) => b.onclick = () => {
-      const i = +b.dataset.rm;
-      if (i < images.length) images.splice(i, 1); else { URL.revokeObjectURL(newFiles[i - images.length].url); newFiles.splice(i - images.length, 1); }
-      if (tryOnIndex === i) tryOnIndex = 0; else if (tryOnIndex > i) tryOnIndex--;
-      renderImages();
-    });
-  }
-  renderImages();
-  $('#files').addEventListener('change', (e) => {
-    for (const file of e.target.files) {
+  const MAX_NEW = 20, MAX_TOTAL = 30;
+  const allItems = () => groups.flatMap((g) => g.items);
+  const newCount = () => allItems().filter((im) => im.file).length;
+  function addFiles(g, list) {
+    for (const file of list) {
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast(`${file.name}: use JPG, PNG or WebP`, true); continue; }
       if (file.size > 10 * 1024 * 1024) { toast(`${file.name} is over 10 MB`, true); continue; }
-      newFiles.push({ file, url: URL.createObjectURL(file) });
+      if (newCount() >= MAX_NEW) { toast(`Up to ${MAX_NEW} new photos per save — save, then add more.`, true); break; }
+      if (allItems().length >= MAX_TOTAL) { toast(`A product can have up to ${MAX_TOTAL} photos.`, true); break; }
+      g.items.push({ file, url: URL.createObjectURL(file) });
     }
-    e.target.value = ''; renderImages();
+    renderGroups();
+  }
+  function renderGroups() {
+    if (!tryOnItem || !allItems().includes(tryOnItem)) tryOnItem = allItems()[0] || null;
+    const many = groups.length > 1;
+    $('#groups').innerHTML = groups.map((g, gi) => `<div class="cgroup" data-g="${gi}">
+      <div class="cgroup-head">
+        <input class="cname" data-name="${gi}" maxlength="40" value="${esc(g.color)}" placeholder="${many ? 'Colour name, e.g. Red *' : 'Colour name (optional), e.g. Red'}" aria-label="Colour name">
+        <span class="hint">${g.items.length} photo${g.items.length === 1 ? '' : 's'}</span>
+        ${many ? `<span class="cgroup-tools"><button type="button" class="icon" data-gmove="${gi}:-1" title="Move colour up" ${gi ? '' : 'disabled'}>↑</button><button type="button" class="icon" data-gmove="${gi}:1" title="Move colour down" ${gi < groups.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon danger" data-grm="${gi}" title="Remove this colour">Remove</button></span>` : ''}
+      </div>
+      <div class="images drop-zone" data-drop="${gi}">
+        ${g.items.map((im, i) => `<div class="img-tile ${im === tryOnItem ? 'tryon' : ''}"><img src="${esc(im.thumb || im.url)}" alt="">${im === tryOnItem ? '<span class="tag">3D</span>' : ''}${i === 0 && g.color ? '<span class="tag main">Swatch</span>' : ''}${im.file ? '<span class="tag new">New</span>' : ''}
+          <div class="bar"><button type="button" data-mv="${gi}:${i}:-1" title="Move left" ${i ? '' : 'disabled'}>←</button><button type="button" data-mv="${gi}:${i}:1" title="Move right" ${i < g.items.length - 1 ? '' : 'disabled'}>→</button><button type="button" data-try="${gi}:${i}" title="Use for 3D try-on">3D</button><button type="button" data-rm="${gi}:${i}" title="Remove photo">✕</button></div></div>`).join('')}
+        <label class="add-tile"><input type="file" data-files="${gi}" accept="image/jpeg,image/png,image/webp" multiple hidden><span>+</span>Add photos</label>
+      </div>
+    </div>`).join('');
+    const at = (v) => v.split(':').map(Number);
+    $$('[data-name]').forEach((inp) => inp.oninput = () => {
+      groups[+inp.dataset.name].color = inp.value.trim();
+      const first = $(`[data-g="${inp.dataset.name}"] .img-tile`);
+      if (first) { const tag = $('.tag.main', first); if (inp.value.trim() && !tag) first.insertAdjacentHTML('beforeend', '<span class="tag main">Swatch</span>'); else if (!inp.value.trim()) tag?.remove(); }
+    });
+    $$('[data-files]').forEach((inp) => inp.onchange = () => { addFiles(groups[+inp.dataset.files], [...inp.files]); });
+    $$('[data-drop]').forEach((z) => {
+      z.ondragover = (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); z.classList.add('over'); } };
+      z.ondragleave = () => z.classList.remove('over');
+      z.ondrop = (e) => { e.preventDefault(); z.classList.remove('over'); addFiles(groups[+z.dataset.drop], [...e.dataTransfer.files]); };
+    });
+    $$('[data-mv]').forEach((b) => b.onclick = () => {
+      const [gi, i, d] = at(b.dataset.mv), list = groups[gi].items, j = i + d;
+      if (j < 0 || j >= list.length) return;
+      [list[i], list[j]] = [list[j], list[i]]; renderGroups();
+    });
+    $$('[data-try]').forEach((b) => b.onclick = () => { const [gi, i] = at(b.dataset.try); tryOnItem = groups[gi].items[i]; renderGroups(); });
+    $$('[data-rm]').forEach((b) => b.onclick = () => {
+      const [gi, i] = at(b.dataset.rm), [im] = groups[gi].items.splice(i, 1);
+      if (im.url) URL.revokeObjectURL(im.url);
+      renderGroups();
+    });
+    $$('[data-gmove]').forEach((b) => b.onclick = () => {
+      const [gi, d] = at(b.dataset.gmove), j = gi + d;
+      if (j < 0 || j >= groups.length) return;
+      [groups[gi], groups[j]] = [groups[j], groups[gi]]; renderGroups();
+    });
+    $$('[data-grm]').forEach((b) => b.onclick = () => {
+      const g = groups[+b.dataset.grm];
+      if (g.items.length && !confirm(`Remove the colour "${g.color || 'unnamed'}" and its ${g.items.length} photo(s)?`)) return;
+      g.items.forEach((im) => im.url && URL.revokeObjectURL(im.url));
+      groups.splice(+b.dataset.grm, 1);
+      if (!groups.length) groups.push({ color: '', items: [] });
+      renderGroups();
+    });
+  }
+  renderGroups();
+  $('#add-group').addEventListener('click', () => {
+    groups.push({ color: '', items: [] }); renderGroups();
+    $(`[data-name="${groups.length - 1}"]`)?.focus();
   });
 
   $('#del')?.addEventListener('click', async () => {
@@ -277,13 +324,27 @@ async function productForm(idArg) {
     for (const k of ['name', 'sku', 'categoryId', 'description', 'price', 'comparePrice', 'stock', 'garmentType', 'garmentLength', 'sleeveLength']) fd.append(k, f[k].value);
     fd.append('sizes', $$('[name=size]:checked', f).map((c) => c.value).join(','));
     for (const k of ['customizable', 'active', 'featured']) fd.append(k, f[k].checked ? 'true' : 'false');
-    fd.append('keepImages', JSON.stringify(images.map((im) => im.src)));
-    fd.append('tryOnIndex', String(tryOnIndex));
-    for (const nf of newFiles) fd.append('images', nf.file, nf.file.name);
-    const btn = $('#psave'); btn.disabled = true; btn.textContent = newFiles.length ? 'Uploading images…' : 'Saving…';
+    // Colours: with more than one colour, every colour needs a unique name and at least one photo.
+    const used = groups.filter((g) => g.items.length || g.color);
+    if (used.length > 1) {
+      const names = used.map((g) => g.color.toLowerCase());
+      if (names.some((x) => !x)) { err.textContent = 'Give every colour a name (e.g. Red, Black).'; err.hidden = false; return; }
+      if (new Set(names).size !== names.length) { err.textContent = 'Two colours have the same name.'; err.hidden = false; return; }
+    }
+    const empty = used.find((g) => !g.items.length);
+    if (empty) { err.textContent = `Add photos for the colour "${empty.color}" or remove it.`; err.hidden = false; return; }
+    const meta = [], uploads = [];
+    for (const g of used) for (const im of g.items) {
+      if (im.file) { meta.push({ file: uploads.length, color: g.color }); uploads.push(im); } else meta.push({ src: im.src, color: g.color });
+    }
+    const flat = used.flatMap((g) => g.items);
+    fd.append('imageMeta', JSON.stringify(meta));
+    fd.append('tryOnIndex', String(Math.max(0, flat.indexOf(tryOnItem))));
+    for (const im of uploads) fd.append('images', im.file, im.file.name);
+    const btn = $('#psave'); btn.disabled = true; btn.textContent = uploads.length ? `Uploading ${uploads.length} photo${uploads.length === 1 ? '' : 's'}…` : 'Saving…';
     try {
       const saved = await api(isNew ? '/products' : `/products/${p.id}`, { method: isNew ? 'POST' : 'PUT', form: fd });
-      newFiles.forEach((nf) => URL.revokeObjectURL(nf.url));
+      uploads.forEach((im) => URL.revokeObjectURL(im.url));
       toast('Saved');
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
     } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }

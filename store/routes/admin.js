@@ -13,7 +13,7 @@ export const router = Router();
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 12, fields: 40, fieldSize: 64 * 1024 },
+  limits: { fileSize: 10 * 1024 * 1024, files: 20, fields: 40, fieldSize: 64 * 1024 },
 });
 const bulkUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 60 } });
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
@@ -145,15 +145,47 @@ async function processImages(files) {
   return out;
 }
 
+const MAX_IMAGES = 30;
+
+/**
+ * Builds the final image list from `imageMeta`: a JSON array in display order of
+ * {src} (keep a saved photo) or {file: n} (the n-th uploaded file), each with an optional colour.
+ * Without imageMeta, falls back to `keepImages` + new uploads (older admin pages).
+ */
+async function buildImages(body, files, current = []) {
+  const meta = json(body.imageMeta, null);
+  if (!Array.isArray(meta)) {
+    const keepSrc = json(body.keepImages, null);
+    const kept = Array.isArray(keepSrc) ? keepSrc.map((s) => current.find((im) => im.src === s)).filter(Boolean) : current;
+    return [...kept, ...(await processImages(files))].slice(0, MAX_IMAGES);
+  }
+  if (meta.length > MAX_IMAGES) throw bad(`A product can have up to ${MAX_IMAGES} photos.`);
+  const uploaded = await processImages(files);
+  const images = [], used = new Set();
+  for (const m of meta) {
+    if (!m || typeof m !== 'object') continue;
+    let im = null;
+    if (typeof m.src === 'string') im = current.find((c) => c.src === m.src);
+    else if (Number.isInteger(m.file) && m.file >= 0 && m.file < uploaded.length && !used.has(m.file)) { im = uploaded[m.file]; used.add(m.file); }
+    if (!im || images.some((x) => x.src === im.src)) continue;
+    const color = str(m.color, { max: 40, name: 'Colour name' });
+    const { src, thumb, tryon } = im;
+    images.push(color ? { src, thumb, tryon, color } : { src, thumb, tryon });
+  }
+  // Uploaded files the page did not place (should not happen) are not kept on disk.
+  deleteImageFiles(uploaded.filter((_, i) => !used.has(i)));
+  return images;
+}
+
 function chooseTryOn(images, index) {
   const i = Number.isInteger(+index) ? +index : 0;
   return (images[i] || images[0])?.tryon || null;
 }
 
-router.post('/products', upload.array('images', 12), async (req, res) => {
+router.post('/products', upload.array('images', 20), async (req, res) => {
   const f = parseProductFields(req.body);
   if (skuTaken(f.sku)) throw bad('That SKU is already used.');
-  const images = await processImages(req.files);
+  const images = await buildImages(req.body, req.files);
   const slug = uniqueSlug(f.name);
   const r = db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, images, try_on_image, garment_type, garment_length, sleeve_length, customizable, featured, active)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
@@ -162,19 +194,15 @@ router.post('/products', upload.array('images', 12), async (req, res) => {
   res.status(201).json(adminProduct(getProductById(r.lastInsertRowid)));
 });
 
-router.put('/products/:id', upload.array('images', 12), async (req, res) => {
+router.put('/products/:id', upload.array('images', 20), async (req, res) => {
   const id = int(req.params.id, { min: 1 });
   const existing = getProductById(id);
   if (!existing) throw new HttpError(404, 'Product not found.');
   const f = parseProductFields(req.body);
   if (skuTaken(f.sku, id)) throw bad('That SKU is already used.');
-  // keepImages: JSON array of existing image src values, in desired order.
   const current = json(existing.images, []);
-  const keepSrc = json(req.body.keepImages, null);
-  const kept = Array.isArray(keepSrc) ? keepSrc.map((s) => current.find((im) => im.src === s)).filter(Boolean) : current;
-  const removed = current.filter((im) => !kept.includes(im));
-  const added = await processImages(req.files);
-  const images = [...kept, ...added].slice(0, 15);
+  const images = await buildImages(req.body, req.files, current);
+  const removed = current.filter((im) => !images.some((x) => x.src === im.src));
   const slug = f.name !== existing.name ? uniqueSlug(f.name, id) : existing.slug;
   db.prepare(`UPDATE products SET sku=?, slug=?, name=?, description=?, category_id=?, price=?, compare_price=?, sizes=?, stock=?, images=?, try_on_image=?, garment_type=?, garment_length=?, sleeve_length=?, customizable=?, featured=?, active=?, updated_at=datetime('now') WHERE id=?`).run(
     f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, JSON.stringify(images),
@@ -276,7 +304,7 @@ router.post('/products/bulk-images', bulkUpload.array('images', 60), async (req,
       catch (e) { report.errors.push(`${f.originalname}: ${e.message}`); }
     }
     db.prepare(`UPDATE products SET images = ?, try_on_image = COALESCE(try_on_image, ?), updated_at = datetime('now') WHERE id = ?`)
-      .run(JSON.stringify(images.slice(0, 15)), images[0]?.tryon || null, p.id);
+      .run(JSON.stringify(images.slice(0, MAX_IMAGES)), images[0]?.tryon || null, p.id);
   }
   res.json(report);
 });

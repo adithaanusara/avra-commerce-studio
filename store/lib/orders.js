@@ -4,6 +4,7 @@ import { db, getSettings, tx } from './db.js';
 import { config } from './config.js';
 import { bad, str, int, json, randomToken, normalizeSriLankaPhone } from './util.js';
 import { orderPdf } from './pdf.js';
+import { productColors } from './products.js';
 import { sendOrderPdf } from './whatsapp.js';
 
 // Allowed custom measurement keys and plausible ranges (cm).
@@ -88,8 +89,15 @@ export function createOrder(body, enabledMethods) {
     }
     wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
     if (!custom && wanted.get(p.id) > p.stock) throw bad(`Only ${p.stock} left of ${p.name}.`);
-    const img = json(p.images, [])[0];
-    items.push({ productId: p.id, sku: p.sku, name: p.name, price: p.price, qty, size, custom, image: img?.thumb || img?.src || null });
+    const photos = json(p.images, []);
+    const colors = productColors(photos).map((c) => c.name);
+    let color = null;
+    if (colors.length) {
+      color = str(raw.color, { max: 40, name: 'Colour' }) || null;
+      if (!color || !colors.includes(color)) throw bad(`Choose a colour for ${p.name}.`);
+    }
+    const img = (color && photos.find((im) => im.color === color)) || photos[0];
+    items.push({ productId: p.id, sku: p.sku, name: p.name, price: p.price, qty, size, ...(color ? { color } : {}), custom, image: img?.thumb || img?.src || null });
   }
   const s = getSettings();
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);

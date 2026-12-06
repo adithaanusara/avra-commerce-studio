@@ -3,6 +3,13 @@ import { json } from './util.js';
 
 export const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free size'];
 
+/** Colour groups, in the order their first photo appears. Photos without a colour are shared by all colours. */
+export function productColors(images) {
+  const out = [];
+  for (const im of images) if (im.color && !out.some((c) => c.name === im.color)) out.push({ name: im.color, thumb: im.thumb });
+  return out;
+}
+
 export function publicProduct(p) {
   if (!p) return null;
   const images = json(p.images, []);
@@ -11,7 +18,8 @@ export function publicProduct(p) {
     category: p.category_name ? { name: p.category_name, slug: p.category_slug } : null,
     price: p.price, comparePrice: p.compare_price && p.compare_price > p.price ? p.compare_price : null,
     sizes: json(p.sizes, []), inStock: p.stock > 0, stock: Math.min(p.stock, 99),
-    images: images.map(({ src, thumb }) => ({ src, thumb })),
+    images: images.map(({ src, thumb, color }) => (color ? { src, thumb, color } : { src, thumb })),
+    colors: productColors(images),
     tryOnImage: p.try_on_image || null,
     garmentType: p.garment_type, garmentLength: p.garment_length, sleeveLength: p.sleeve_length,
     customizable: !!p.customizable, featured: !!p.featured, createdAt: p.created_at,
