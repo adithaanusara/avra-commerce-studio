@@ -24,6 +24,8 @@ export const ICONS = {
   compare: '<path d="M16 4l4 4-4 4M20 8H8M8 20l-4-4 4-4M4 16h12"/>',
   cart: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  left: '<path d="m15 5-7 7 7 7"/>',
+  right: '<path d="m9 5 7 7-7 7"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const SOCIAL = {
@@ -117,16 +119,20 @@ export function priceHtml(p) {
 }
 
 export function productCard(p, cfg) {
-  const img = p.images[0], alt = p.images[1];
+  const img = p.images[0], alt = p.images[1], n = p.images.length;
   const off = p.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
   return `<article class="card">
-    <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}">
-      ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
-      ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
-      ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">-${off}%</span>` : ''}
-      ${p.customizable ? '<span class="badge custom">Custom fit</span>' : ''}
-      <span class="card-quick"><span class="btn">Select options</span></span>
-    </a>
+    <div class="card-fig">
+      <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}"${n > 1 ? ` data-imgs="${esc(p.images.map((im) => im.thumb).join('|'))}"` : ''}>
+        ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
+        ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
+        ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">-${off}%</span>` : ''}
+        ${p.customizable ? '<span class="badge custom">Custom fit</span>' : ''}
+        <span class="card-quick"><span class="btn">Select options</span></span>
+        ${n > 1 ? `<span class="card-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''}
+      </a>
+      ${n > 1 ? `<button type="button" class="card-nav prev" data-card-step="-1" aria-label="Previous photo" tabindex="-1">${icon('left')}</button><button type="button" class="card-nav next" data-card-step="1" aria-label="Next photo" tabindex="-1">${icon('right')}</button>` : ''}
+    </div>
     <div class="card-actions">
       <button type="button" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}" aria-label="Add to wishlist" title="Wishlist">${icon('heart')}</button>
       <button type="button" data-compare="${p.id}" class="${compare.has(p.id) ? 'compare-on' : ''}" aria-label="Compare" title="Compare">${icon('compare')}</button>
@@ -139,6 +145,92 @@ export function productCard(p, cfg) {
     </div>
   </article>`;
 }
+
+/* Card photo cycling: hovering a card (mouse) steps through all of its photos;
+   on touch screens the arrows or a sideways swipe change the photo. */
+const CARD_CYCLE_MS = 1300;
+const cardStates = new WeakMap();
+function cardState(media) {
+  let st = cardStates.get(media);
+  if (st) return st;
+  const list = (media.dataset.imgs || '').split('|').filter(Boolean);
+  const imgs = [...media.querySelectorAll(':scope > img')];
+  imgs.forEach((im) => im.classList.remove('alt'));
+  for (let k = imgs.length; k < list.length; k++) {
+    const im = document.createElement('img');
+    im.alt = ''; im.decoding = 'async'; im.src = list[k];
+    imgs[imgs.length - 1].after(im); imgs.push(im);
+  }
+  imgs.forEach((im) => { im.loading = 'eager'; });
+  imgs[0]?.classList.add('on');
+  media.classList.add('cyc');
+  st = { media, imgs, dots: [...media.querySelectorAll('.card-dots i')], i: 0, timer: 0, fade: 0 };
+  st.dots[0]?.classList.add('on');
+  cardStates.set(media, st);
+  return st;
+}
+function cardShow(st, j) {
+  if (j === st.i || !st.imgs[j]) return;
+  const old = st.imgs[st.i];
+  st.imgs.forEach((im) => im.classList.remove('prev'));
+  old.classList.replace('on', 'prev');
+  st.imgs[j].classList.add('on');
+  st.dots.forEach((d, k) => d.classList.toggle('on', k === j));
+  st.i = j;
+  clearTimeout(st.fade); st.fade = setTimeout(() => old.classList.remove('prev'), 600);
+}
+const cardStep = (st, dir) => cardShow(st, (st.i + dir + st.imgs.length) % st.imgs.length);
+const cardReady = (im) => im.complete && im.naturalWidth > 0;
+let hoverMedia = null;
+function cardStart(media) {
+  const st = cardState(media);
+  if (st.imgs.length < 2) return;
+  const first = st.imgs[1];
+  if (cardReady(first)) cardShow(st, 1);
+  else first.addEventListener('load', () => { if (hoverMedia === media && st.i === 0) cardShow(st, 1); }, { once: true });
+  clearInterval(st.timer);
+  st.timer = setInterval(() => { const j = (st.i + 1) % st.imgs.length; if (cardReady(st.imgs[j])) cardShow(st, j); }, CARD_CYCLE_MS);
+}
+function cardStop(media) {
+  const st = cardStates.get(media);
+  if (!st) return;
+  clearInterval(st.timer); cardShow(st, 0);
+}
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const media = e.target.closest?.('.card')?.querySelector('.card-media[data-imgs]') || null;
+  if (media === hoverMedia) return;
+  if (hoverMedia) cardStop(hoverMedia);
+  hoverMedia = media;
+  if (media) cardStart(media);
+});
+document.documentElement.addEventListener('mouseleave', () => { if (hoverMedia) { cardStop(hoverMedia); hoverMedia = null; } });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-card-step]');
+  if (!b) return;
+  e.preventDefault();
+  const media = b.closest('.card-fig')?.querySelector('.card-media[data-imgs]');
+  if (media) cardStep(cardState(media), +b.dataset.cardStep);
+});
+let swipe = null;
+document.addEventListener('touchstart', (e) => {
+  const media = e.target.closest?.('.card-media[data-imgs]');
+  swipe = media && e.touches.length === 1 ? { media, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!swipe) return;
+  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
+  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    cardStep(cardState(swipe.media), dx < 0 ? 1 : -1);
+    const { media } = swipe;
+    media.dataset.swiped = '1';
+    setTimeout(() => { delete media.dataset.swiped; }, 400);
+  }
+}, { passive: true });
+document.addEventListener('click', (e) => {
+  const media = e.target.closest('.card-media[data-swiped]');
+  if (media) { e.preventDefault(); delete media.dataset.swiped; }
+}, true);
 
 export function skeletonCards(n = 8) {
   return Array.from({ length: n }, () => `<div class="card"><div class="card-media skeleton"></div><div class="card-body"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>`).join('');

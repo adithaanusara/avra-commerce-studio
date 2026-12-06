@@ -16,7 +16,7 @@ export function sniff(buf) {
 
 /**
  * Re-encodes an uploaded image (strips EXIF/GPS metadata, normalizes orientation)
- * into a large WebP and a 600px thumbnail. Returns {src, thumb} public paths.
+ * into a large WebP and a 600×900 (2:3) thumbnail. Returns {src, thumb} public paths.
  */
 export async function saveProductImage(buf) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
@@ -26,7 +26,7 @@ export async function saveProductImage(buf) {
   const meta = await img.metadata();
   if (!meta.width || meta.width < 300 || meta.height < 300) throw bad('Images must be at least 300×300 pixels.');
   await img.clone().resize({ width: 1600, height: 2000, fit: 'inside', withoutEnlargement: true }).webp({ quality: 84 }).toFile(path.join(config.uploadDir, `${id}.webp`));
-  await img.clone().resize({ width: 600, height: 800, fit: 'cover', position: 'attention' }).webp({ quality: 78 }).toFile(path.join(config.uploadDir, `${id}-t.webp`));
+  await img.clone().resize({ width: 600, height: 900, fit: 'cover', position: 'attention' }).webp({ quality: 80 }).toFile(path.join(config.uploadDir, `${id}-t.webp`));
   // JPEG copy for the 3D try-on (the studio accepts JPG/PNG/WebP; JPEG keeps decoding universal).
   await img.clone().resize({ width: 1400, height: 1800, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 88 }).toFile(path.join(config.uploadDir, `${id}.jpg`));
   return { src: `/uploads/${id}.webp`, thumb: `/uploads/${id}-t.webp`, tryon: `/uploads/${id}.jpg` };

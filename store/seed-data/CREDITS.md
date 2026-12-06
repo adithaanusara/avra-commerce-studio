@@ -8,4 +8,9 @@ The logo (`public/img/logo*.webp/png`) belongs to Tuutoo Clothing.
 
 ## Tuutoo product photos (`images/tt-*.webp`)
 
-Cropped from Tuutoo Clothing's own brand video (supplied by the client), so they are the brand's own photos and not Unsplash images. They are used by the `TT-xxx` products, which `npm run seed -- --remove-demo` does **not** delete. Replace them with proper product photography through Admin when it is available.
+These are Tuutoo Clothing's own photos (supplied by the client), not Unsplash images:
+
+- `tt-red-*`, `tt-leaf-*`, `tt-lilac-*`, `tt-cats-*`, `tt-lotus-*`, `tt-folk-*`, `tt-kurta-*` — the brand's studio shoot (front and back), resized to 1200×1800 WebP. The watermark and logo are the brand's own.
+- All other `tt-*` files — cropped from the brand's video.
+
+They are used by the `TT-xxx` products, which `npm run seed -- --remove-demo` does **not** delete.

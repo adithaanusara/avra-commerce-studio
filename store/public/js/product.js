@@ -22,27 +22,95 @@ const state = { size: null, qty: 1, custom: null };
 $('#crumbs').innerHTML = `<a href="/">Home</a> / <a href="/shop.html">Shop</a>${p.category ? ` / <a href="/shop.html?category=${encodeURIComponent(p.category.slug)}">${esc(p.category.name)}</a>` : ''}`;
 const main = $('#main-image');
 main.classList.remove('skeleton');
-const showImage = (i) => {
-  const im = p.images[i];
-  main.innerHTML = im ? `<img src="${esc(im.src)}" alt="${esc(p.name)}">` : '';
-  $$('#thumbs button').forEach((b, j) => b.classList.toggle('active', i === j));
-  main.classList.remove('zoom');
-};
-$('#thumbs').innerHTML = p.images.length > 1 ? p.images.map((im, i) => `<button type="button" aria-label="Image ${i + 1}"><img src="${esc(im.thumb)}" alt=""></button>`).join('') : '';
-$$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => showImage(i)));
-if (p.images.length <= 1) $('.gallery').classList.add('single');
-showImage(0);
-main.addEventListener('click', (e) => {
-  if (!matchMedia('(hover: hover)').matches) return;
-  main.classList.toggle('zoom');
-  const img = $('img', main); if (!img) return;
-  const r = main.getBoundingClientRect();
-  img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+const imgs = p.images, n = imgs.length;
+const navBtns = (cls) => n > 1 ? `<button type="button" class="${cls} prev" data-step="-1" aria-label="Previous photo">${icon('left')}</button><button type="button" class="${cls} next" data-step="1" aria-label="Next photo">${icon('right')}</button>` : '';
+const alt = (i) => esc(`${p.name}${n > 1 ? ` – photo ${i + 1} of ${n}` : ''}`);
+main.innerHTML = `
+  <div class="slides" id="slides" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Product photos">
+    ${imgs.map((im, i) => `<div class="slide"><img src="${esc(im.src)}" alt="${alt(i)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" draggable="false"></div>`).join('')}
+  </div>
+  ${navBtns('g-nav')}
+  ${n > 1 ? '<span class="g-count" id="g-count" aria-live="polite"></span>' : ''}
+  ${n ? `<button type="button" class="g-full" id="g-full" aria-label="View photos full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}`;
+$('#thumbs').innerHTML = n > 1 ? imgs.map((im, i) => `<button type="button" aria-label="Show photo ${i + 1}"><img src="${esc(im.thumb)}" alt="" loading="lazy"></button>`).join('') : '';
+if (n <= 1) $('.gallery').classList.add('single');
+
+/** A scroll-snap track: native swipe on touch; arrows, thumbs and keys call go(). */
+function slider(track, onChange) {
+  let cur = 0, raf = 0;
+  const count = track.children.length;
+  const go = (i, smooth = true) => {
+    cur = (i + count) % count;
+    track.scrollTo({ left: cur * track.clientWidth, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'auto' });
+    onChange(cur);
+  };
+  track.addEventListener('scroll', () => {
+    cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      if (i !== cur && i >= 0 && i < count) { cur = i; onChange(cur); }
+    });
+  }, { passive: true });
+  addEventListener('resize', () => track.scrollTo({ left: cur * track.clientWidth }), { passive: true });
+  return { go, step: (d) => go(cur + d), get index() { return cur; } };
+}
+
+const slides = $('#slides');
+const unzoom = () => $$('.slide img', slides).forEach((im) => im.classList.toggle('zoom', false));
+const gallery = slider(slides, (i) => {
+  $$('#thumbs button').forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); });
+  if ($('#g-count')) $('#g-count').textContent = `${i + 1} / ${n}`;
+  unzoom();
 });
-main.addEventListener('mousemove', (e) => {
-  if (!main.classList.contains('zoom')) return;
-  const img = $('img', main), r = main.getBoundingClientRect();
-  img.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+gallery.go(0, false);
+$$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => gallery.go(i)));
+$$('.g-nav', main).forEach((b) => b.addEventListener('click', () => gallery.step(+b.dataset.step)));
+
+// Hover zoom on desktop (follows the pointer); a click opens the full-screen viewer.
+const fine = matchMedia('(hover: hover) and (pointer: fine)');
+slides.addEventListener('mousemove', (e) => {
+  if (!fine.matches) return;
+  const im = e.target.closest('.slide')?.querySelector('img');
+  if (!im) return;
+  const r = im.getBoundingClientRect();
+  im.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
+  im.classList.add('zoom');
+});
+slides.addEventListener('mouseleave', unzoom);
+
+/* ---------- Full-screen viewer ---------- */
+const lb = document.createElement('dialog');
+lb.className = 'lightbox';
+lb.setAttribute('aria-label', `${p.name} photos`);
+lb.innerHTML = `
+  <div class="lb-track">${imgs.map((im, i) => `<div class="lb-slide"><img src="${esc(im.src)}" alt="${alt(i)}" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
+  ${navBtns('lb-nav')}
+  <span class="lb-count"></span>
+  <button type="button" class="lb-close" aria-label="Close">${icon('x')}</button>`;
+document.body.append(lb);
+const lbSlider = slider($('.lb-track', lb), (i) => { $('.lb-count', lb).textContent = n > 1 ? `${i + 1} / ${n}` : ''; });
+const openViewer = () => {
+  if (!n) return;
+  unzoom();
+  lb.showModal();
+  document.documentElement.classList.add('lb-open');
+  requestAnimationFrame(() => lbSlider.go(gallery.index, false));
+};
+lb.addEventListener('close', () => { document.documentElement.classList.toggle('lb-open', false); gallery.go(lbSlider.index, false); });
+$$('.lb-nav', lb).forEach((b) => b.addEventListener('click', () => lbSlider.step(+b.dataset.step)));
+$('.lb-close', lb).addEventListener('click', () => lb.close());
+lb.addEventListener('click', (e) => { if (e.target.classList.contains('lb-slide')) lb.close(); });
+slides.addEventListener('click', openViewer);
+$('#g-full')?.addEventListener('click', openViewer);
+
+// ← / → change photos (in the viewer when it is open, otherwise on the page).
+document.addEventListener('keydown', (e) => {
+  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || n < 2) return;
+  const d = e.key === 'ArrowLeft' ? -1 : 1;
+  if (lb.open) { e.preventDefault(); lbSlider.step(d); return; }
+  const a = document.activeElement;
+  if (document.querySelector('dialog[open]') || (a && a !== document.body && !a.closest('.gallery'))) return;
+  e.preventDefault(); gallery.step(d);
 });
 
 /* ---------- Info ---------- */
