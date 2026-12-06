@@ -423,6 +423,16 @@ async function settings() {
         <label>Show<select name="heroMode"><option value="video" ${s.heroMode !== 'images' ? 'selected' : ''}>Video</option><option value="images" ${s.heroMode === 'images' ? 'selected' : ''}>Image slides (below)</option></select></label>
         <p class="hint">To replace the video, send the new file to your developer — it is compressed into fast-loading versions (store/public/media). Click “Save settings” after changing these.</p>
       </div>
+      <div class="card stack"><h2>Homepage banner (full width)</h2>
+        <p class="hint">Shown edge to edge under <b>New arrivals</b>, with the whole picture visible. <b>Desktop: 2400 × 900 px</b> (JPG, PNG or WebP, under 10 MB) — keep text and faces inside the middle 2000 × 760 px. <b>Phone (optional): 1080 × 1350 px</b>; without it the desktop image is shown smaller on phones.</p>
+        ${s.banner?.src ? `<div class="banner-prev"><img src="${esc(s.banner.src)}" alt=""><small>Desktop · ${s.banner.width}×${s.banner.height}</small>${s.banner.mobileSrc ? `<img class="m" src="${esc(s.banner.mobileSrc)}" alt=""><small>Phone · ${s.banner.mobileWidth}×${s.banner.mobileHeight}</small>` : ''}</div>` : '<p class="hint">No banner yet.</p>'}
+        <div class="grid2"><label>Desktop image${s.banner?.src ? ' (choose to replace)' : ''}<input type="file" id="banner-file" accept="image/jpeg,image/png,image/webp"></label>
+          <label>Phone image (optional)<input type="file" id="banner-mobile" accept="image/jpeg,image/png,image/webp"></label></div>
+        ${s.banner?.mobileSrc ? '<label class="check"><input type="checkbox" id="banner-rm-mobile"> Remove the phone image</label>' : ''}
+        <div class="grid2"><label>Link when clicked<input id="banner-link" placeholder="/shop.html?category=dresses" maxlength="200" value="${esc(s.banner?.link || '')}"></label>
+          <label>Image description (for accessibility)<input id="banner-alt" maxlength="160" placeholder="e.g. New season dresses" value="${esc(s.banner?.alt || '')}"></label></div>
+        <div class="tools"><button type="button" class="btn" id="banner-save">${s.banner?.src ? 'Update banner' : 'Add banner'}</button>${s.banner?.src ? '<button type="button" class="btn danger" id="banner-del">Remove banner</button>' : ''}</div>
+      </div>
       <div class="card stack"><h2>Homepage image slides</h2>
         <div class="hero-list">${(s.hero || []).map((h, i) => `<figure><img src="${esc(h.thumb || h.src)}" alt=""><figcaption><span>${esc(h.title || 'Untitled')}</span><button type="button" class="btn small danger" data-hero-del="${i}">Remove</button></figcaption></figure>`).join('') || '<p class="hint">No banners — a default design is shown.</p>'}</div>
         <label>Image (wide, at least 1600px)<input type="file" id="hero-file" accept="image/jpeg,image/png,image/webp"></label>
@@ -446,6 +456,21 @@ async function settings() {
     const file = $('#hero-file').files[0]; if (!file) return toast('Choose an image', true);
     const fd = new FormData(); fd.append('image', file); fd.append('title', $('#hero-title').value); fd.append('subtitle', $('#hero-sub').value); fd.append('link', $('#hero-link').value);
     try { await api('/settings/hero', { method: 'POST', form: fd }); toast('Banner added'); settings(); } catch (err) { toast(err.message, true); }
+  });
+  $('#banner-save').addEventListener('click', async (e) => {
+    const fd = new FormData();
+    const d = $('#banner-file').files[0], m = $('#banner-mobile').files[0];
+    for (const f of [d, m]) if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+    if (d) fd.append('image', d); if (m) fd.append('mobileImage', m);
+    fd.append('link', $('#banner-link').value); fd.append('alt', $('#banner-alt').value);
+    if ($('#banner-rm-mobile')?.checked) fd.append('removeMobile', 'true');
+    e.target.disabled = true; e.target.textContent = d || m ? 'Uploading…' : 'Saving…';
+    try { await api('/settings/banner', { method: 'POST', form: fd }); toast('Banner saved'); settings(); }
+    catch (err) { toast(err.message, true); e.target.disabled = false; e.target.textContent = 'Save banner'; }
+  });
+  $('#banner-del')?.addEventListener('click', async () => {
+    if (!confirm('Remove the homepage banner?')) return;
+    try { await api('/settings/banner', { method: 'DELETE' }); toast('Banner removed'); settings(); } catch (err) { toast(err.message, true); }
   });
   $$('[data-hero-del]').forEach((b) => b.addEventListener('click', async () => { try { await api(`/settings/hero/${b.dataset.heroDel}`, { method: 'DELETE' }); settings(); } catch (err) { toast(err.message, true); } }));
   $('#pw-save').addEventListener('click', async () => {

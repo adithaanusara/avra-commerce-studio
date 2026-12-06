@@ -66,6 +66,14 @@ if (cfg.heroMode === 'images' && Array.isArray(cfg.hero) && cfg.hero.length) {
   play();
 }
 
+// Full-width banner (set in Admin → Settings). The whole image is shown — no cropping.
+const banner = cfg.banner;
+if (banner?.src) {
+  const img = `<picture>${banner.mobileSrc ? `<source media="(max-width: 700px)" srcset="${esc(banner.mobileSrc)}" width="${+banner.mobileWidth || ''}" height="${+banner.mobileHeight || ''}">` : ''}<img src="${esc(banner.src)}" alt="${esc(banner.alt || '')}" width="${+banner.width || ''}" height="${+banner.height || ''}" loading="lazy" decoding="async"></picture>`;
+  const box = $('#promo-banner');
+  box.innerHTML = banner.link ? `<a href="${esc(banner.link)}">${img}</a>` : img;
+  box.hidden = false;
+}
 if (cfg.freeShippingOver) $('#usp-ship').textContent = `Free delivery over Rs. ${Number(cfg.freeShippingOver).toLocaleString('en-US')}`;
 if (cfg.exchangeDays) $('#usp-exchange').textContent = `Exchange within ${cfg.exchangeDays} days`;
 

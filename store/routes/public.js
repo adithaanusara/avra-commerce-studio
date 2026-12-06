@@ -32,7 +32,7 @@ router.get('/config', (req, res) => {
     contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address,
     whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',
     facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: s.hero,
-    heroMode: s.heroMode, heroLink: s.heroLink,
+    heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,
     paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,
     districts: DISTRICTS, measurementRanges: MEASUREMENT_RANGES,
   });

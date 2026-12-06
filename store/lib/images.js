@@ -32,6 +32,19 @@ export async function saveProductImage(buf) {
   return { src: `/uploads/${id}.webp`, thumb: `/uploads/${id}-t.webp`, tryon: `/uploads/${id}.jpg` };
 }
 
+/** Wide banner: no cropping (the whole design stays visible), resized to maxWidth and re-encoded as WebP. */
+export async function saveBannerImage(buf, { maxWidth = 2400, minWidth = 1000 } = {}) {
+  if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
+  fs.mkdirSync(config.uploadDir, { recursive: true });
+  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const meta = await img.metadata();
+  if (!meta.width || meta.width < minWidth) throw bad(`Banner image must be at least ${minWidth}px wide.`);
+  const id = randomToken(12);
+  const info = await img.resize({ width: maxWidth, withoutEnlargement: true }).webp({ quality: 86, smartSubsample: true })
+    .toFile(path.join(config.uploadDir, `${id}.webp`));
+  return { src: `/uploads/${id}.webp`, width: info.width, height: info.height };
+}
+
 export function deleteImageFiles(images) {
   for (const im of images || []) {
     for (const p of [im.src, im.thumb, im.tryon]) {

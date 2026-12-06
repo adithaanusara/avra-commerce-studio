@@ -5,7 +5,7 @@ import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin, verifyPassword, hashPassword, validatePasswordStrength } from '../lib/auth.js';
 import { listProducts, getProductById, publicProduct, SIZE_ORDER } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
-import { saveProductImage, deleteImageFiles } from '../lib/images.js';
+import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone } from '../lib/util.js';
 
@@ -400,6 +400,41 @@ router.post('/settings/hero', upload.single('image'), async (req, res) => {
   if (link && !link.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
   hero.push({ src: img.src, thumb: img.thumb, tryon: img.tryon, title: str(req.body.title, { max: 80 }), subtitle: str(req.body.subtitle, { max: 140 }), link });
   saveSettings({ hero });
+  res.json(getSettings());
+});
+
+// Full-width homepage banner. Send `image` (desktop) and/or `mobileImage`; omitted files are kept.
+router.post('/settings/banner', upload.fields([{ name: 'image', maxCount: 1 }, { name: 'mobileImage', maxCount: 1 }]), async (req, res) => {
+  const old = getSettings().banner || null;
+  const desktopFile = req.files?.image?.[0], mobileFile = req.files?.mobileImage?.[0];
+  if (!desktopFile && !old?.src) throw bad('Choose the banner image.');
+  const link = str(req.body.link, { max: 200 });
+  if (link && !link.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
+  const removeMobile = req.body.removeMobile === 'true';
+  const next = { ...(old || {}), link, alt: str(req.body.alt, { max: 160, name: 'Image description' }) };
+  const dropped = [];
+  if (desktopFile) {
+    const d = await saveBannerImage(desktopFile.buffer, { maxWidth: 2400, minWidth: 1200 });
+    if (old?.src) dropped.push({ src: old.src });
+    Object.assign(next, { src: d.src, width: d.width, height: d.height });
+  }
+  if (mobileFile) {
+    const m = await saveBannerImage(mobileFile.buffer, { maxWidth: 1200, minWidth: 600 });
+    if (old?.mobileSrc) dropped.push({ src: old.mobileSrc });
+    Object.assign(next, { mobileSrc: m.src, mobileWidth: m.width, mobileHeight: m.height });
+  } else if (removeMobile && old?.mobileSrc) {
+    dropped.push({ src: old.mobileSrc });
+    delete next.mobileSrc; delete next.mobileWidth; delete next.mobileHeight;
+  }
+  saveSettings({ banner: next });
+  deleteImageFiles(dropped);
+  res.json(getSettings());
+});
+
+router.delete('/settings/banner', (req, res) => {
+  const b = getSettings().banner;
+  if (b) deleteImageFiles([{ src: b.src }, { src: b.mobileSrc }]);
+  saveSettings({ banner: null });
   res.json(getSettings());
 });
 

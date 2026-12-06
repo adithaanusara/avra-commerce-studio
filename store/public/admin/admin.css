@@ -115,3 +115,8 @@ pre.log { background: #fbf9f7; border: 1px solid var(--line); padding: 10px; bor
 .add-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; aspect-ratio: 2/3; border: 1.5px dashed #c9bdb3; border-radius: 6px; color: var(--muted); font-size: 12px; cursor: pointer; background: #fff; text-align: center; }
 .add-tile:hover { border-color: var(--ink); color: var(--ink); }
 .add-tile span { font-size: 26px; line-height: 1; font-weight: 300; }
+
+.banner-prev { display: grid; gap: 4px; }
+.banner-prev img { width: 100%; border-radius: 6px; border: 1px solid var(--line); background: #f1ece8; }
+.banner-prev img.m { width: 140px; }
+.banner-prev small { color: var(--muted); margin-bottom: 6px; }
