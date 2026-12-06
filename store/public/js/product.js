@@ -56,12 +56,12 @@ lb.setAttribute('aria-label', `${p.name} photos`);
 document.body.append(lb);
 let imgs = [], n = 0, gallery = null, lbSlider = null, slides = null, galleryAbort = null;
 const unzoom = () => slides && $$('.slide img', slides).forEach((im) => im.classList.toggle('zoom', false));
-const openViewer = () => {
+const openViewer = (start) => {
   if (!n) return;
   unzoom();
   lb.showModal();
   document.documentElement.classList.add('lb-open');
-  requestAnimationFrame(() => lbSlider.go(gallery.index, false));
+  requestAnimationFrame(() => lbSlider.go(Number.isInteger(start) && start >= 0 ? start : gallery.index, false));
 };
 lb.addEventListener('close', () => { document.documentElement.classList.toggle('lb-open', false); gallery?.go(lbSlider.index, false); });
 lb.addEventListener('click', (e) => { if (e.target.classList.contains('lb-slide')) lb.close(); });
@@ -103,8 +103,8 @@ function renderGallery() {
     im.classList.add('zoom');
   });
   slides.addEventListener('mouseleave', unzoom);
-  slides.addEventListener('click', openViewer);
-  $('#g-full')?.addEventListener('click', openViewer);
+  slides.addEventListener('click', (e) => openViewer([...slides.children].indexOf(e.target.closest('.slide'))));
+  $('#g-full')?.addEventListener('click', () => openViewer());
 
   /* Full-screen viewer for the same photos */
   lb.innerHTML = `
@@ -176,6 +176,19 @@ $('#info').innerHTML = `
     ${p.garmentLength || p.sleeveLength ? `<details><summary>Measurements</summary><div class="content">${p.garmentLength ? `Length (shoulder to hem): ${p.garmentLength} cm\n` : ''}${p.sleeveLength ? `Sleeve length: ${p.sleeveLength} cm` : ''}</div></details>` : ''}
     <details><summary>Delivery &amp; exchange</summary><div class="content">Ready-to-wear: dispatched in 2–5 working days. Custom size: 7–14 working days.\nExchanges within ${cfg.exchangeDays || 7} days for ready-to-wear sizes (unworn, tags on). Custom-made pieces are altered free if they don’t match the measurements you gave. <a href="/shipping-returns.html">Full policy</a></div></details>
   </div>`;
+
+/* ---------- Sticky info column (desktop) ----------
+   Photos scroll in the left column; the info column sticks. When the info is taller
+   than the screen, its top offset goes negative so its bottom stays reachable. */
+const info = $('#info');
+const stick = () => {
+  const header = Math.ceil($('#site-header')?.getBoundingClientRect().bottom || 0);
+  const top = Math.min(header + 20, innerHeight - info.offsetHeight - 24);
+  info.style.setProperty('--info-top', `${Math.max(top, -info.offsetHeight)}px`);
+};
+new ResizeObserver(stick).observe(info);
+addEventListener('resize', stick, { passive: true });
+stick();
 
 /* ---------- Colour selection ---------- */
 $$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {

@@ -277,7 +277,18 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 /* 2:3 main photo, sized so the whole photo fits on screen next to the sticky header. */
 .main-image { width: clamp(300px, min(calc((100svh - 215px) * 2 / 3), 40vw), 620px); aspect-ratio: 2/3; background: #f2f2f2; overflow: hidden; border-radius: var(--radius); position: relative; }
 .main-image.skeleton { width: clamp(300px, min(calc((100svh - 215px) * 2 / 3), 40vw), 620px); }
-@media (min-width: 901px) { .pdp { grid-template-columns: auto minmax(0, 1fr); } }
+/* Desktop: every photo stacked down the left column (scroll to see them all); info sticks on the right. */
+@media (min-width: 901px) {
+  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  .gallery, .gallery.single { display: block; position: static; }
+  .gallery .thumbs { display: none; }
+  .main-image, .main-image.skeleton { width: 100%; aspect-ratio: auto; overflow: visible; background: none; }
+  .main-image.skeleton { aspect-ratio: 2/3; background: #f2f2f2; }
+  .slides { display: flex; flex-direction: column; gap: 14px; height: auto; overflow: visible; scroll-snap-type: none; }
+  .slide { flex: none; height: auto; aspect-ratio: 2/3; background: #f2f2f2; }
+  .main-image .g-nav, .main-image .g-count, .main-image .g-full { display: none; }
+  .pdp-info { position: sticky; top: var(--info-top, 120px); }
+}
 .slides { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; outline: none; }
 .slides::-webkit-scrollbar { display: none; }
 .slide { flex: 0 0 100%; height: 100%; overflow: hidden; scroll-snap-align: start; cursor: zoom-in; }
