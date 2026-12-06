@@ -173,8 +173,29 @@ async function renderLayout() {
     ['/account.html', 'Track my order'],
     ['/contact.html', 'Contact Us'],
   ];
-  const womenMenu = navCats.map((c) => `<a href="/shop.html?category=${encodeURIComponent(c.slug)}">${esc(c.name)}<small>${c.count}</small></a>`).join('')
-    + '<a href="/shop.html?sale=1" class="sale-link">Sale</a><a href="/fitting-room.html">3D Fitting Room</a>';
+  const catUrl = (slug) => `/shop.html?category=${encodeURIComponent(slug)}`;
+  const hasCat = (slug) => navCats.some((c) => c.slug === slug);
+  // Mega menu picture tiles (photos from the brand video); fall back to Shop All if a category is empty.
+  const tiles = [
+    ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp', 'New arrivals', 'Red butterfly print top'],
+    [hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp', 'Tops & tees', 'Black graphic tee'],
+    [hasCat('dresses') ? catUrl('dresses') : '/shop.html', '/img/menu/dresses.webp', 'Dresses', 'Pastel tiered dress'],
+  ];
+  const womenMenu = `
+    <div class="wrap mega-inner">
+      <div class="mega-col"><h3>Featured</h3>
+        <a href="/shop.html?sort=newest">New Arrivals</a>
+        <a href="/shop.html?sale=1" class="sale-link">Sale</a>
+        <a href="/shop.html">Shop All</a>
+        <a href="/fitting-room.html">3D Fitting Room</a>
+      </div>
+      <div class="mega-col"><h3>Explore Women</h3>
+        ${navCats.map((c) => `<a href="${catUrl(c.slug)}">${esc(c.name)}</a>`).join('')}
+      </div>
+      <div class="mega-tiles">
+        ${tiles.map(([href, img, label, alt]) => `<a class="mega-tile" href="${href}"><span class="mega-ph"><img src="${img}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"></span><span class="mega-label">${esc(label)}</span></a>`).join('')}
+      </div>
+    </div>`;
   const isActive = (h) => (here === h ? 'active' : '');
 
   const header = $('#site-header');
@@ -188,7 +209,7 @@ async function renderLayout() {
           <a href="/" class="logo" aria-label="${brand} home"><img src="/img/logo.webp" alt="" width="58" height="58"><span class="logo-text">${brand}<small>CLOTHING</small></span></a>
         </div>
         <nav class="main-nav" aria-label="Main">
-          <div class="nav-drop"><button type="button" aria-haspopup="true">Women ${icon('chevron')}</button><div class="drop-menu">${womenMenu}</div></div>
+          <div class="nav-drop"><button type="button" id="mega-btn" aria-expanded="false" aria-controls="mega-women">Women ${icon('chevron')}</button></div>
           <a href="/shop.html" class="${isActive('/shop.html')}">Shop All</a>
           <a href="/wishlist.html" class="${isActive('/wishlist.html')}">Wishlist</a>
           <a href="/contact.html" class="${isActive('/contact.html')}">Contact Us</a>
@@ -201,6 +222,7 @@ async function renderLayout() {
           <a class="icon-btn" href="/cart.html" data-open="cart" aria-label="Shopping cart">${icon('cart')}<span class="cart-count" data-cart-count hidden>0</span></a>
         </div>
       </div>
+      <div class="mega" id="mega-women" aria-label="Women">${womenMenu}</div>
     </header>
     <div class="overlay" data-overlay></div>
     <aside class="drawer left" id="menu-drawer" aria-label="Menu">
@@ -283,6 +305,16 @@ function wireDrawers() {
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
   document.addEventListener('cart:open', () => open('cart'));
   document.addEventListener('cart:change', () => { if (panels.cart?.classList.contains('open')) renderMiniCart(); });
+
+  // Women mega menu: opens on click, closes on outside click, Escape, or another panel opening.
+  const megaBtn = $('#mega-btn'), mega = $('#mega-women');
+  if (megaBtn && mega) {
+    const setMega = (on) => { mega.classList.toggle('open', on); megaBtn.setAttribute('aria-expanded', String(on)); };
+    megaBtn.addEventListener('click', (e) => { e.stopPropagation(); setMega(!mega.classList.contains('open')); });
+    document.addEventListener('click', (e) => { if (mega.classList.contains('open') && !mega.contains(e.target)) setMega(false); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mega.classList.contains('open')) { setMega(false); megaBtn.focus(); } });
+    for (const b of $$('[data-open]')) b.addEventListener('click', () => setMega(false));
+  }
 }
 
 export async function renderMiniCart() {
