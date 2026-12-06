@@ -306,11 +306,23 @@ function wireDrawers() {
   document.addEventListener('cart:open', () => open('cart'));
   document.addEventListener('cart:change', () => { if (panels.cart?.classList.contains('open')) renderMiniCart(); });
 
-  // Women mega menu: opens on click, closes on outside click, Escape, or another panel opening.
+  // Women mega menu: opens on hover (mouse) and closes when the pointer leaves the button + panel;
+  // click/Enter still toggles it for touch screens and keyboards. Also closes on outside click, Escape, or another panel opening.
   const megaBtn = $('#mega-btn'), mega = $('#mega-women');
   if (megaBtn && mega) {
-    const setMega = (on) => { mega.classList.toggle('open', on); megaBtn.setAttribute('aria-expanded', String(on)); };
-    megaBtn.addEventListener('click', (e) => { e.stopPropagation(); setMega(!mega.classList.contains('open')); });
+    let hoverTimer;
+    const setMega = (on) => { clearTimeout(hoverTimer); mega.classList.toggle('open', on); megaBtn.setAttribute('aria-expanded', String(on)); };
+    const canHover = matchMedia('(hover: hover) and (pointer: fine)');
+    for (const el of [megaBtn.parentElement, mega]) {
+      // Short delays: ignore a pointer just passing over the nav, and let it travel from the button down into the panel.
+      el.addEventListener('mouseenter', () => { if (!canHover.matches) return; clearTimeout(hoverTimer); hoverTimer = setTimeout(() => setMega(true), 80); });
+      el.addEventListener('mouseleave', () => { if (!canHover.matches) return; clearTimeout(hoverTimer); hoverTimer = setTimeout(() => setMega(false), 200); });
+    }
+    megaBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // With a mouse the panel is already open from hovering, so a click keeps it open; keyboard (detail 0) and touch toggle.
+      if (canHover.matches && e.detail > 0) setMega(true); else setMega(!mega.classList.contains('open'));
+    });
     document.addEventListener('click', (e) => { if (mega.classList.contains('open') && !mega.contains(e.target)) setMega(false); });
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && mega.classList.contains('open')) { setMega(false); megaBtn.focus(); } });
     for (const b of $$('[data-open]')) b.addEventListener('click', () => setMega(false));
