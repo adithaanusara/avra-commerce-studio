@@ -493,11 +493,11 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .gallery.single .thumbs { display: none; }
 
 /* Pill button (home "View all"): black with a dot; on hover turns white with an ↗ arrow. */
-.btn-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 216px; height: 56px; padding: 0 34px; border: 1.5px solid #000; border-radius: 999px; background: #000; color: #fff; font-size: 16px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-decoration: none; transition: background .3s, color .3s; }
-.btn-pill .pill-arrow { width: 0; height: 15px; margin-right: 0; opacity: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: width .3s, margin .3s, opacity .3s; }
-.btn-pill .pill-dot { width: 7px; height: 7px; margin-left: 14px; border-radius: 50%; background: currentColor; transition: width .3s, margin .3s, opacity .3s; }
+.btn-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 160px; height: 44px; padding: 0 26px; border: 1.5px solid #000; border-radius: 999px; background: #000; color: #fff; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; text-decoration: none; transition: background .3s, color .3s; }
+.btn-pill .pill-arrow { width: 0; height: 12px; margin-right: 0; opacity: 0; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: width .3s, margin .3s, opacity .3s; }
+.btn-pill .pill-dot { width: 6px; height: 6px; margin-left: 11px; border-radius: 50%; background: currentColor; transition: width .3s, margin .3s, opacity .3s; }
 .btn-pill:hover, .btn-pill:focus-visible { background: #fff; color: #000; }
-.btn-pill:hover .pill-arrow, .btn-pill:focus-visible .pill-arrow { width: 15px; margin-right: 16px; opacity: 1; }
+.btn-pill:hover .pill-arrow, .btn-pill:focus-visible .pill-arrow { width: 12px; margin-right: 12px; opacity: 1; }
 .btn-pill:hover .pill-dot, .btn-pill:focus-visible .pill-dot { width: 0; margin-left: 0; opacity: 0; }
 .btn-pill:focus-visible { outline: 2px solid #000; outline-offset: 3px; }
-@media (max-width: 600px) { .btn-pill { height: 50px; min-width: 190px; font-size: 14px; } }
+@media (max-width: 600px) { .btn-pill { height: 42px; min-width: 150px; font-size: 12px; } }
