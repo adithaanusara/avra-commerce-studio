@@ -20,7 +20,7 @@ if (process.argv.includes('--remove-demo')) {
   process.exit(0);
 }
 
-const categories = ['Dresses', 'Maxi Dresses', 'Party Dresses', 'Tops & Blouses', 'Pants', 'Co-ord Sets'];
+const categories = ['Dresses', 'Maxi Dresses', 'Party Dresses', 'Tops & Blouses', 'T-Shirts', 'Pants', 'Co-ord Sets'];
 categories.forEach((name, i) => db.prepare('INSERT OR IGNORE INTO categories (name, slug, sort) VALUES (?, ?, ?)').run(name, slugify(name), i));
 const cat = (name) => db.prepare('SELECT id FROM categories WHERE slug = ?').get(slugify(name)).id;
 
@@ -66,8 +66,38 @@ for (const [i, [name, category, price, compare, imgs, type, length, sleeve, desc
     sku, slugify(name), name,
     `${desc}\n\nModel is 5'6" and wears size S.\nGentle hand wash or dry clean.\n\nDEMO PRODUCT — replace with the real product from the admin panel.`,
     cat(category), price * 100, compare ? compare * 100 : null, JSON.stringify(sizes), i % 9 === 4 ? 0 : 6 + (i % 5) * 3,
-    JSON.stringify(images), images[0].tryon, type, length, sleeve, type === 'other' && category === 'Pants' ? 0 : 1, i < 8 ? 1 : 0, `-${i} hours`);
+    JSON.stringify(images), images[0].tryon, type, length, sleeve, type === 'other' && category === 'Pants' ? 0 : 1, i < 8 ? 1 : 0, `-${i + 1} hours`);
   created++;
+}
+
+// Real Tuutoo pieces, photographed from the brand's own video (seed-data/images/tt-*.webp).
+// SKU TT-xxx so `--remove-demo` keeps them. Prices are starting values — confirm them in Admin.
+// [name, category, price, images, garmentType, length, sleeve, description]
+const tuutoo = [
+  ['Red Butterfly V-Back Tee', 'T-Shirts', 2950, ['tt-bfly-red-1', 'tt-bfly-red-2'], 'shirt', 70, 22, 'Relaxed red tee with a deep V-back and a large watercolour butterfly print across the back.'],
+  ['Black Butterfly V-Back Tee', 'T-Shirts', 2950, ['tt-bfly-black-1', 'tt-bfly-black-2'], 'shirt', 70, 22, 'Our signature V-back tee in black, finished with a bold multicolour butterfly print on the back.'],
+  ['Black "Cool" Graphic Tee', 'T-Shirts', 2750, ['tt-cool-1', 'tt-cool-2'], 'shirt', 72, 22, 'Easy oversized black tee with a playful front graphic and side pockets.'],
+  ['Black Cameo Back-Print Tee', 'T-Shirts', 2850, ['tt-cameo-1', 'tt-cameo-2'], 'shirt', 70, 22, 'Minimal black tee with a framed cameo print on the back — simple from the front, a detail from behind.'],
+  ['Pastel Butterfly Tiered Cami Dress', 'Dresses', 4950, ['tt-pastel-1', 'tt-pastel-2'], 'dress', 100, 0, 'Strappy tiered dress in pink, yellow, lilac, mint and blue with a butterfly print on the bodice.'],
+  ['Rainbow Colour-Block Tee Dress', 'Dresses', 4650, ['tt-rainbow-1', 'tt-rainbow-2'], 'dress', 95, 22, 'Comfy tee dress in rainbow colour blocks with a "Let your colors shine" print and side pockets.'],
+  ['White Heart Patch Shift Dress', 'Dresses', 4450, ['tt-heart-1'], 'dress', 98, 0, 'Sleeveless white shift dress with black and blue-check heart patches.'],
+  ['Mustard Koi Shirt Dress', 'Dresses', 4850, ['tt-mustard-1'], 'dress', 105, 22, 'Button-front shirt dress in mustard with an embroidered koi fish on the chest.'],
+  ['Black Koi Shirt Dress', 'Dresses', 4850, ['tt-blackshirt-1'], 'dress', 105, 22, 'Button-front shirt dress in black with a colourful embroidered koi fish on the chest.'],
+];
+let createdTT = 0;
+const ttBase = db.prepare("SELECT datetime('now') AS t").get().t;
+const ttOrder = ["Red Butterfly V-Back Tee", "Pastel Butterfly Tiered Cami Dress", "Black \"Cool\" Graphic Tee", "Rainbow Colour-Block Tee Dress", "Black Butterfly V-Back Tee", "White Heart Patch Shift Dress", "Black Cameo Back-Print Tee", "Mustard Koi Shirt Dress", "Black Koi Shirt Dress"];
+for (const [i, [name, category, price, imgs, type, length, sleeve, desc]] of tuutoo.entries()) {
+  const sku = `TT-${String(i + 1).padStart(3, '0')}`;
+  if (db.prepare('SELECT 1 FROM products WHERE sku = ?').get(sku)) continue;
+  const images = [];
+  for (const f of imgs) images.push(await saveProductImage(read(`${f}.webp`)));
+  db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, images, try_on_image, garment_type, garment_length, sleeve_length, customizable, featured, active, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, datetime(?, ?))`).run(
+    sku, slugify(name), name, `${desc}\n\nAvailable in standard sizes or tailored to your measurements.\nGentle hand wash.`,
+    cat(category), price * 100, JSON.stringify(['XS', 'S', 'M', 'L', 'XL', 'XXL']), 12,
+    JSON.stringify(images), images[0].tryon, type, length, sleeve, ttBase, `-${Math.max(0, ttOrder.indexOf(name))} minutes`);
+  createdTT++;
 }
 
 const s = getSettings();
@@ -81,4 +111,4 @@ if (!s.hero?.length) {
   for (const [f, title, subtitle, link] of slides) { const im = await saveProductImage(read(f)); hero.push({ src: im.src, thumb: im.thumb, tryon: im.tryon, title, subtitle, link }); }
   saveSettings({ hero });
 }
-console.log(`Categories and banners ready. Created ${created} demo products (SKU DEMO-xxx). Remove them later with: npm run seed -- --remove-demo`);
+console.log(`Categories and banners ready. Created ${createdTT} Tuutoo products (SKU TT-xxx) and ${created} demo products (SKU DEMO-xxx). Remove them later with: npm run seed -- --remove-demo`);

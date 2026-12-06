@@ -178,7 +178,7 @@ async function renderLayout() {
   // Mega menu picture tiles (photos from the brand video); fall back to Shop All if a category is empty.
   const tiles = [
     ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp', 'New arrivals', 'Red butterfly print top'],
-    [hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp', 'Tops & tees', 'Black graphic tee'],
+    [hasCat('t-shirts') ? catUrl('t-shirts') : hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp', 'Tops & tees', 'Black graphic tee'],
     [hasCat('dresses') ? catUrl('dresses') : '/shop.html', '/img/menu/dresses.webp', 'Dresses', 'Pastel tiered dress'],
   ];
   const womenMenu = `
