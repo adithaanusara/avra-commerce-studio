@@ -49,16 +49,13 @@ function slider(track, onChange, signal) {
   return { go, step: (d) => go(cur + d), get index() { return cur; } };
 }
 
-const fine = matchMedia('(hover: hover) and (pointer: fine)');
 const lb = document.createElement('dialog');
 lb.className = 'lightbox';
 lb.setAttribute('aria-label', `${p.name} photos`);
 document.body.append(lb);
 let imgs = [], n = 0, gallery = null, lbSlider = null, slides = null, galleryAbort = null;
-const unzoom = () => slides && $$('.slide img', slides).forEach((im) => im.classList.toggle('zoom', false));
 const openViewer = (start) => {
   if (!n) return;
-  unzoom();
   lb.showModal();
   document.documentElement.classList.add('lb-open');
   requestAnimationFrame(() => lbSlider.go(Number.isInteger(start) && start >= 0 ? start : gallery.index, false));
@@ -88,21 +85,11 @@ function renderGallery() {
   gallery = slider(slides, (i) => {
     $$('#thumbs button').forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); });
     if ($('#g-count')) $('#g-count').textContent = `${i + 1} / ${n}`;
-    unzoom();
   }, signal);
   gallery.go(0, false);
   $$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => gallery.go(i)));
   $$('.g-nav', main).forEach((b) => b.addEventListener('click', () => gallery.step(+b.dataset.step)));
-  // Hover zoom on desktop (follows the pointer); a click opens the full-screen viewer.
-  slides.addEventListener('mousemove', (e) => {
-    if (!fine.matches) return;
-    const im = e.target.closest('.slide')?.querySelector('img');
-    if (!im) return;
-    const r = im.getBoundingClientRect();
-    im.style.transformOrigin = `${((e.clientX - r.left) / r.width) * 100}% ${((e.clientY - r.top) / r.height) * 100}%`;
-    im.classList.add('zoom');
-  });
-  slides.addEventListener('mouseleave', unzoom);
+  // A click opens the full-screen viewer (no hover zoom — the photo stays as it is).
   slides.addEventListener('click', (e) => openViewer([...slides.children].indexOf(e.target.closest('.slide'))));
   $('#g-full')?.addEventListener('click', () => openViewer());
 
