@@ -40,7 +40,7 @@ export async function saveBannerImage(buf, { maxWidth = 2400, minWidth = 1000 } 
   const meta = await img.metadata();
   if (!meta.width || meta.width < minWidth) throw bad(`Banner image must be at least ${minWidth}px wide.`);
   const id = randomToken(12);
-  const info = await img.resize({ width: maxWidth, withoutEnlargement: true }).webp({ quality: 86, smartSubsample: true })
+  const info = await img.resize({ width: maxWidth, withoutEnlargement: true }).webp({ quality: 95, smartSubsample: true, effort: 6 })
     .toFile(path.join(config.uploadDir, `${id}.webp`));
   return { src: `/uploads/${id}.webp`, width: info.width, height: info.height };
 }
