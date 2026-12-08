@@ -433,19 +433,54 @@ async function wireLooks(s) {
     const picked = new Set(l.productIds);
     ed.innerHTML = `<h3>${index === null ? 'New look' : `Edit look ${index + 1}`}</h3>
       <div class="grid2"><label>Look title (optional)<input id="look-title" maxlength="80" value="${esc(l.title)}" placeholder="e.g. Weekend brunch"></label>
-        <label>Look photo${l.image ? ' (choose to replace)' : ''}<input type="file" id="look-file" accept="image/jpeg,image/png,image/webp"></label></div>
+        <label>Model cut-out${l.image ? ' (choose to replace)' : ''}<input type="file" id="look-file" accept="image/png,image/webp,image/jpeg"><span class="hint">Full-body photo with the background removed (transparent PNG/WebP), about 1200 × 1600 px.</span></label></div>
       ${l.image ? `<div class="look-cur"><img src="${esc(l.image.src)}" alt=""><label class="check"><input type="checkbox" id="look-rm-img"> Take this photo off the look</label></div>` : ''}
       <p class="hint">Choose 1–4 sale items in this look (<span id="look-n">${picked.size}</span> chosen).</p>
       ${items.length ? `<div class="look-pick">${items.map((p) => `<label class="pick${picked.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${picked.has(p.id) ? 'checked' : ''}>
         <img src="${esc(thumbOf(p))}" alt=""><span>${esc(p.name)}</span><small>${money(p.price)} <s>${money(p.comparePrice)}</s>${p.active ? '' : ' · hidden'}</small></label>`).join('')}</div>`
         : '<p class="notice">No products are on sale. Edit a product and set a “Compare at” price higher than its price.</p>'}
+      <div class="look-cuts-wrap"><h4>Garment cut-outs</h4><p class="hint">Just the clothes, background and person removed (transparent PNG/WebP, about 800 × 1100 px). They hang on the rail and drop into the bag. Saved straight away and reused in every look.</p><div id="look-cuts" class="look-cuts"></div></div>
       <div class="tools"><button type="button" class="btn" id="look-save">Save look</button><button type="button" class="btn outline" id="look-cancel">Cancel</button></div>`;
     ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const count = () => ed.querySelectorAll('.pick input:checked').length;
+    const itemById = new Map(items.map((p) => [p.id, p]));
+    let cuts = { ...(s.cutouts || {}) };
+    const renderCuts = () => {
+      const ids = [...ed.querySelectorAll('.pick input:checked')].map((c) => +c.value);
+      $('#look-cuts').innerHTML = ids.length ? ids.map((id) => {
+        const p = itemById.get(id), c = cuts[id];
+        return `<div class="cut-tile" data-cut="${id}">
+          <div class="cut-prev">${c ? `<img src="${esc(c.src)}" alt="">` : '<span>No cut-out<br>(photo is used)</span>'}</div>
+          <b>${esc(p?.name || `#${id}`)}</b>
+          <label class="btn small outline">${c ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/webp,image/jpeg" hidden data-cut-file="${id}"></label>
+          ${c ? `<button type="button" class="btn small danger" data-cut-del="${id}">Delete</button>` : ''}
+        </div>`;
+      }).join('') : '<p class="hint">Choose items above first.</p>';
+      $$('[data-cut-file]', ed).forEach((inp) => {
+        inp.onchange = async () => {
+          const f = inp.files[0]; if (!f) return;
+          if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+          const fd = new FormData(); fd.append('image', f);
+          inp.closest('.cut-tile').classList.add('busy');
+          try { cuts = (await api(`/settings/cutouts/${inp.dataset.cutFile}`, { method: 'POST', form: fd })).cutouts || {}; s.cutouts = cuts; toast('Cut-out saved'); }
+          catch (err) { toast(err.message, true); }
+          renderCuts();
+        };
+      });
+      $$('[data-cut-del]', ed).forEach((b) => {
+        b.onclick = async () => {
+          if (!confirm('Delete this garment cut-out?')) return;
+          try { cuts = (await api(`/settings/cutouts/${b.dataset.cutDel}`, { method: 'DELETE' })).cutouts || {}; s.cutouts = cuts; } catch (err) { toast(err.message, true); }
+          renderCuts();
+        };
+      });
+    };
+    renderCuts();
     ed.querySelectorAll('.pick input').forEach((c) => c.addEventListener('change', () => {
       if (count() > 4) { c.checked = false; toast('Up to 4 items in a look', true); return; }
       c.closest('.pick').classList.toggle('on', c.checked);
       $('#look-n').textContent = count();
+      renderCuts();
     }));
     $('#look-cancel').onclick = () => { ed.hidden = true; ed.innerHTML = ''; };
     $('#look-save').onclick = async (e) => {
@@ -512,7 +547,7 @@ async function settings() {
         <div class="tools"><button type="button" class="btn" id="banner-save">${s.banner?.src ? 'Update banner' : 'Add banner'}</button>${s.banner?.src ? '<button type="button" class="btn danger" id="banner-del">Remove banner</button>' : ''}</div>
       </div>
       <div class="card stack" id="looks-card"><h2>Sale lookbook (Shop the look)</h2>
-        <p class="hint">Shown on the homepage as <b>Shop the look</b>. Only <b>sale items</b> can be added (products whose “Compare at” price is higher than the price); items that go off sale or sell out are hidden automatically. Look photo: <b>portrait 1200 × 1500 px</b> (4:5). ${(s.looks || []).length ? '' : '<br><b>No looks yet</b> — until you add one, the homepage groups your newest sale items three to a look.'}</p>
+        <p class="hint">Shown on the homepage as <b>Shop the look</b>. Only <b>sale items</b> can be added (products whose “Compare at” price is higher than the price); items that go off sale or sell out are hidden automatically. For the look stage upload a <b>model cut-out</b> (background removed) and a <b>garment cut-out</b> for each item; see <code>tools/make-cutouts.py</code>, or use a background remover such as remove.bg / Canva. ${(s.looks || []).length ? '' : '<br><b>No looks yet</b> — until you add one, the homepage groups your newest sale items three to a look.'}</p>
         <div id="looks-list" class="looks-list"></div>
         <div class="tools"><button type="button" class="btn" id="look-add">+ Add look</button></div>
         <div id="look-editor" class="look-editor" hidden></div>

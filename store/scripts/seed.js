@@ -109,6 +109,21 @@ if (!s.hero?.length) {
   for (const [f, title, subtitle, link] of slides) { const im = await saveProductImage(read(f)); hero.push({ src: im.src, thumb: im.thumb, tryon: im.tryon, title, subtitle, link }); }
   saveSettings({ hero });
 }
+// Garment cut-outs for the Tuutoo pieces (used by "Shop the look" once they are on sale).
+{
+  const cutouts = { ...(getSettings().cutouts || {}) };
+  const files = { 'TT-001': 'red', 'TT-002': 'leaf', 'TT-003': 'lilac', 'TT-004': 'cats', 'TT-005': 'lotus', 'TT-006': 'folk', 'TT-007': 'kurta', 'TT-008': 'daisy' };
+  let added = 0;
+  for (const [sku, f] of Object.entries(files)) {
+    const row = db.prepare('SELECT id FROM products WHERE sku = ?').get(sku);
+    const file = path.join(ROOT, 'seed-data', 'cutouts', `tt-${f}-garment.webp`);
+    if (!row || cutouts[row.id] || !fs.existsSync(file)) continue;
+    cutouts[row.id] = await saveBannerImage(fs.readFileSync(file), { maxWidth: 900, minWidth: 150 });
+    added++;
+  }
+  if (added) saveSettings({ cutouts });
+}
+
 if (!s.banner) {
   // Full-width homepage banner (Admin → Settings can replace or remove it).
   const b = await saveBannerImage(read('banner-1.webp'), { maxWidth: 2400, minWidth: 1200 });

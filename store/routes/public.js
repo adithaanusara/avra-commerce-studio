@@ -51,7 +51,14 @@ router.get('/looks', (req, res) => {
     looks = [];
     for (let i = 0; i < Math.min(sale.length, 12); i += 3) looks.push({ title: '', image: null, products: sale.slice(i, i + 3) });
   }
-  for (const l of looks) if (!l.image) { const p = l.products[0]; const im = p.images.find((x) => !x.color || x.color === p.colors[0]?.name) || p.images[0]; l.image = im ? { src: im.src } : null; }
+  // Model cut-outs come from admin; otherwise the first item's photo is shown in a frame.
+  for (const l of looks) {
+    if (l.image) { l.image = { src: l.image.src, width: l.image.width, height: l.image.height, cutout: true }; continue; }
+    const p = l.products[0]; const im = p.images.find((x) => !x.color || x.color === p.colors[0]?.name) || p.images[0];
+    l.image = im ? { src: im.src, cutout: false } : null;
+  }
+  const cut = getSettings().cutouts || {};
+  for (const l of looks) l.products = l.products.map((p) => (cut[p.id]?.src ? { ...p, cutout: { src: cut[p.id].src, width: cut[p.id].width, height: cut[p.id].height } } : p));
   res.json({ looks });
 });
 

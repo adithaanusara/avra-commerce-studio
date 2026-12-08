@@ -460,7 +460,7 @@ router.post('/settings/looks', upload.single('image'), async (req, res) => {
   const old = looks[index] || {};
   const next = { title: str(req.body.title, { max: 80, name: 'Look title' }), image: old.image || null, productIds: ids };
   if (req.file) {
-    const im = await saveBannerImage(req.file.buffer, { maxWidth: 1400, minWidth: 500 });
+    const im = await saveBannerImage(req.file.buffer, { maxWidth: 1200, minWidth: 300 });
     if (old.image?.src) deleteImageFiles([{ src: old.image.src }]);
     next.image = im;
   } else if (req.body.removeImage === 'true' && old.image?.src) {
@@ -468,6 +468,28 @@ router.post('/settings/looks', upload.single('image'), async (req, res) => {
   }
   looks[index] = next;
   saveSettings({ looks });
+  res.json(getSettings());
+});
+
+// Garment cut-out (transparent PNG/WebP of just the clothes) for one product.
+router.post('/settings/cutouts/:id', upload.single('image'), async (req, res) => {
+  const id = int(req.params.id, { min: 1, name: 'Product' });
+  if (!getProductById(id)) throw bad('Product not found.');
+  if (!req.file) throw bad('Choose the cut-out image.');
+  const cutouts = { ...(getSettings().cutouts || {}) };
+  const im = await saveBannerImage(req.file.buffer, { maxWidth: 900, minWidth: 150 });
+  if (cutouts[id]?.src) deleteImageFiles([{ src: cutouts[id].src }]);
+  cutouts[id] = im;
+  saveSettings({ cutouts });
+  res.json(getSettings());
+});
+
+router.delete('/settings/cutouts/:id', (req, res) => {
+  const id = int(req.params.id, { min: 1, name: 'Product' });
+  const cutouts = { ...(getSettings().cutouts || {}) };
+  if (cutouts[id]?.src) deleteImageFiles([{ src: cutouts[id].src }]);
+  delete cutouts[id];
+  saveSettings({ cutouts });
   res.json(getSettings());
 });
 

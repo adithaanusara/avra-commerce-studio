@@ -115,6 +115,8 @@ export const DEFAULT_SETTINGS = {
   banner: null,
   // Sale lookbook ("Shop the look"): [{title, image: {src,width,height}|null, productIds: [id]}]. Empty = built from sale items.
   looks: [],
+  // Garment cut-outs (transparent) used by the lookbook rail and bag animation: {productId: {src,width,height}}
+  cutouts: {},
 };
 
 export function getSettings() {

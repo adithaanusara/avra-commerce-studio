@@ -211,5 +211,10 @@ test('sale lookbook shows only active, in-stock sale items', async () => {
   assert.equal(looks.length, 1, 'a look with no sale items is hidden');
   assert.deepEqual(looks[0].products.map((p) => p.name), ['Sale A']);
   assert.equal(looks[0].image.src, '/uploads/x.webp', 'falls back to the first item photo');
-  saveSettings({ looks: [] });
+  assert.equal(looks[0].image.cutout, false);
+  saveSettings({ looks: [{ title: 'Cut', image: { src: '/uploads/m.webp', width: 600, height: 1500 }, productIds: [Number(sale)] }], cutouts: { [Number(sale)]: { src: '/uploads/g.webp', width: 400, height: 800 } } });
+  ({ looks } = await (await req('/api/looks')).json());
+  assert.equal(looks[0].image.cutout, true, 'admin model cut-out is used');
+  assert.equal(looks[0].products[0].cutout.src, '/uploads/g.webp', 'garment cut-out is attached');
+  saveSettings({ looks: [], cutouts: {} });
 });

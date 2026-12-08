@@ -140,3 +140,11 @@ pre.log { background: #fbf9f7; border: 1px solid var(--line); padding: 10px; bor
 .pick span { font-weight: 600; line-height: 1.25; }
 .pick small { color: var(--muted); }
 @media (max-width: 700px) { .look-row { grid-template-columns: 48px 1fr; } .look-acts { grid-column: 1 / -1; justify-content: flex-start; } }
+.look-cuts-wrap h4 { margin: 4px 0 0; }
+.look-cuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.cut-tile { display: grid; gap: 6px; align-content: start; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 12px; }
+.cut-tile.busy { opacity: .5; pointer-events: none; }
+.cut-prev { height: 150px; display: grid; place-items: center; border-radius: 4px; text-align: center; color: var(--muted); font-size: 11px;
+  background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+.cut-prev img { max-height: 140px; max-width: 100%; object-fit: contain; }
+.cut-tile .btn { justify-content: center; }

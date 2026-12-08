@@ -62,31 +62,56 @@
     </div>
     <div class="lk">
       <div class="lk-stage" id="lk-stage">
-        <div class="lk-frames" id="lk-frames"></div>
+        <div class="lk-models" id="lk-models"></div>
+        <div class="lk-cursor" id="lk-cursor" aria-hidden="true">View</div>
+        <div class="tt-bag-pos" id="tt-bag-pos">
+          <button class="tt-bag" type="button" id="tt-bag" aria-label="Open your bag" hidden>
+            <span class="tt-bag-shadow"></span>
+            <svg class="tt-bag-back" viewBox="0 0 200 250" aria-hidden="true">
+              <defs><linearGradient id="bagIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9c9c9"/><stop offset="1" stop-color="#e2e2e2"/></linearGradient></defs>
+              <path class="rope" d="M84 64 C86 18 146 18 150 64"/>
+              <path fill="url(#bagIn)" d="M22 72 L46 62 H186 L162 72 Z"/>
+            </svg>
+            <span class="tt-bag-items" id="tt-bag-items"></span>
+            <svg class="tt-bag-front" viewBox="0 0 200 250" aria-hidden="true">
+              <defs>
+                <linearGradient id="bagFace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".75" stop-color="#fbfbfb"/><stop offset="1" stop-color="#efefef"/></linearGradient>
+                <linearGradient id="bagShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".07"/><stop offset=".12" stop-color="#000" stop-opacity="0"/><stop offset=".85" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".06"/></linearGradient>
+                <linearGradient id="bagSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#dcdcdc"/><stop offset="1" stop-color="#cbcbcb"/></linearGradient>
+              </defs>
+              <path fill="url(#bagSide)" d="M162 72 L186 62 V236 L162 246 Z"/>
+              <path d="M162 72 L174 67 L174 241 L162 246 Z" fill="#000" opacity=".05"/>
+              <rect x="22" y="72" width="140" height="174" fill="url(#bagFace)"/>
+              <rect x="22" y="72" width="140" height="174" fill="url(#bagShade)"/>
+              <path d="M22 72 H162" stroke="#d9d9d9" stroke-width="1"/>
+              <path d="M22 84 H162" stroke="#000" stroke-opacity=".05" stroke-width="1"/>
+              <image href="/img/logo.webp" x="72" y="118" width="40" height="40"/>
+              <text x="92" y="182" text-anchor="middle" class="w">TUUTOO</text>
+              <text x="92" y="196" text-anchor="middle" class="s">CLOTHING</text>
+              <path class="rope" d="M62 80 C64 26 120 26 122 80"/>
+              <circle cx="62" cy="81" r="2.6" class="rivet"/><circle cx="122" cy="81" r="2.6" class="rivet"/>
+            </svg>
+            <span class="tt-bag-count" id="tt-bag-count">0</span>
+            <span class="tt-bag-plus" id="tt-bag-plus">+1</span>
+          </button>
+        </div>
+        <div class="lk-ctrl">
+          <button class="lk-arrow" type="button" id="lk-prev" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+          <span class="lk-count" id="lk-count" aria-live="polite"></span>
+          <button class="lk-arrow" type="button" id="lk-next" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+        </div>
         <span class="lk-stage-badge" id="lk-stage-badge"></span>
-        <button class="lk-arrow prev" type="button" id="lk-prev" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
-        <button class="lk-arrow next" type="button" id="lk-next" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
-        <div class="lk-count" id="lk-count" aria-live="polite"></div>
-        <button class="tt-bag" type="button" id="tt-bag" aria-label="Open your bag" hidden>
-          <svg class="tt-bag-svg" viewBox="0 0 160 190" aria-hidden="true">
-            <path class="h" d="M52 64V44a28 28 0 0 1 56 0v20"/>
-            <path class="body" d="M22 60h116l10 122H12Z"/>
-            <path class="fold" d="M22 60h116l-4 10H26Z"/>
-            <text x="80" y="128" text-anchor="middle" class="w">TUUTOO</text>
-            <text x="80" y="146" text-anchor="middle" class="s">CLOTHING</text>
-          </svg>
-          <span class="tt-bag-count" id="tt-bag-count">0</span>
-        </button>
       </div>
       <div class="lk-panel">
         <div class="lk-panel-head">
           <div><span class="lk-k">In this look</span><span class="lk-k strong" id="lk-pieces"></span></div>
           <span class="lk-k sale">Sale</span>
         </div>
-        <div class="lk-rail"><i></i></div>
-        <div class="lk-items" id="lk-items"></div>
+        <div class="lk-rack" id="lk-rack">
+          <div class="lk-rail" aria-hidden="true"></div>
+          <div class="lk-items" id="lk-items"></div>
+        </div>
         <button class="lk-complete" type="button" id="lk-complete"><span>Complete the look</span><span class="lk-total" id="lk-total"></span></button>
-        <div class="lk-thumbs" id="lk-thumbs" role="tablist" aria-label="Choose a look"></div>
       </div>
     </div>
   </div>
