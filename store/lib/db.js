@@ -113,6 +113,8 @@ export const DEFAULT_SETTINGS = {
   heroLink: '/shop.html',    // where the video banner's button goes
   // Full-width image banner under New arrivals: {src, width, height, mobileSrc?, mobileWidth?, mobileHeight?, link, alt}
   banner: null,
+  // Sale lookbook ("Shop the look"): [{title, image: {src,width,height}|null, productIds: [id]}]. Empty = built from sale items.
+  looks: [],
 };
 
 export function getSettings() {

@@ -54,11 +54,41 @@
 
 <section class="promo-banner" id="promo-banner" hidden aria-label="Featured collection"></section>
 
-<section class="section" id="sale-section" hidden>
+<section class="section lookbook" id="lookbook" hidden aria-labelledby="lk-title">
   <div class="wrap">
-    <div class="section-head"><div class="eyebrow">Limited time</div><h2>On sale</h2></div>
-    <div class="grid" id="sale-grid"></div>
-    <div class="load-more"><a class="btn outline" href="/shop.html?sale=1">View all sale</a></div>
+    <div class="lk-head">
+      <div><div class="eyebrow"><span class="lk-sale-tag">Sale</span> Limited time</div><h2 id="lk-title">Shop the look</h2></div>
+      <a class="lk-all" href="/shop.html?sale=1">View all sale <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
+    </div>
+    <div class="lk">
+      <div class="lk-stage" id="lk-stage">
+        <div class="lk-frames" id="lk-frames"></div>
+        <span class="lk-stage-badge" id="lk-stage-badge"></span>
+        <button class="lk-arrow prev" type="button" id="lk-prev" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button class="lk-arrow next" type="button" id="lk-next" aria-label="Next look"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+        <div class="lk-count" id="lk-count" aria-live="polite"></div>
+        <button class="tt-bag" type="button" id="tt-bag" aria-label="Open your bag" hidden>
+          <svg class="tt-bag-svg" viewBox="0 0 160 190" aria-hidden="true">
+            <path class="h" d="M52 64V44a28 28 0 0 1 56 0v20"/>
+            <path class="body" d="M22 60h116l10 122H12Z"/>
+            <path class="fold" d="M22 60h116l-4 10H26Z"/>
+            <text x="80" y="128" text-anchor="middle" class="w">TUUTOO</text>
+            <text x="80" y="146" text-anchor="middle" class="s">CLOTHING</text>
+          </svg>
+          <span class="tt-bag-count" id="tt-bag-count">0</span>
+        </button>
+      </div>
+      <div class="lk-panel">
+        <div class="lk-panel-head">
+          <div><span class="lk-k">In this look</span><span class="lk-k strong" id="lk-pieces"></span></div>
+          <span class="lk-k sale">Sale</span>
+        </div>
+        <div class="lk-rail"><i></i></div>
+        <div class="lk-items" id="lk-items"></div>
+        <button class="lk-complete" type="button" id="lk-complete"><span>Complete the look</span><span class="lk-total" id="lk-total"></span></button>
+        <div class="lk-thumbs" id="lk-thumbs" role="tablist" aria-label="Choose a look"></div>
+      </div>
+    </div>
   </div>
 </section>
 

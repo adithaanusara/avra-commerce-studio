@@ -196,3 +196,20 @@ test('CSV parse + formula-injection-safe export', () => {
   assert.deepEqual(rows, [{ sku: 'A1', name: 'Rose, "Wrap" Dress', sizes: 'S|M' }]);
   assert.equal(csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
 });
+
+test('sale lookbook shows only active, in-stock sale items', async () => {
+  const { saveSettings } = await import('../lib/db.js');
+  const ins = db.prepare(`INSERT INTO products (sku, slug, name, price, compare_price, sizes, stock, images, active) VALUES (?, ?, ?, ?, ?, '["M"]', ?, '[{"src":"/uploads/x.webp","thumb":"/uploads/x-t.webp"}]', ?)`);
+  const sale = ins.run('L1', 'sale-a', 'Sale A', 300000, 400000, 4, 1).lastInsertRowid;
+  const full = ins.run('L2', 'full-b', 'Full Price B', 300000, null, 4, 1).lastInsertRowid;
+  const gone = ins.run('L3', 'sold-c', 'Sold Out C', 300000, 400000, 0, 1).lastInsertRowid;
+  let { looks } = await (await req('/api/looks')).json();
+  const names = looks.flatMap((l) => l.products.map((p) => p.name));
+  assert.deepEqual(names, ['Sale A'], 'auto looks: sale + in stock only');
+  saveSettings({ looks: [{ title: 'Mixed', image: null, productIds: [Number(full), Number(sale), Number(gone)] }, { title: 'Empty', image: null, productIds: [Number(full)] }] });
+  ({ looks } = await (await req('/api/looks')).json());
+  assert.equal(looks.length, 1, 'a look with no sale items is hidden');
+  assert.deepEqual(looks[0].products.map((p) => p.name), ['Sale A']);
+  assert.equal(looks[0].image.src, '/uploads/x.webp', 'falls back to the first item photo');
+  saveSettings({ looks: [] });
+});

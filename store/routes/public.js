@@ -38,6 +38,23 @@ router.get('/config', (req, res) => {
   });
 });
 
+// Sale lookbook. Only active products that are on sale (compare price above price) appear.
+// Without looks set in admin, the newest sale items are grouped three to a look.
+router.get('/looks', (req, res) => {
+  res.set('Cache-Control', 'public, max-age=60');
+  const sale = listProducts({ sale: true, sort: 'newest', limit: 48 }).rows.map(publicProduct).filter((p) => p.comparePrice && p.inStock);
+  const byId = new Map(sale.map((p) => [p.id, p]));
+  const set = Array.isArray(getSettings().looks) ? getSettings().looks : [];
+  let looks = set.map((l) => ({ title: l.title || '', image: l.image?.src ? l.image : null, products: (l.productIds || []).map((id) => byId.get(id)).filter(Boolean) }))
+    .filter((l) => l.products.length);
+  if (!set.length) {
+    looks = [];
+    for (let i = 0; i < Math.min(sale.length, 12); i += 3) looks.push({ title: '', image: null, products: sale.slice(i, i + 3) });
+  }
+  for (const l of looks) if (!l.image) { const p = l.products[0]; const im = p.images.find((x) => !x.color || x.color === p.colors[0]?.name) || p.images[0]; l.image = im ? { src: im.src } : null; }
+  res.json({ looks });
+});
+
 router.get('/categories', (req, res) => {
   const rows = db.prepare(`SELECT c.name, c.slug, COUNT(p.id) AS count FROM categories c
     LEFT JOIN products p ON p.category_id = c.id AND p.active = 1 GROUP BY c.id ORDER BY c.sort, c.name`).all();

@@ -1,4 +1,5 @@
 import { ready, api, $, $$, esc, productCard, skeletonCards } from './common.js';
+import { initLookbook } from './lookbook.js';
 
 $('#new-grid').innerHTML = skeletonCards(8);
 
@@ -77,12 +78,6 @@ if (banner?.src) {
 if (cfg.freeShippingOver) $('#usp-ship').textContent = `Free delivery over Rs. ${Number(cfg.freeShippingOver).toLocaleString('en-US')}`;
 if (cfg.exchangeDays) $('#usp-exchange').textContent = `Exchange within ${cfg.exchangeDays} days`;
 
-const [latest, sale] = await Promise.all([
-  api('/products?sort=newest&limit=8').catch(() => ({ products: [] })),
-  api('/products?sale=1&limit=4').catch(() => ({ products: [] })),
-]);
+initLookbook();
+const latest = await api('/products?sort=newest&limit=8').catch(() => ({ products: [] }));
 $('#new-grid').innerHTML = latest.products.length ? latest.products.map((p) => productCard(p, cfg)).join('') : '<p class="empty">New styles are coming soon.</p>';
-if (sale.products.length) {
-  $('#sale-grid').innerHTML = sale.products.map((p) => productCard(p, cfg)).join('');
-  $('#sale-section').hidden = false;
-}

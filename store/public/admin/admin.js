@@ -401,6 +401,84 @@ async function categories() {
 }
 
 /* ---------------- Settings ---------------- */
+/* ---------- Sale lookbook editor (inside Settings) ---------- */
+let saleCache = null;
+async function wireLooks(s) {
+  const looks = Array.isArray(s.looks) ? s.looks : [];
+  const list = $('#looks-list'), ed = $('#look-editor');
+  const sale = async () => (saleCache ||= (await api('/products?sale=1')).products);
+  const byId = new Map((looks.length ? await sale() : []).map((p) => [p.id, p]));
+  const thumbOf = (p) => p?.images?.[0]?.thumb || p?.images?.[0]?.src || '';
+  list.innerHTML = looks.map((l, i) => {
+    const ps = l.productIds.map((id) => byId.get(id));
+    const img = l.image?.src || thumbOf(ps.find(Boolean));
+    return `<div class="look-row">
+      ${img ? `<img src="${esc(img)}" alt="">` : '<span class="look-noimg"></span>'}
+      <div><b>Look ${i + 1}${l.title ? ` — ${esc(l.title)}` : ''}</b>
+        <small>${ps.map((p, k) => (p ? esc(p.name) : `<span class="warn">item #${l.productIds[k]} is no longer on sale</span>`)).join(' · ')}</small>
+        ${l.image ? '' : '<small>No look photo — the first item’s photo is used.</small>'}</div>
+      <div class="look-acts">
+        <button type="button" class="btn small outline" data-look-move="${i}" data-dir="up" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
+        <button type="button" class="btn small outline" data-look-move="${i}" data-dir="down" ${i < looks.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button>
+        <button type="button" class="btn small" data-look-edit="${i}">Edit</button>
+        <button type="button" class="btn small danger" data-look-del="${i}">Delete</button>
+      </div></div>`;
+  }).join('');
+  $('#look-add').hidden = looks.length >= 8;
+
+  async function openEditor(index) {
+    const l = index === null ? { title: '', image: null, productIds: [] } : looks[index];
+    ed.hidden = false; ed.innerHTML = '<p class="hint">Loading sale items…</p>';
+    const items = await sale();
+    const picked = new Set(l.productIds);
+    ed.innerHTML = `<h3>${index === null ? 'New look' : `Edit look ${index + 1}`}</h3>
+      <div class="grid2"><label>Look title (optional)<input id="look-title" maxlength="80" value="${esc(l.title)}" placeholder="e.g. Weekend brunch"></label>
+        <label>Look photo${l.image ? ' (choose to replace)' : ''}<input type="file" id="look-file" accept="image/jpeg,image/png,image/webp"></label></div>
+      ${l.image ? `<div class="look-cur"><img src="${esc(l.image.src)}" alt=""><label class="check"><input type="checkbox" id="look-rm-img"> Take this photo off the look</label></div>` : ''}
+      <p class="hint">Choose 1–4 sale items in this look (<span id="look-n">${picked.size}</span> chosen).</p>
+      ${items.length ? `<div class="look-pick">${items.map((p) => `<label class="pick${picked.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${picked.has(p.id) ? 'checked' : ''}>
+        <img src="${esc(thumbOf(p))}" alt=""><span>${esc(p.name)}</span><small>${money(p.price)} <s>${money(p.comparePrice)}</s>${p.active ? '' : ' · hidden'}</small></label>`).join('')}</div>`
+        : '<p class="notice">No products are on sale. Edit a product and set a “Compare at” price higher than its price.</p>'}
+      <div class="tools"><button type="button" class="btn" id="look-save">Save look</button><button type="button" class="btn outline" id="look-cancel">Cancel</button></div>`;
+    ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    const count = () => ed.querySelectorAll('.pick input:checked').length;
+    ed.querySelectorAll('.pick input').forEach((c) => c.addEventListener('change', () => {
+      if (count() > 4) { c.checked = false; toast('Up to 4 items in a look', true); return; }
+      c.closest('.pick').classList.toggle('on', c.checked);
+      $('#look-n').textContent = count();
+    }));
+    $('#look-cancel').onclick = () => { ed.hidden = true; ed.innerHTML = ''; };
+    $('#look-save').onclick = async (e) => {
+      const ids = [...ed.querySelectorAll('.pick input:checked')].map((c) => +c.value);
+      if (!ids.length) return toast('Choose at least one sale item', true);
+      const f = $('#look-file').files[0];
+      if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+      const fd = new FormData();
+      if (index !== null) fd.append('index', index);
+      fd.append('title', $('#look-title').value);
+      fd.append('productIds', JSON.stringify(ids));
+      if (f) fd.append('image', f);
+      if ($('#look-rm-img')?.checked) fd.append('removeImage', 'true');
+      e.target.disabled = true; e.target.textContent = f ? 'Uploading…' : 'Saving…';
+      try { await api('/settings/looks', { method: 'POST', form: fd }); toast('Look saved'); saleCache = null; settings(); }
+      catch (err) { toast(err.message, true); e.target.disabled = false; e.target.textContent = 'Save look'; }
+    };
+  }
+  $('#look-add').onclick = () => openEditor(null);
+  $$('[data-look-edit]').forEach((b) => { b.onclick = () => openEditor(+b.dataset.lookEdit); });
+  $$('[data-look-move]').forEach((b) => {
+    b.onclick = async () => {
+      try { await api(`/settings/looks/${b.dataset.lookMove}/move`, { method: 'POST', body: { dir: b.dataset.dir } }); settings(); } catch (err) { toast(err.message, true); }
+    };
+  });
+  $$('[data-look-del]').forEach((b) => {
+    b.onclick = async () => {
+      if (!confirm(`Delete look ${+b.dataset.lookDel + 1}?`)) return;
+      try { await api(`/settings/looks/${b.dataset.lookDel}`, { method: 'DELETE' }); toast('Look deleted'); settings(); } catch (err) { toast(err.message, true); }
+    };
+  });
+}
+
 async function settings() {
   const s = await api('/settings');
   const f = (k, label, type = 'text', hint = '') => `<label>${label}<input name="${k}" type="${type}" value="${esc(s[k])}">${hint ? `<span class="hint">${hint}</span>` : ''}</label>`;
@@ -432,6 +510,12 @@ async function settings() {
         <div class="grid2"><label>Link when clicked<input id="banner-link" placeholder="/shop.html?category=dresses" maxlength="200" value="${esc(s.banner?.link || '')}"></label>
           <label>Image description (for accessibility)<input id="banner-alt" maxlength="160" placeholder="e.g. New season dresses" value="${esc(s.banner?.alt || '')}"></label></div>
         <div class="tools"><button type="button" class="btn" id="banner-save">${s.banner?.src ? 'Update banner' : 'Add banner'}</button>${s.banner?.src ? '<button type="button" class="btn danger" id="banner-del">Remove banner</button>' : ''}</div>
+      </div>
+      <div class="card stack" id="looks-card"><h2>Sale lookbook (Shop the look)</h2>
+        <p class="hint">Shown on the homepage as <b>Shop the look</b>. Only <b>sale items</b> can be added (products whose “Compare at” price is higher than the price); items that go off sale or sell out are hidden automatically. Look photo: <b>portrait 1200 × 1500 px</b> (4:5). ${(s.looks || []).length ? '' : '<br><b>No looks yet</b> — until you add one, the homepage groups your newest sale items three to a look.'}</p>
+        <div id="looks-list" class="looks-list"></div>
+        <div class="tools"><button type="button" class="btn" id="look-add">+ Add look</button></div>
+        <div id="look-editor" class="look-editor" hidden></div>
       </div>
       <div class="card stack"><h2>Homepage image slides</h2>
         <div class="hero-list">${(s.hero || []).map((h, i) => `<figure><img src="${esc(h.thumb || h.src)}" alt=""><figcaption><span>${esc(h.title || 'Untitled')}</span><button type="button" class="btn small danger" data-hero-del="${i}">Remove</button></figcaption></figure>`).join('') || '<p class="hint">No banners — a default design is shown.</p>'}</div>
@@ -472,6 +556,7 @@ async function settings() {
     if (!confirm('Remove the homepage banner?')) return;
     try { await api('/settings/banner', { method: 'DELETE' }); toast('Banner removed'); settings(); } catch (err) { toast(err.message, true); }
   });
+  wireLooks(s);
   $$('[data-hero-del]').forEach((b) => b.addEventListener('click', async () => { try { await api(`/settings/hero/${b.dataset.heroDel}`, { method: 'DELETE' }); settings(); } catch (err) { toast(err.message, true); } }));
   $('#pw-save').addEventListener('click', async () => {
     try { await api('/password', { method: 'POST', body: { current: $('#pw-cur').value, next: $('#pw-new').value } }); toast('Password changed. Please sign in again.'); showLogin(); }

@@ -88,7 +88,7 @@ function adminProduct(p) {
 
 router.get('/products', (req, res) => {
   const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-  const r = listProducts({ admin: true, q: str(req.query.q, { max: 80 }) || undefined, category: str(req.query.category, { max: 80 }) || undefined, sort: str(req.query.sort, { max: 20 }) || 'newest', page, limit: 30 });
+  const r = listProducts({ admin: true, q: str(req.query.q, { max: 80 }) || undefined, category: str(req.query.category, { max: 80 }) || undefined, sort: str(req.query.sort, { max: 20 }) || 'newest', sale: req.query.sale === '1', page, limit: req.query.sale === '1' ? 200 : 30 });
   res.json({ total: r.total, page: r.page, pages: r.pages, products: r.rows.map(adminProduct) });
 });
 
@@ -435,6 +435,54 @@ router.delete('/settings/banner', (req, res) => {
   const b = getSettings().banner;
   if (b) deleteImageFiles([{ src: b.src }, { src: b.mobileSrc }]);
   saveSettings({ banner: null });
+  res.json(getSettings());
+});
+
+// Sale lookbook looks. POST with `index` updates that look; without it adds a new one.
+const MAX_LOOKS = 8, MAX_LOOK_ITEMS = 4;
+router.post('/settings/looks', upload.single('image'), async (req, res) => {
+  const looks = Array.isArray(getSettings().looks) ? [...getSettings().looks] : [];
+  const has = req.body.index !== undefined && req.body.index !== '';
+  const index = has ? int(req.body.index, { min: 0, max: MAX_LOOKS - 1, name: 'Look' }) : looks.length;
+  if (has && !looks[index]) throw bad('That look no longer exists.');
+  if (!has && looks.length >= MAX_LOOKS) throw bad(`Up to ${MAX_LOOKS} looks.`);
+  let ids;
+  try { ids = JSON.parse(req.body.productIds || '[]'); } catch { throw bad('Choose the pieces in this look.'); }
+  if (!Array.isArray(ids)) throw bad('Choose the pieces in this look.');
+  ids = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  if (!ids.length) throw bad('Choose at least one sale item for this look.');
+  if (ids.length > MAX_LOOK_ITEMS) throw bad(`Up to ${MAX_LOOK_ITEMS} items in a look.`);
+  for (const id of ids) {
+    const p = getProductById(id);
+    if (!p) throw bad('One of the chosen products no longer exists.');
+    if (!(p.compare_price > p.price)) throw bad(`${p.name} is not on sale. Set a "Compare at" price above the price first.`);
+  }
+  const old = looks[index] || {};
+  const next = { title: str(req.body.title, { max: 80, name: 'Look title' }), image: old.image || null, productIds: ids };
+  if (req.file) {
+    const im = await saveBannerImage(req.file.buffer, { maxWidth: 1400, minWidth: 500 });
+    if (old.image?.src) deleteImageFiles([{ src: old.image.src }]);
+    next.image = im;
+  } else if (req.body.removeImage === 'true' && old.image?.src) {
+    deleteImageFiles([{ src: old.image.src }]); next.image = null;
+  }
+  looks[index] = next;
+  saveSettings({ looks });
+  res.json(getSettings());
+});
+
+router.post('/settings/looks/:index/move', (req, res) => {
+  const looks = [...(getSettings().looks || [])];
+  const i = int(req.params.index, { min: 0, max: MAX_LOOKS - 1 }), j = i + (req.body?.dir === 'up' ? -1 : 1);
+  if (looks[i] && looks[j]) { [looks[i], looks[j]] = [looks[j], looks[i]]; saveSettings({ looks }); }
+  res.json(getSettings());
+});
+
+router.delete('/settings/looks/:index', (req, res) => {
+  const looks = [...(getSettings().looks || [])];
+  const [removed] = looks.splice(int(req.params.index, { min: 0, max: MAX_LOOKS - 1 }), 1);
+  if (removed?.image?.src) deleteImageFiles([{ src: removed.image.src }]);
+  saveSettings({ looks });
   res.json(getSettings());
 });
 
