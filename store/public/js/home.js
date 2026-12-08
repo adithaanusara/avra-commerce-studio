@@ -9,8 +9,6 @@ let observer;
 if (video) {
   const sound = $('#hero-sound');
   const saveData = navigator.connection?.saveData;
-  // Phones play the full 16:9 cut, so give them the matching poster.
-  if (video.dataset.posterM && matchMedia('(max-width: 767px)').matches) video.poster = video.dataset.posterM;
   let userPaused = false;
   const tryPlay = () => video.play().catch(() => {
     // Browsers only autoplay muted video; fall back to muted if sound was blocked.
