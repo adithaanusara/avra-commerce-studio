@@ -12,21 +12,21 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/css/store.css">
-<link rel="preload" as="image" href="/media/hero-poster.webp?v=6" fetchpriority="high">
+<link rel="preload" as="image" href="/media/hero-poster.webp?v=7" fetchpriority="high">
 </head>
 <body>
 <div id="site-header"></div>
 <main id="main">
 <section class="hero hero-video" id="hero" aria-label="New season collection">
-  <video id="hero-video" muted playsinline loop autoplay preload="auto" poster="/media/hero-poster.webp?v=6" disablepictureinpicture>
-    <source src="/media/hero-720-av1.webm?v=6" type='video/webm; codecs="av01.0.05M.10, opus"' media="(max-width: 767px)">
-    <source src="/media/hero-720.webm?v=6" type="video/webm" media="(max-width: 767px)">
-    <source src="/media/hero-720.mp4?v=6" type="video/mp4" media="(max-width: 767px)">
-    <source src="/media/hero-1440-av1.webm?v=6" type='video/webm; codecs="av01.0.12M.10, opus"' media="(min-width: 1700px), (min-width: 1100px) and (min-resolution: 1.5dppx)">
-    <source src="/media/hero-1440.webm?v=6" type="video/webm" media="(min-width: 1700px), (min-width: 1100px) and (min-resolution: 1.5dppx)">
-    <source src="/media/hero-1080-av1.webm?v=6" type='video/webm; codecs="av01.0.08M.10, opus"'>
-    <source src="/media/hero-1080.webm?v=6" type="video/webm">
-    <source src="/media/hero-1080.mp4?v=6" type="video/mp4">
+  <video id="hero-video" muted playsinline loop autoplay preload="auto" poster="/media/hero-poster.webp?v=7" data-poster-m="/media/hero-poster-m.webp?v=7" disablepictureinpicture>
+    <source src="/media/hero-720-av1.webm?v=7" type='video/webm; codecs="av01.0.05M.10, opus"' media="(max-width: 767px)">
+    <source src="/media/hero-720.webm?v=7" type="video/webm" media="(max-width: 767px)">
+    <source src="/media/hero-720.mp4?v=7" type="video/mp4" media="(max-width: 767px)">
+    <source src="/media/hero-w2400-av1.webm?v=7" type='video/webm; codecs="av01.0.12M.10, opus"' media="(min-width: 2000px), (min-width: 1100px) and (min-resolution: 1.5dppx)">
+    <source src="/media/hero-w2400.webm?v=7" type="video/webm" media="(min-width: 2000px), (min-width: 1100px) and (min-resolution: 1.5dppx)">
+    <source src="/media/hero-w1920-av1.webm?v=7" type='video/webm; codecs="av01.0.08M.10, opus"'>
+    <source src="/media/hero-w1920.webm?v=7" type="video/webm">
+    <source src="/media/hero-w1920.mp4?v=7" type="video/mp4">
   </video>
   <div class="hero-controls">
     <button class="hero-ctrl" id="hero-sound" type="button" aria-label="Turn sound on" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4Z"/><path class="i-off" d="m16 9 5 6M21 9l-5 6"/><path class="i-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
@@ -46,7 +46,7 @@
 
 <section class="section">
   <div class="wrap">
-    <div class="section-head"><div class="eyebrow">Just in</div><h2>New arrivals</h2></div>
+    <div class="section-head"><h2>New arrivals</h2></div>
     <div class="grid" id="new-grid"></div>
     <div class="load-more"><a class="btn-pill" href="/shop.html?sort=newest"><svg class="pill-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span>View all</span><span class="pill-dot" aria-hidden="true"></span></a></div>
   </div>

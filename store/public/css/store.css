@@ -469,11 +469,11 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* ---------- Hero video ---------- */
 /* The whole 16:9 frame is always visible (no cropping of the video's captions).
    Height is capped; on wide screens the sides are filled with a soft blurred copy of the poster. */
-/* Full-width hero at the video's own 16:9 ratio so nothing is cropped. */
-.hero.hero-video { width: 100%; min-height: 0; aspect-ratio: 16 / 9; height: auto; max-height: none; background: #fff; isolation: isolate; }
+/* Full-width 2.4:1 hero (video encoded at 2400x1000 / 1920x800, so nothing is cropped); phones get the full 16:9 cut. */
+.hero.hero-video { width: 100%; min-height: 0; aspect-ratio: 12 / 5; height: auto; max-height: none; background: #fff; isolation: isolate; }
 /* On short/wide screens the hero is capped to the visible screen; the side gaps get a soft blurred fill. */
-.hero.hero-video::before { content: ''; position: absolute; inset: -40px; background: url('/media/hero-poster.webp?v=6') 50% 37% / cover no-repeat; filter: blur(30px) brightness(var(--hero-bright, 1.15)); opacity: .9; z-index: -1; }
-.hero-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% var(--hero-y, 40%); filter: brightness(var(--hero-bright, 1.15)) contrast(1.04) saturate(1.05); opacity: 0; transition: opacity .6s ease; }
+.hero.hero-video::before { content: ''; position: absolute; inset: -40px; background: url('/media/hero-poster.webp?v=7') 50% 37% / cover no-repeat; filter: blur(30px); opacity: .9; z-index: -1; }
+.hero-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% var(--hero-y, 40%); opacity: 0; transition: opacity .6s ease; }
 .hero-video.boxed video { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 5%, #000 95%, transparent 100%); }
 .hero-video video.ready { opacity: 1; }
 .hero-controls { position: absolute; right: var(--gutter); bottom: clamp(14px, 2vw, 28px); z-index: 2; display: flex; gap: 10px; }
