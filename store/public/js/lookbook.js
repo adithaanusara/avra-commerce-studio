@@ -221,38 +221,50 @@ export async function initLookbook() {
   place();
   renderPanel();
 
-  /* ---------- Scroll story (desktop): the section pins while the wheel turns 3 looks, then scrolling carries on ---------- */
+  /* ---------- Scroll story: the look pins while scrolling turns 3 looks, then the page carries on ----------
+     Desktop pins the whole block; phones pin just the model stage (the panel follows after). */
   const steps = Math.min(3, n - 1);
   if (steps > 0 && !reduce) {
     const wrap = root.querySelector('.wrap');
+    const box = document.createElement('div'), roomEl = document.createElement('div');
+    box.className = 'lk-stage-box'; roomEl.className = 'lk-pin-room'; roomEl.setAttribute('aria-hidden', 'true');
+    stage.before(box); box.append(stage, roomEl);
     const desk = matchMedia('(min-width: 901px)');
-    let on = false, extra = 0, last = 0, ticking = false;
-    const header = () => document.getElementById('site-header')?.offsetHeight || 0;
-    const layout = () => {
-      root.classList.remove('pin');
-      const hh = header(), room = innerHeight - hh, h = wrap.offsetHeight;
-      on = desk.matches && h <= room - 16;
-      if (!on) return;
-      extra = Math.round(innerHeight * 0.55 * steps);
+    let mode = '', extra = 0, last = 0, ticking = false, lw = 0, lh = 0;
+    const header = () => document.querySelector('header.site-header')?.offsetHeight || 0;
+    const layout = (force) => {
+      // Phones fire resize when the address bar slides; ignore small height-only changes.
+      if (!force && innerWidth === lw && Math.abs(innerHeight - lh) < 140) return;
+      lw = innerWidth; lh = innerHeight;
+      root.classList.remove('pin', 'pin-m'); mode = '';
+      const hh = header(), room = innerHeight - hh;
+      if (desk.matches && wrap.offsetHeight <= room - 16) {
+        mode = 'pin';
+        root.style.setProperty('--pin-top', `${Math.round(hh + Math.max(8, (room - wrap.offsetHeight) / 2))}px`);
+      } else if (!desk.matches && stage.offsetHeight <= room - 8) {
+        mode = 'pin-m';
+        root.style.setProperty('--pin-top', `${hh}px`);
+      }
+      if (!mode) return;
+      extra = Math.round(innerHeight * (mode === 'pin' ? 0.55 : 0.45) * steps);
       root.style.setProperty('--pin-extra', `${extra}px`);
-      root.style.setProperty('--pin-top', `${Math.round(hh + Math.max(8, (room - h) / 2))}px`);
-      root.classList.add('pin');
+      root.classList.add(mode);
       update();
     };
     const update = () => {
       ticking = false;
-      if (!on) return;
-      const r = wrap.getBoundingClientRect(), base = root.getBoundingClientRect();
-      // How far the pinned block has travelled through the extra scroll room (0 → 1).
-      const travelled = r.top - base.top - (parseFloat(getComputedStyle(root).paddingTop) || 0);
+      if (!mode) return;
+      // How far the pinned element has travelled through the extra scroll room (0 → 1).
+      const travelled = mode === 'pin'
+        ? wrap.getBoundingClientRect().top - root.getBoundingClientRect().top - (parseFloat(getComputedStyle(root).paddingTop) || 0)
+        : stage.getBoundingClientRect().top - box.getBoundingClientRect().top;
       const p = Math.min(1, Math.max(0, travelled / extra));
       const k = Math.min(steps, Math.floor(p * steps + 0.25));
-      root.style.setProperty('--pin-p', p.toFixed(3));
       if (k !== last) { const d = k - last; last = k; go(cur + d); }
     };
-    addEventListener('scroll', () => { if (on && !ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
-    addEventListener('resize', layout, { passive: true });
-    desk.addEventListener('change', layout);
-    layout();
+    addEventListener('scroll', () => { if (mode && !ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    addEventListener('resize', () => layout(false), { passive: true });
+    desk.addEventListener('change', () => layout(true));
+    layout(true);
   }
 }

@@ -690,3 +690,8 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* The scroll room must sit inside the content box (sticky ignores padding) */
 .lookbook.pin::after { content: ''; display: block; height: var(--pin-extra, 0px); }
 .lookbook.pin > .wrap { position: sticky; top: var(--pin-top, 100px); }
+.lk-stage-box { position: relative; min-width: 0; }
+.lk-pin-room { display: none; }
+/* Phones: only the model stage pins; the scroll room sits right under it */
+.lookbook.pin-m .lk-stage { position: sticky; top: var(--pin-top, 66px); z-index: 1; background: #fff; }
+.lookbook.pin-m .lk-pin-room { display: block; height: var(--pin-extra, 0px); }
