@@ -663,7 +663,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .hero.hero-video + template + .section .section-head, .hero.hero-video + .section .section-head { margin-bottom: 28px; }
 
 /* "Shop the look" heading sits above the featured banner; the look stage follows below it */
-.lookbook-head { padding-top: clamp(40px, 5vw, 72px); }
+.lookbook-head { padding-top: 0; }
 .lookbook-head .lk-head { margin-bottom: clamp(16px, 2vw, 24px); }
 .lookbook-head + .promo-banner { margin-top: 0; }
 .lookbook-head:not([hidden]) ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
@@ -671,3 +671,4 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lookbook .lk-sub { margin-bottom: clamp(12px, 1.6vw, 18px); }
 .lookbook .lk-sub .eyebrow { margin: 0; }
 .lookbook-head .lk-head h2 { margin-top: 0; }
+.section:has(+ .lookbook-head:not([hidden])) { padding-bottom: clamp(36px, 4vw, 56px); }
