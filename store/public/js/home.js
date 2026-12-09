@@ -7,10 +7,12 @@ $('#new-grid').innerHTML = skeletonCards(8);
 const video = $('#hero-video');
 let observer;
 if (video) {
+  // Header floats over the hero video (desktop CSS); it turns solid once the page scrolls.
+  document.body.classList.add('hero-overlay');
+  const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 8);
+  onScroll(); addEventListener('scroll', onScroll, { passive: true });
   const sound = $('#hero-sound');
   const saveData = navigator.connection?.saveData;
-  // Phones play the full 16:9 cut, so give them the matching poster.
-  if (video.dataset.posterM && matchMedia('(max-width: 767px)').matches) video.poster = video.dataset.posterM;
   let userPaused = false;
   const tryPlay = () => video.play().catch(() => {
     // Browsers only autoplay muted video; fall back to muted if sound was blocked.
@@ -44,6 +46,7 @@ const cfg = await ready;
 if (cfg.heroMode === 'images') {
   // Image slides chosen in admin: drop the video so it stops downloading.
   observer?.disconnect();
+  document.body.classList.remove('hero-overlay');
   if (video) { video.pause(); video.removeAttribute('src'); video.querySelectorAll('source').forEach((s) => s.remove()); video.load(); }
   const hero = $('#hero');
   hero.className = 'hero';
