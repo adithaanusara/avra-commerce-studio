@@ -640,5 +640,16 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
   .hero-overlay.scrolled .site-header, .hero-overlay .site-header:hover, .hero-overlay .site-header:focus-within { background: #fff; border-bottom-color: var(--line); }
   .hero-overlay.scrolled .site-header { box-shadow: 0 2px 14px rgba(0, 0, 0, .06); }
   .hero-overlay .hero.hero-video { aspect-ratio: auto; height: min(56.25vw, calc(100vh - var(--hero-top, 37px))); height: min(56.25vw, calc(100svh - var(--hero-top, 37px))); }
-  .hero-overlay .hero.hero-video::after { content: ''; position: absolute; inset: 0 0 auto; height: 170px; background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0)); z-index: 1; pointer-events: none; }
+  /* Soft dark shade at the top of the video so the white header reads on the bright footage. */
+  .hero-overlay .hero.hero-video::after { content: ''; position: absolute; inset: 0 0 auto; height: 200px; background: linear-gradient(180deg, rgba(0, 0, 0, .38), rgba(0, 0, 0, 0)); z-index: 1; pointer-events: none; }
+  /* Bold nav on the home page; white while the header floats over the video. */
+  .hero-overlay .main-nav > a, .hero-overlay .nav-drop > button { font-weight: 700; transition: color .3s ease; }
+  .hero-overlay .logo-text, .hero-overlay .logo-text small, .hero-overlay .icon-btn { transition: color .3s ease; }
+  .hero-overlay .logo img { transition: filter .3s ease; }
+  .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .main-nav > a, .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .nav-drop > button, .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .logo-text, .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .logo-text small, .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .icon-btn { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+  .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .main-nav > a::after, .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .nav-drop > button::after { background: #fff; }
+  .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .icon-btn svg { stroke-width: 2; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .35)); }
+  .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .icon-btn:hover { background: rgba(255, 255, 255, .16); }
+  .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .logo img { filter: brightness(0) invert(1) drop-shadow(0 1px 6px rgba(0, 0, 0, .35)); }
+  .hero-overlay:not(.scrolled) .site-header:not(:hover):not(:focus-within) .cart-count { background: #fff; color: #0b0b0b; }
 }
