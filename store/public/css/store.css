@@ -657,3 +657,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Header menu: bold uppercase grotesk (Carnage-style type), all pages */
 .main-nav > a, .nav-drop > button { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-weight: 700; font-size: 16px; text-transform: uppercase; letter-spacing: .03em; }
 @media (max-width: 1100px) { .main-nav > a, .nav-drop > button { font-size: 14px; } }
+
+/* Tighter gap between the hero video and NEW ARRIVALS */
+.hero.hero-video + template + .section, .hero.hero-video + .section { padding-top: clamp(28px, 2.6vw, 44px); }
+.hero.hero-video + template + .section .section-head, .hero.hero-video + .section .section-head { margin-bottom: 28px; }
