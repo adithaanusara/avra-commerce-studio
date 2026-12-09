@@ -79,6 +79,27 @@ if (banner?.src) {
   const box = $('#promo-banner');
   box.innerHTML = banner.link ? `<a href="${esc(banner.link)}">${img}</a>` : img;
   box.hidden = false;
+  // Scroll zoom-out: the banner starts slightly zoomed in and settles to full size as it reaches the middle of the screen.
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    box.classList.add('zoom');
+    const img = box.querySelector('img');
+    let cur = 1.18, target = 1.18, raf = 0, visible = false;
+    const measure = () => {
+      const r = box.getBoundingClientRect(), vh = innerHeight;
+      const p = Math.min(1, Math.max(0, (vh - r.top) / (vh / 2 + r.height / 2)));
+      target = 1.18 - 0.18 * (1 - (1 - p) ** 2);
+    };
+    const tick = () => {
+      cur += (target - cur) * 0.12;
+      if (Math.abs(target - cur) < 0.0005) cur = target;
+      img.style.setProperty('--bz', cur.toFixed(4));
+      raf = cur !== target ? requestAnimationFrame(tick) : 0;
+    };
+    const onScroll = () => { if (!visible) return; measure(); if (!raf) raf = requestAnimationFrame(tick); };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; onScroll(); }, { rootMargin: '100px 0px' }).observe(box);
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll, { passive: true });
+  }
 }
 if (cfg.freeShippingOver) $('#usp-ship').textContent = `Free delivery over Rs. ${Number(cfg.freeShippingOver).toLocaleString('en-US')}`;
 if (cfg.exchangeDays) $('#usp-exchange').textContent = `Exchange within ${cfg.exchangeDays} days`;

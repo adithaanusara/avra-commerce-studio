@@ -672,3 +672,8 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lookbook .lk-sub .eyebrow { margin: 0; }
 .lookbook-head .lk-head h2 { margin-top: 0; }
 .section:has(+ .lookbook-head:not([hidden])) { padding-bottom: clamp(36px, 4vw, 56px); }
+
+/* Featured banner: zooms out smoothly as it scrolls into view (driven by home.js) */
+.promo-banner.zoom { overflow: hidden; }
+.promo-banner.zoom img { transform: scale(var(--bz, 1.18)); transform-origin: 50% 50%; will-change: transform; }
+@media (prefers-reduced-motion: reduce) { .promo-banner.zoom img { transform: none; } }
