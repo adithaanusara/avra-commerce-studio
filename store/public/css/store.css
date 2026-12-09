@@ -680,3 +680,13 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 
 /* Home New arrivals: no sale badge (sale is shown in Shop the look below) */
 #new-grid .badge.sale { display: none; }
+
+/* Shop the look: no grey box, models stand on the page */
+.lk { background: none; }
+.lk-stage::after { display: none; }
+.lk-panel { padding-left: clamp(8px, 1.5vw, 24px); }
+
+/* Scroll story (desktop): block pins under the header while 3 looks turn, then the page scrolls on */
+/* The scroll room must sit inside the content box (sticky ignores padding) */
+.lookbook.pin::after { content: ''; display: block; height: var(--pin-extra, 0px); }
+.lookbook.pin > .wrap { position: sticky; top: var(--pin-top, 100px); }

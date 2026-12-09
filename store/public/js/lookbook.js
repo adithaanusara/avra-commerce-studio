@@ -220,4 +220,39 @@ export async function initLookbook() {
 
   place();
   renderPanel();
+
+  /* ---------- Scroll story (desktop): the section pins while the wheel turns 3 looks, then scrolling carries on ---------- */
+  const steps = Math.min(3, n - 1);
+  if (steps > 0 && !reduce) {
+    const wrap = root.querySelector('.wrap');
+    const desk = matchMedia('(min-width: 901px)');
+    let on = false, extra = 0, last = 0, ticking = false;
+    const header = () => document.getElementById('site-header')?.offsetHeight || 0;
+    const layout = () => {
+      root.classList.remove('pin');
+      const hh = header(), room = innerHeight - hh, h = wrap.offsetHeight;
+      on = desk.matches && h <= room - 16;
+      if (!on) return;
+      extra = Math.round(innerHeight * 0.55 * steps);
+      root.style.setProperty('--pin-extra', `${extra}px`);
+      root.style.setProperty('--pin-top', `${Math.round(hh + Math.max(8, (room - h) / 2))}px`);
+      root.classList.add('pin');
+      update();
+    };
+    const update = () => {
+      ticking = false;
+      if (!on) return;
+      const r = wrap.getBoundingClientRect(), base = root.getBoundingClientRect();
+      // How far the pinned block has travelled through the extra scroll room (0 → 1).
+      const travelled = r.top - base.top - (parseFloat(getComputedStyle(root).paddingTop) || 0);
+      const p = Math.min(1, Math.max(0, travelled / extra));
+      const k = Math.min(steps, Math.floor(p * steps + 0.25));
+      root.style.setProperty('--pin-p', p.toFixed(3));
+      if (k !== last) { const d = k - last; last = k; go(cur + d); }
+    };
+    addEventListener('scroll', () => { if (on && !ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+    addEventListener('resize', layout, { passive: true });
+    desk.addEventListener('change', layout);
+    layout();
+  }
 }
