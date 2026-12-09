@@ -439,7 +439,7 @@ async function wireLooks(s) {
       ${items.length ? `<div class="look-pick">${items.map((p) => `<label class="pick${picked.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${picked.has(p.id) ? 'checked' : ''}>
         <img src="${esc(thumbOf(p))}" alt=""><span>${esc(p.name)}</span><small>${money(p.price)} <s>${money(p.comparePrice)}</s>${p.active ? '' : ' · hidden'}</small></label>`).join('')}</div>`
         : '<p class="notice">No products are on sale. Edit a product and set a “Compare at” price higher than its price.</p>'}
-      <div class="look-cuts-wrap"><h4>Garment cut-outs</h4><p class="hint">Just the clothes, background and person removed (transparent PNG/WebP, about 800 × 1100 px). They hang on the rail and drop into the bag. Saved straight away and reused in every look.</p><div id="look-cuts" class="look-cuts"></div></div>
+      <div class="look-cuts-wrap"><h4>Garment cut-outs</h4><p class="hint">Just the clothes, hanging on the rail. Press <b>Auto cut-out</b> to use the product photo, or upload any photo — the background and the model are removed automatically (the first time downloads the AI, about 220 MB). A ready-made transparent PNG/WebP is saved as it is. Saved straight away and reused in every look.</p><div id="look-cuts" class="look-cuts"></div></div>
       <div class="tools"><button type="button" class="btn" id="look-save">Save look</button><button type="button" class="btn outline" id="look-cancel">Cancel</button></div>`;
     ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const count = () => ed.querySelectorAll('.pick input:checked').length;
@@ -452,20 +452,39 @@ async function wireLooks(s) {
         return `<div class="cut-tile" data-cut="${id}">
           <div class="cut-prev">${c ? `<img src="${esc(c.src)}" alt="">` : '<span>No cut-out<br>(photo is used)</span>'}</div>
           <b>${esc(p?.name || `#${id}`)}</b>
-          <label class="btn small outline">${c ? 'Replace' : 'Upload'}<input type="file" accept="image/png,image/webp,image/jpeg" hidden data-cut-file="${id}"></label>
+          ${p?.images?.[0]?.src ? `<button type="button" class="btn small" data-cut-auto="${id}">Auto cut-out</button>` : ''}
+          <label class="btn small outline">${c ? 'Replace' : 'Upload photo'}<input type="file" accept="image/png,image/webp,image/jpeg" hidden data-cut-file="${id}"></label>
           ${c ? `<button type="button" class="btn small danger" data-cut-del="${id}">Delete</button>` : ''}
+          <small class="cut-status" aria-live="polite"></small>
         </div>`;
       }).join('') : '<p class="hint">Choose items above first.</p>';
+      // Any photo works: if it still has its background, the clothes are cut out automatically in this browser.
+      const saveCut = async (id, source, tile) => {
+        const status = $('.cut-status', tile);
+        tile.classList.add('busy');
+        try {
+          const { autoCutout, hasTransparency } = await import('/admin/cutout.js');
+          let file = source;
+          if (typeof source === 'string' || !(await hasTransparency(source))) {
+            status.textContent = 'Starting…';
+            file = await autoCutout(source, ({ stage, pct }) => { status.textContent = `${stage} · ${Math.round(pct * 100)}%`; });
+          }
+          status.textContent = 'Saving…';
+          const fd = new FormData(); fd.append('image', file, 'cutout.webp');
+          cuts = (await api(`/settings/cutouts/${id}`, { method: 'POST', form: fd })).cutouts || {}; s.cutouts = cuts;
+          toast('Cut-out saved');
+        } catch (err) { toast(err.message, true); }
+        renderCuts();
+      };
       $$('[data-cut-file]', ed).forEach((inp) => {
-        inp.onchange = async () => {
+        inp.onchange = () => {
           const f = inp.files[0]; if (!f) return;
           if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
-          const fd = new FormData(); fd.append('image', f);
-          inp.closest('.cut-tile').classList.add('busy');
-          try { cuts = (await api(`/settings/cutouts/${inp.dataset.cutFile}`, { method: 'POST', form: fd })).cutouts || {}; s.cutouts = cuts; toast('Cut-out saved'); }
-          catch (err) { toast(err.message, true); }
-          renderCuts();
+          saveCut(+inp.dataset.cutFile, f, inp.closest('.cut-tile'));
         };
+      });
+      $$('[data-cut-auto]', ed).forEach((b) => {
+        b.onclick = () => { const id = +b.dataset.cutAuto; saveCut(id, itemById.get(id).images[0].src, b.closest('.cut-tile')); };
       });
       $$('[data-cut-del]', ed).forEach((b) => {
         b.onclick = async () => {

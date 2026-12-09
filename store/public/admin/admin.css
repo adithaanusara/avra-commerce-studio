@@ -148,3 +148,6 @@ pre.log { background: #fbf9f7; border: 1px solid var(--line); padding: 10px; bor
   background: repeating-conic-gradient(#eee 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 .cut-prev img { max-height: 140px; max-width: 100%; object-fit: contain; }
 .cut-tile .btn { justify-content: center; }
+.cut-tile.busy { opacity: 1; }
+.cut-tile.busy .btn { opacity: .45; }
+.cut-status { color: var(--muted); font-size: 11px; line-height: 1.35; min-height: 1em; }

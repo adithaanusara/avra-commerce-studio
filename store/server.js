@@ -62,9 +62,16 @@ const studioHelmet = helmet({
   strictTransportSecurity: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
+// Admin: WebAssembly for the in-browser automatic garment cut-out (onnxruntime-web).
+const adminHelmet = helmet({
+  contentSecurityPolicy: csp({ script: ["'wasm-unsafe-eval'"] }),
+  crossOriginEmbedderPolicy: false,
+  strictTransportSecurity: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+});
 app.use((req, res, next) => {
   res.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
-  (req.path.startsWith('/studio') ? studioHelmet : storeHelmet)(req, res, next);
+  (req.path.startsWith('/studio') ? studioHelmet : req.path.startsWith('/admin') ? adminHelmet : storeHelmet)(req, res, next);
 });
 
 /* ---------- Body parsing ---------- */
@@ -94,6 +101,15 @@ app.use('/uploads', express.static(config.uploadDir, {
   maxAge: '30d', immutable: true, index: false, dotfiles: 'deny',
   setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff'),
 }));
+
+/* ---------- onnxruntime-web (only the files the admin cut-out worker loads) ---------- */
+const ORT_FILES = new Set(['ort.webgpu.min.mjs', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm']);
+const ortDir = path.join(ROOT, 'node_modules', 'onnxruntime-web', 'dist');
+app.get('/vendor/ort/:file', (req, res, next) => {
+  if (!ORT_FILES.has(req.params.file)) return next();
+  res.set('Cache-Control', config.production ? 'public, max-age=604800' : 'no-cache');
+  res.sendFile(path.join(ortDir, req.params.file), { headers: req.params.file.endsWith('.wasm') ? { 'Content-Type': 'application/wasm' } : {} });
+});
 
 /* ---------- 3D studio (existing Avra module) ---------- */
 if (studioAvailable) {

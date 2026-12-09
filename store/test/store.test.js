@@ -218,3 +218,17 @@ test('sale lookbook shows only active, in-stock sale items', async () => {
   assert.equal(looks[0].products[0].cutout.src, '/uploads/g.webp', 'garment cut-out is attached');
   saveSettings({ looks: [], cutouts: {} });
 });
+
+test('cut-out models: admin only, allow-listed names, admin pages may run WebAssembly', async () => {
+  assert.equal((await req('/api/admin/cutout-models/silueta.onnx')).status, 401, 'signed-out visitors get nothing');
+  const r = await req('/api/admin/login', { method: 'POST', json: { username: 'owner', password: 'correct-horse-42-battery' } });
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  assert.equal((await req('/api/admin/cutout-models/..%2Fstore.db', { headers: { cookie } })).status, 404, 'no path tricks');
+  assert.equal((await req('/api/admin/cutout-models/other.onnx', { headers: { cookie } })).status, 404, 'only the two known models');
+  const admin = await req('/admin/');
+  assert.match(admin.headers.get('content-security-policy'), /script-src 'self' 'wasm-unsafe-eval'/);
+  const store = await req('/');
+  assert.doesNotMatch(store.headers.get('content-security-policy'), /wasm-unsafe-eval/, 'storefront CSP stays strict');
+  assert.equal((await req('/vendor/ort/ort.webgpu.min.mjs')).status, 200);
+  assert.equal((await req('/vendor/ort/package.json')).status, 404, 'only the runtime files are exposed');
+});

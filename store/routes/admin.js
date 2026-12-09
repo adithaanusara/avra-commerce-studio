@@ -7,6 +7,7 @@ import { listProducts, getProductById, publicProduct, SIZE_ORDER } from '../lib/
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
+import { modelPath } from '../lib/cutout-models.js';
 import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone } from '../lib/util.js';
 
 export const router = Router();
@@ -482,6 +483,13 @@ router.post('/settings/cutouts/:id', upload.single('image'), async (req, res) =>
   cutouts[id] = im;
   saveSettings({ cutouts });
   res.json(getSettings());
+});
+
+// AI model files for the in-browser automatic cut-out (admin only; large, so cached privately).
+router.get('/cutout-models/:name', async (req, res) => {
+  const file = await modelPath(String(req.params.name));
+  res.set('Cache-Control', 'private, max-age=2592000, immutable');
+  res.sendFile(file, { headers: { 'Content-Type': 'application/octet-stream' } });
 });
 
 router.delete('/settings/cutouts/:id', (req, res) => {
