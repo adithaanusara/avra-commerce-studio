@@ -677,3 +677,6 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .promo-banner.zoom { overflow: hidden; }
 .promo-banner.zoom img { transform: scale(var(--bz, 1.18)); transform-origin: 50% 50%; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .promo-banner.zoom img { transform: none; } }
+
+/* Home New arrivals: no sale badge (sale is shown in Shop the look below) */
+#new-grid .badge.sale { display: none; }
