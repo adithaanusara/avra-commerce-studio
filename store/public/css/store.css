@@ -661,3 +661,10 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Tighter gap between the hero video and NEW ARRIVALS */
 .hero.hero-video + template + .section, .hero.hero-video + .section { padding-top: clamp(28px, 2.6vw, 44px); }
 .hero.hero-video + template + .section .section-head, .hero.hero-video + .section .section-head { margin-bottom: 28px; }
+
+/* "Shop the look" heading sits above the featured banner; the look stage follows below it */
+.lookbook-head { padding-top: clamp(40px, 5vw, 72px); }
+.lookbook-head .lk-head { margin-bottom: clamp(16px, 2vw, 24px); }
+.lookbook-head + .promo-banner { margin-top: 0; }
+.lookbook-head:not([hidden]) ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
+.lookbook-head:not([hidden]) + .promo-banner { margin-bottom: clamp(8px, 1.5vw, 20px); }

@@ -15,6 +15,7 @@ export async function initLookbook() {
   try { ({ looks } = await api('/looks')); } catch { return; }
   if (!looks?.length) return;
   root.hidden = false;
+  const head = $('#lookbook-head'); if (head) head.hidden = false;
 
   const stage = $('#lk-stage'), models = $('#lk-models'), items = $('#lk-items'), cursor = $('#lk-cursor');
   const bagPos = $('#tt-bag-pos'), bag = $('#tt-bag'), bagItems = $('#tt-bag-items'), bagCount = $('#tt-bag-count'), plus = $('#tt-bag-plus');
