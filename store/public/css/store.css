@@ -668,3 +668,6 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lookbook-head + .promo-banner { margin-top: 0; }
 .lookbook-head:not([hidden]) ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
 .lookbook-head:not([hidden]) + .promo-banner { margin-bottom: clamp(8px, 1.5vw, 20px); }
+.lookbook .lk-sub { margin-bottom: clamp(12px, 1.6vw, 18px); }
+.lookbook .lk-sub .eyebrow { margin: 0; }
+.lookbook-head .lk-head h2 { margin-top: 0; }
