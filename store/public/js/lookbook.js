@@ -143,7 +143,7 @@ export async function initLookbook() {
   }
   function hideBag(clear) {
     bag.classList.remove('show');
-    setTimeout(() => { if (!bag.classList.contains('show')) { bag.hidden = true; if (clear) bagItems.textContent = ''; } }, 450);
+    setTimeout(() => { if (!bag.classList.contains('show')) { bag.hidden = true; if (clear) { bagItems.textContent = ''; bag.classList.remove('full'); } } }, 450);
   }
   const afterAdd = () => { if (phone.matches) { clearTimeout(hideTimer); hideTimer = setTimeout(() => hideBag(false), 3500); } };
   bag.addEventListener('click', () => document.dispatchEvent(new Event('cart:open')));
@@ -202,7 +202,7 @@ export async function initLookbook() {
       await drop(p.cutout?.src || img.currentSrc || img.src, img);
       setTimeout(() => hang.classList.remove('lifted'), 700);
     }
-    bag.classList.remove('bump'); void bag.offsetWidth; bag.classList.add('bump');
+    bag.classList.remove('bump'); void bag.offsetWidth; bag.classList.add('bump', 'full'); // with something inside, the rope handles flop over
     plus.classList.remove('go'); void plus.offsetWidth; plus.classList.add('go');
     bagCount.textContent = cart.count();
   }
