@@ -21,7 +21,7 @@ export async function initLookbook() {
   const bagPos = $('#tt-bag-pos'), bag = $('#tt-bag'), bagItems = $('#tt-bag-items'), bagCount = $('#tt-bag-count'), plus = $('#tt-bag-plus');
   const chosen = new Map(); // productId -> size
   const n = looks.length;
-  let cur = 0, busy = false;
+  let cur = 0, busy = false, onRail = [];
 
   const off = (p) => Math.round((1 - p.price / p.comparePrice) * 100);
   const photo = (p) => {
@@ -51,11 +51,15 @@ export async function initLookbook() {
 
   function renderPanel() {
     const l = looks[cur];
-    // Only the outfit she wears in the photo (the look's first item) hangs on the rail.
-    const shown = l.products.slice(0, 1);
+    // The rail hangs what the three women on the stage are wearing right now (each look's first item),
+    // in stage order: left, front, right.
+    const idx = n >= 3 ? [cur - 1, cur, cur + 1] : n === 2 ? [cur, cur + 1] : [cur];
+    const seen = new Set();
+    const shown = idx.map((i) => looks[(i + n) % n].products[0]).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
+    onRail = shown;
     const now = shown.reduce((a, p) => a + p.price, 0), was = shown.reduce((a, p) => a + p.comparePrice, 0);
     const words = ['', 'One piece', 'Two pieces', 'Three pieces', 'Four pieces'];
-    $('#lk-pieces').textContent = `${words[shown.length] || `${shown.length} pieces`}${l.image?.cutout ? ' · Worn by her' : ''}`;
+    $('#lk-pieces').textContent = `${words[shown.length] || `${shown.length} pieces`}${l.image?.cutout ? (shown.length > 1 ? ' · Worn by them' : ' · Worn by her') : ''}`;
     $('#lk-count').textContent = `${pad(cur + 1)} / ${pad(n)}`;
     $('#lk-stage-badge').textContent = `Sale · up to −${Math.max(...shown.map(off))}%`;
     $('#lk-total').innerHTML = `<s>${money(was)}</s> <b>${money(now)}</b>`;
@@ -213,14 +217,13 @@ export async function initLookbook() {
   async function addFrom(cards) {
     if (busy) return;
     busy = true;
-    const l = looks[cur];
     const btns = cards.map((c) => $('[data-add]', c));
     btns.forEach((b) => { b.classList.add('adding'); b.textContent = 'Adding'; });
     $('#lk-complete').disabled = true;
     try {
       for (const [k, c] of cards.entries()) {
         if (k) await wait(140);
-        await addOne(l.products.find((x) => x.id === +c.dataset.id), c);
+        await addOne(onRail.find((x) => x.id === +c.dataset.id), c);
         btns[k].classList.replace('adding', 'added'); btns[k].textContent = 'Added ✓';
       }
       toast(cards.length > 1 ? `${cards.length} sale pieces added to your bag` : 'Added to your bag');
