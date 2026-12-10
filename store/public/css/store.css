@@ -723,10 +723,24 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-hang:not(.lifted) { animation: lk-idle 5.5s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -1.8s); }
 @media (prefers-reduced-motion: reduce) { .lk-hang:not(.lifted) { animation: none; } }
 
-/* Stage shows only the look in front; neighbours stay hidden and only slide through while the look changes */
-.lk-model.pos-cur { transform: none; }
-.lk-model.pos-prev, .lk-model.pos-next { opacity: 0; }
-.lk-model.pos-prev img, .lk-model.pos-next img { pointer-events: none; }
+/* One outfit on the rail: big hanging garment on the left, its details beside it */
+.lk-items.single { grid-auto-flow: row; grid-auto-columns: auto; }
+.lk-items.single .lk-item { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: clamp(16px, 2vw, 28px); align-content: start; align-items: start; }
+.lk-items.single .lk-hang { grid-column: 1; grid-row: 1 / span 6; height: clamp(320px, 46vh, 440px); }
+.lk-items.single .lk-item > :not(.lk-hang) { grid-column: 2; }
+.lk-items.single .lk-name { margin-top: clamp(48px, 7vh, 80px); font-size: 17px; min-height: 0; }
+.lk-items.single .lk-price { font-size: 17px; margin-top: 8px; }
+.lk-items.single .lk-price s { font-size: 14px; }
+.lk-items.single .lk-save { font-size: 12px; }
+.lk-items.single .lk-sizes { margin: 16px 0; }
+.lk-items.single .lk-sizes button { min-width: 38px; height: 34px; font-size: 12px; }
+.lk-items.single .lk-add { margin-top: 4px; height: 48px; }
+.lk-items.single .lk-badge { top: 16%; right: 8%; }
+@media (max-width: 900px) {
+  .lk-items.single { grid-auto-columns: 100%; overflow: visible; }
+  .lk-items.single .lk-hang { height: 280px; }
+  .lk-items.single .lk-name { margin-top: 40px; font-size: 15px; }
+}
 
 /* Fitted hang (lookbook.js measures each cut-out): hanger as wide as the shoulders and centred on the neck,
    garment hung from its neckline with the shoulders levelled, the hanger arms hidden inside it */

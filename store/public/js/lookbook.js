@@ -51,14 +51,17 @@ export async function initLookbook() {
 
   function renderPanel() {
     const l = looks[cur];
-    const now = l.products.reduce((a, p) => a + p.price, 0), was = l.products.reduce((a, p) => a + p.comparePrice, 0);
+    // Only the outfit she wears in the photo (the look's first item) hangs on the rail.
+    const shown = l.products.slice(0, 1);
+    const now = shown.reduce((a, p) => a + p.price, 0), was = shown.reduce((a, p) => a + p.comparePrice, 0);
     const words = ['', 'One piece', 'Two pieces', 'Three pieces', 'Four pieces'];
-    $('#lk-pieces').textContent = `${words[l.products.length] || `${l.products.length} pieces`}${l.image?.cutout ? ' · Worn by her' : ''}`;
+    $('#lk-pieces').textContent = `${words[shown.length] || `${shown.length} pieces`}${l.image?.cutout ? ' · Worn by her' : ''}`;
     $('#lk-count').textContent = `${pad(cur + 1)} / ${pad(n)}`;
-    $('#lk-stage-badge').textContent = `Sale · up to −${Math.max(...l.products.map(off))}%`;
+    $('#lk-stage-badge').textContent = `Sale · up to −${Math.max(...shown.map(off))}%`;
     $('#lk-total').innerHTML = `<s>${money(was)}</s> <b>${money(now)}</b>`;
-    $('#lk-complete').hidden = l.products.length < 2;
-    items.innerHTML = l.products.map((p) => {
+    $('#lk-complete').hidden = shown.length < 2;
+    items.classList.toggle('single', shown.length === 1);
+    items.innerHTML = shown.map((p) => {
       const im = photo(p), size = sizeFor(p);
       const g = p.cutout ? `<span class="lk-fab"><img src="${esc(p.cutout.src)}" alt="${esc(p.name)}" decoding="async" draggable="false"></span>` : `<img src="${esc(im.thumb || im.src || '')}" alt="${esc(p.name)}" loading="lazy" decoding="async" draggable="false">`;
       return `<article class="lk-item" data-id="${p.id}">

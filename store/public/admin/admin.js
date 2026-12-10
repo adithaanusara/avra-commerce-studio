@@ -435,7 +435,7 @@ async function wireLooks(s) {
       <div class="grid2"><label>Look title (optional)<input id="look-title" maxlength="80" value="${esc(l.title)}" placeholder="e.g. Weekend brunch"></label>
         <label>Model cut-out${l.image ? ' (choose to replace)' : ''}<input type="file" id="look-file" accept="image/png,image/webp,image/jpeg"><span class="hint">Full-body photo with the background removed (transparent PNG/WebP), about 1200 × 1600 px.</span></label></div>
       ${l.image ? `<div class="look-cur"><img src="${esc(l.image.src)}" alt=""><label class="check"><input type="checkbox" id="look-rm-img"> Take this photo off the look</label></div>` : ''}
-      <p class="hint">Choose 1–4 sale items in this look (<span id="look-n">${picked.size}</span> chosen).</p>
+      <p class="hint">Choose 1–4 sale items in this look (<span id="look-n">${picked.size}</span> chosen). <b>Tick the item she is wearing first</b>: only that one hangs on the rail next to her photo.</p>
       ${items.length ? `<div class="look-pick">${items.map((p) => `<label class="pick${picked.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${picked.has(p.id) ? 'checked' : ''}>
         <img src="${esc(thumbOf(p))}" alt=""><span>${esc(p.name)}</span><small>${money(p.price)} <s>${money(p.comparePrice)}</s>${p.active ? '' : ' · hidden'}</small></label>`).join('')}</div>`
         : '<p class="notice">No products are on sale. Edit a product and set a “Compare at” price higher than its price.</p>'}
@@ -495,15 +495,20 @@ async function wireLooks(s) {
       });
     };
     renderCuts();
+    // Keep the order items were ticked in (saved order first): the first one is the outfit in the photo.
+    let order = l.productIds.filter((id) => picked.has(id));
     ed.querySelectorAll('.pick input').forEach((c) => c.addEventListener('change', () => {
       if (count() > 4) { c.checked = false; toast('Up to 4 items in a look', true); return; }
+      order = order.filter((id) => id !== +c.value);
+      if (c.checked) order.push(+c.value);
       c.closest('.pick').classList.toggle('on', c.checked);
       $('#look-n').textContent = count();
       renderCuts();
     }));
     $('#look-cancel').onclick = () => { ed.hidden = true; ed.innerHTML = ''; };
     $('#look-save').onclick = async (e) => {
-      const ids = [...ed.querySelectorAll('.pick input:checked')].map((c) => +c.value);
+      const checked = new Set([...ed.querySelectorAll('.pick input:checked')].map((c) => +c.value));
+      const ids = [...order.filter((id) => checked.has(id)), ...[...checked].filter((id) => !order.includes(id))];
       if (!ids.length) return toast('Choose at least one sale item', true);
       const f = $('#look-file').files[0];
       if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
