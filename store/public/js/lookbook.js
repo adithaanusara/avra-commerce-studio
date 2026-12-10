@@ -60,7 +60,7 @@ export async function initLookbook() {
     $('#lk-complete').hidden = l.products.length < 2;
     items.innerHTML = l.products.map((p) => {
       const im = photo(p), size = sizeFor(p);
-      const g = p.cutout ? `<img src="${esc(p.cutout.src)}" alt="${esc(p.name)}" decoding="async" draggable="false">` : `<img src="${esc(im.thumb || im.src || '')}" alt="${esc(p.name)}" loading="lazy" decoding="async" draggable="false">`;
+      const g = p.cutout ? `<span class="lk-fab"><img src="${esc(p.cutout.src)}" alt="${esc(p.name)}" decoding="async" draggable="false"></span>` : `<img src="${esc(im.thumb || im.src || '')}" alt="${esc(p.name)}" loading="lazy" decoding="async" draggable="false">`;
       return `<article class="lk-item" data-id="${p.id}">
         <div class="lk-hang">${HANGER}<a class="lk-garment${p.cutout ? '' : ' photo'}" href="/product/${encodeURIComponent(p.slug)}">${g}</a><span class="lk-badge">−${off(p)}%</span></div>
         <a class="lk-name" href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a>
@@ -73,8 +73,53 @@ export async function initLookbook() {
     // CSP blocks inline style attributes, so per-item values go through the CSSOM.
     $$('.lk-item', items).forEach((el, k) => el.style.setProperty('--k', k));
     // The cut-out doubles as a mask for the fabric shading layer (see .lk-garment::after).
-    $$('.lk-garment:not(.photo) img', items).forEach((im) => im.parentElement.style.setProperty('--src', `url("${im.getAttribute('src')}")`));
+    $$('.lk-garment:not(.photo) img', items).forEach((im) => { im.closest('.lk-garment').style.setProperty('--src', `url("${im.getAttribute('src')}")`); fitHang(im); });
   }
+
+  /* ---------- Hang each cut-out properly: hanger sized to its shoulders, centred on the neck, shoulders level ---------- */
+  const shapes = new Map(); // src -> measured shape (natural px)
+  function measure(img) {
+    const k = Math.min(1, 200 / img.naturalWidth), w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0, w, h);
+    const a = g.getImageData(0, 0, w, h).data, on = (x, y) => a[(y * w + x) * 4 + 3] > 128;
+    let top = -1;
+    for (let y = 0; y < h && top < 0; y++) { let n = 0; for (let x = 0; x < w; x++) if (on(x, y)) n++; if (n >= Math.max(2, w * 0.03)) top = y; }
+    if (top < 0) return null;
+    const row = Math.min(h - 1, top + Math.round(h * 0.07));
+    let L = -1, R = -1;
+    for (let x = 0; x < w; x++) if (on(x, row)) { if (L < 0) L = x; R = x; }
+    if (R - L < w * 0.15) return null;
+    // Gravity: a hung garment turns until its centre of mass sits straight under the hook.
+    let sx = 0, sy = 0, n = 0;
+    for (let y = top; y < h; y++) for (let x = 0; x < w; x++) if (on(x, y)) { sx += x; sy += y; n++; }
+    const span = R - L, px = (L + R) / 2;
+    let tilt = n ? Math.atan2(sx / n - px, sy / n - top) * 180 / Math.PI : 0;
+    tilt = Math.max(-12, Math.min(12, tilt));
+    return { cx: px / k, top: top / k, sw: span / k, tilt };
+  }
+  const hangerSvg = (W) => `<path d="M${W / 2} 1c-5 0-7 3-7 6s3 5 7 5v7"/><path d="M${W / 2} 19 8 38c-3 1.5-2 4 1 4h${W - 18}c3 0 4-2.5 1-4Z"/>`;
+  function placeHang(img) {
+    const hang = img.closest('.lk-hang'), shape = shapes.get(img.getAttribute('src'));
+    if (!hang || !shape) return;
+    const HW = hang.clientWidth, HH = hang.clientHeight;
+    if (!HW || !HH) return;
+    const s = Math.min((HH - 24) / img.naturalHeight, (HW * 0.96) / img.naturalWidth);
+    const W = Math.round(Math.max(56, Math.min(HW * 0.95, shape.sw * s * 1.05)));
+    const svg = $('.lk-hanger', hang);
+    svg.setAttribute('viewBox', `0 0 ${W} 44`); svg.innerHTML = hangerSvg(W);
+    const set = (k, v) => hang.style.setProperty(k, v);
+    set('--hw', `${W}px`); set('--hl', `${(HW - W) / 2}px`);
+    set('--gw', `${img.naturalWidth * s}px`); set('--gh', `${img.naturalHeight * s}px`);
+    set('--gl', `${HW / 2 - shape.cx * s}px`); set('--gt', `${18 - shape.top * s}px`);
+    set('--ox', `${shape.cx * s}px`); set('--oy', `${shape.top * s}px`); set('--rot', `${shape.tilt}deg`);
+    hang.classList.add('fit');
+  }
+  function fitHang(img) {
+    const go = () => { const src = img.getAttribute('src'); if (!shapes.has(src)) { try { shapes.set(src, measure(img)); } catch { shapes.set(src, null); } } placeHang(img); };
+    if (img.complete && img.naturalWidth) go(); else img.addEventListener('load', go, { once: true });
+  }
+  new ResizeObserver(() => $$('.lk-garment:not(.photo) img', items).forEach(placeHang)).observe(items);
 
   function go(to) {
     if (n < 2 || busy) return;
