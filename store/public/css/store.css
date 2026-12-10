@@ -695,3 +695,20 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Phones: only the model stage pins; the scroll room sits right under it */
 .lookbook.pin-m .lk-stage { position: sticky; top: var(--pin-top, 66px); z-index: 1; background: #fff; }
 .lookbook.pin-m .lk-pin-room { display: block; height: var(--pin-extra, 0px); }
+
+/* Shop the look: garments hang for real. Shoulders drape over the hanger arms, soft wall shadow,
+   fabric shading (masked to the cut-out) and a slow idle sway */
+.lk-garment:not(.photo) { margin-top: -34px; }
+.lk-garment:not(.photo) img { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .16)) drop-shadow(5px 16px 14px rgba(0, 0, 0, .13)); }
+.lk-garment:not(.photo):hover img { transform: none; }
+.lk-garment:not(.photo)::after { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+  -webkit-mask: var(--src) center top / contain no-repeat; mask: var(--src) center top / contain no-repeat;
+  background:
+    radial-gradient(70% 34% at 50% 4%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 70%),
+    linear-gradient(90deg, rgba(0, 0, 0, .5), rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 80%, rgba(0, 0, 0, .5)),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .35)); }
+.lk-garment:focus:not(:focus-visible) { outline: none; }
+.lk-hanger { stroke: #5d5d5d; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, .18)); }
+@keyframes lk-idle { 0%, 100% { transform: rotate(-.9deg); } 50% { transform: rotate(.9deg); } }
+.lk-hang:not(.lifted) { animation: lk-idle 5.5s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -1.8s); }
+@media (prefers-reduced-motion: reduce) { .lk-hang:not(.lifted) { animation: none; } }

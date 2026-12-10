@@ -72,6 +72,8 @@ export async function initLookbook() {
     }).join('');
     // CSP blocks inline style attributes, so per-item values go through the CSSOM.
     $$('.lk-item', items).forEach((el, k) => el.style.setProperty('--k', k));
+    // The cut-out doubles as a mask for the fabric shading layer (see .lk-garment::after).
+    $$('.lk-garment:not(.photo) img', items).forEach((im) => im.parentElement.style.setProperty('--src', `url("${im.getAttribute('src')}")`));
   }
 
   function go(to) {
