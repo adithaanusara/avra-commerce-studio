@@ -723,6 +723,11 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-hang:not(.lifted) { animation: lk-idle 5.5s ease-in-out infinite; animation-delay: calc(var(--k, 0) * -1.8s); }
 @media (prefers-reduced-motion: reduce) { .lk-hang:not(.lifted) { animation: none; } }
 
+/* Stage shows only the look in front; neighbours stay hidden and only slide through while the look changes */
+.lk-model.pos-cur { transform: none; }
+.lk-model.pos-prev, .lk-model.pos-next { opacity: 0; }
+.lk-model.pos-prev img, .lk-model.pos-next img { pointer-events: none; }
+
 /* Fitted hang (lookbook.js measures each cut-out): hanger as wide as the shoulders and centred on the neck,
    garment hung from its neckline with the shoulders levelled, the hanger arms hidden inside it */
 .lk-fab { position: relative; display: block; height: 100%; }
