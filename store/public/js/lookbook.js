@@ -1,9 +1,9 @@
 // "Shop the look" sale lookbook: cut-out models on a stage, garments hanging on a rail,
 // and an animated TUUTOO paper bag that catches what you add. No audio anywhere.
 import { api, $, $$, esc, money, cart, toast } from './common.js';
+import { anchorBag, dropIntoBag } from './bag.js';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const phone = matchMedia('(max-width: 900px)');
 const SIZE_DEFAULT = ['M', 'S', 'L'];
 const wait = (ms) => new Promise((r) => setTimeout(r, reduce ? 0 : ms));
 const HANGER = '<svg class="lk-hanger" viewBox="0 0 100 44" aria-hidden="true"><path d="M50 1c-5 0-7 3-7 6s3 5 7 5v7"/><path d="M50 19 8 38c-3 1.5-2 4 1 4h82c3 0 4-2.5 1-4Z"/></svg>';
@@ -18,7 +18,7 @@ export async function initLookbook() {
   const head = $('#lookbook-head'); if (head) head.hidden = false;
 
   const stage = $('#lk-stage'), models = $('#lk-models'), items = $('#lk-items'), cursor = $('#lk-cursor');
-  const bagPos = $('#tt-bag-pos'), bag = $('#tt-bag'), bagItems = $('#tt-bag-items'), bagCount = $('#tt-bag-count'), plus = $('#tt-bag-plus');
+  anchorBag(stage); // on wide screens the bag stands on the stage; on phones it floats
   const chosen = new Map(); // productId -> size
   const n = looks.length;
   let cur = 0, busy = false, onRail = [];
@@ -136,91 +136,16 @@ export async function initLookbook() {
     setTimeout(() => { renderPanel(); items.classList.remove('swap'); }, reduce ? 0 : 220);
   }
 
-  /* ---------- Bag ---------- */
-  let hideTimer;
-  function showBag() {
-    clearTimeout(hideTimer);
-    const home = phone.matches ? document.body : stage;
-    if (bagPos.parentNode !== home) home.append(bagPos);
-    bagPos.classList.toggle('floating', phone.matches);
-    bagCount.textContent = cart.count();
-    if (bag.hidden) { bag.hidden = false; void bag.offsetWidth; bag.classList.add('show'); }
-  }
-  function hideBag(clear) {
-    bag.classList.remove('show');
-    setTimeout(() => { if (!bag.classList.contains('show')) { bag.hidden = true; if (clear) { bagItems.textContent = ''; bag.classList.remove('full'); } } }, 450);
-  }
-  const afterAdd = () => { if (phone.matches) { clearTimeout(hideTimer); hideTimer = setTimeout(() => hideBag(false), 3500); } };
-  bag.addEventListener('click', () => document.dispatchEvent(new Event('cart:open')));
-  document.addEventListener('cart:change', () => {
-    bagCount.textContent = cart.count();
-    if (!cart.count() && !bag.hidden) hideBag(true);
-  });
-
-  // Garment flies from the rail, hovers over the bag, then drops in and peeks out of the top.
-  async function drop(src, from) {
-    const a = from.getBoundingClientRect(), b = bagPos.getBoundingClientRect();
-    if (!a.width || !b.width) return;
-    const w = b.width * 0.7, s = w / a.width, h = a.height * s;
-    const openY = b.top + b.height * 0.27; // the bag's opening
-    const cx = b.left + b.width * 0.46, hoverTop = openY - h * 0.92;
-    const ghost = from.cloneNode();
-    ghost.className = 'lk-ghost';
-    Object.assign(ghost.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
-    document.body.append(ghost);
-    const dx = cx - (a.left + a.width / 2), dy = hoverTop + h / 2 - (a.top + a.height / 2);
-    const lift = Math.min(-40, Math.min(0, dy) - 80);
-    await ghost.animate([
-      { transform: 'translate(0,0) scale(1) rotate(0)' },
-      { transform: 'translate(0,-14px) scale(1.02) rotate(0)', offset: 0.12 },
-      { transform: `translate(${dx * 0.5}px, ${dy * 0.5 + lift}px) scale(${(1 + s) / 2}) rotate(${dx > 0 ? -6 : 6}deg)`, offset: 0.55 },
-      { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(0)` },
-    ], { duration: 820, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }).finished.catch(() => {});
-    // Hand over to an element inside the bag (between its back and front) so the front panel covers it.
-    const box = bagItems.getBoundingClientRect();
-    const g = document.createElement('img');
-    g.src = src; g.alt = ''; g.className = 'tt-bag-garment';
-    Object.assign(g.style, { left: `${cx - w / 2 - box.left}px`, top: `${hoverTop - box.top}px`, width: `${w}px` });
-    bagItems.append(g);
-    ghost.remove();
-    while (bagItems.children.length > 3) bagItems.firstElementChild.remove();
-    // It does not land standing up: it tips over, slumps and sinks in, so only a fold of fabric
-    // shows above the rim (a little more for each piece already in the bag, as the pile grows).
-    const pile = bagItems.children.length - 1;
-    const tilt = [-26, 18, -12, 24, -20, 10][(bagItems.children.length + ((Math.random() * 6) | 0)) % 6] + (Math.random() * 6 - 3);
-    const t = (Math.abs(tilt) * Math.PI) / 180;
-    const tallNow = w * Math.sin(t) + h * Math.cos(t); // height of the tipped garment
-    const peek = b.height * (0.15 + 0.04 * Math.min(pile, 2));
-    const sy = (openY - peek + tallNow / 2) - (hoverTop + h / 2);
-    const sx = b.width * (0.06 + (Math.random() * 2 - 1) * 0.05); // land in the middle of the opening
-    const end = `translate(${sx}px, ${sy}px) rotate(${tilt}deg)`;
-    await g.animate([
-      { transform: 'translate(0,0) rotate(0)' },
-      { transform: `translate(${sx * 0.6}px, ${sy * 0.78}px) rotate(${tilt * 0.45}deg)`, offset: 0.5 },
-      { transform: `translate(${sx}px, ${sy + 7}px) rotate(${tilt * 1.06}deg) scale(1.02, .94)`, offset: 0.78 },
-      { transform: end },
-    ], { duration: 640, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished.catch(() => {});
-    g.style.transform = end;
-  }
-
   async function addOne(p, card) {
     const im = photo(p);
     cart.add({
       productId: p.id, slug: p.slug, name: p.name, price: p.price, image: im.thumb || im.src || '',
       size: sizeFor(p), color: p.colors?.[0]?.name || undefined, qty: 1, custom: null,
     });
-    const wasHidden = bag.hidden;
-    showBag();
-    if (!reduce) {
-      if (wasHidden) await wait(320);
-      const hang = $('.lk-hang', card), img = $('.lk-garment img', card);
-      hang.classList.add('lifted');
-      await drop(p.cutout?.src || img.currentSrc || img.src, img);
-      setTimeout(() => hang.classList.remove('lifted'), 700);
-    }
-    bag.classList.remove('bump'); void bag.offsetWidth; bag.classList.add('bump', 'full'); // with something inside, the rope handles flop over
-    plus.classList.remove('go'); void plus.offsetWidth; plus.classList.add('go');
-    bagCount.textContent = cart.count();
+    const hang = $('.lk-hang', card), img = $('.lk-garment img', card);
+    if (!reduce) hang.classList.add('lifted');
+    await dropIntoBag({ src: p.cutout?.src || img.currentSrc || img.src, from: img });
+    setTimeout(() => hang.classList.remove('lifted'), 700);
   }
 
   async function addFrom(cards) {
@@ -237,7 +162,7 @@ export async function initLookbook() {
       }
       toast(cards.length > 1 ? `${cards.length} sale pieces added to your bag` : 'Added to your bag');
     } finally {
-      busy = false; $('#lk-complete').disabled = false; afterAdd();
+      busy = false; $('#lk-complete').disabled = false;
       setTimeout(() => btns.forEach((b) => { if (b.isConnected) { b.classList.remove('added', 'adding'); b.textContent = 'Add'; } }), 1800);
     }
   }

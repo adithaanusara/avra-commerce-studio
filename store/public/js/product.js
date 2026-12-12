@@ -1,4 +1,5 @@
 import { ready, api, $, $$, esc, cart, toast, productCard, priceHtml, bnplLine, icon, wishlist } from './common.js';
+import { dropIntoBag } from './bag.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 const params = new URLSearchParams(location.search);
@@ -266,7 +267,17 @@ function addToCart() {
   });
   return true;
 }
-$('#add').addEventListener('click', () => { if (addToCart()) { toast('Added to your bag'); document.dispatchEvent(new Event('cart:open')); } });
+let dropping = false;
+$('#add').addEventListener('click', async () => {
+  if (dropping || !addToCart()) return;
+  dropping = true;
+  toast('Added to your bag');
+  // The garment (its cut-out when the shop has one, else the photo on screen) flies from the gallery into the bag.
+  const shown = slides?.children[gallery?.index || 0]?.querySelector('img') || $('#main-image img');
+  const src = p.cutout?.src || shown?.currentSrc || shown?.src;
+  try { await dropIntoBag({ src, from: shown }); } finally { dropping = false; }
+  setTimeout(() => document.dispatchEvent(new Event('cart:open')), 450);
+});
 $('#buy').addEventListener('click', () => { if (addToCart()) location.href = '/checkout.html'; });
 
 /* ---------- Returning from the 3D fitting room ---------- */

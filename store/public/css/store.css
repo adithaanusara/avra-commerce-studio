@@ -541,6 +541,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Paper bag */
 .tt-bag-pos { position: absolute; z-index: 4; left: 53%; bottom: 4%; width: clamp(150px, 20%, 230px); aspect-ratio: 200 / 250; }
 .tt-bag-pos.floating { position: fixed; left: auto; right: 14px; bottom: 82px; width: 92px; z-index: 70; }
+@media (min-width: 901px) { .tt-bag-pos.floating { right: 32px; bottom: 32px; width: 150px; } } /* product page etc. */
 .tt-bag { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; opacity: 0; transform: translateY(26px) scale(.55);
   transition: opacity .3s ease, transform .6s cubic-bezier(.34, 1.56, .64, 1); }
 .tt-bag.show { opacity: 1; transform: none; }

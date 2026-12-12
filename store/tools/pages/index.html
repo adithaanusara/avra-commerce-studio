@@ -54,57 +54,6 @@
       <div class="lk-stage" id="lk-stage">
         <div class="lk-models" id="lk-models"></div>
         <div class="lk-cursor" id="lk-cursor" aria-hidden="true">View</div>
-        <div class="tt-bag-pos" id="tt-bag-pos">
-          <button class="tt-bag" type="button" id="tt-bag" aria-label="Open your bag" hidden>
-            <span class="tt-bag-shadow"></span>
-            <span class="tt-bag-body">
-              <svg class="tt-bag-back" viewBox="0 0 200 250" aria-hidden="true">
-                <defs><linearGradient id="bagIn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bdbdbd"/><stop offset="1" stop-color="#dedede"/></linearGradient></defs>
-                <path fill="url(#bagIn)" d="M22 72 L46 62 H186 L162 72 Z"/>
-                <path d="M46 62 H186" stroke="#cfcfcf" stroke-width="1"/>
-                <circle cx="84" cy="66" r="2.4" fill="#a9a9a9"/><circle cx="150" cy="66" r="2.4" fill="#a9a9a9"/>
-              </svg>
-              <span class="tt-handle back" aria-hidden="true"><svg viewBox="0 0 200 250"><path class="rope" d="M84 66 C85 30 149 30 150 66"/><path class="twist" d="M84 66 C85 30 149 30 150 66"/></svg></span>
-              <span class="tt-bag-items" id="tt-bag-items"></span>
-              <svg class="tt-bag-front" viewBox="0 0 200 250" aria-hidden="true">
-                <defs>
-                  <linearGradient id="bagFace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".7" stop-color="#fafafa"/><stop offset="1" stop-color="#ececec"/></linearGradient>
-                  <linearGradient id="bagShade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".06"/><stop offset=".1" stop-color="#000" stop-opacity="0"/><stop offset=".8" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
-                  <linearGradient id="bagHem" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f4f4"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
-                  <linearGradient id="bagSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9d9d9"/><stop offset="1" stop-color="#c6c6c6"/></linearGradient>
-                  <linearGradient id="bagLip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".16"/></linearGradient>
-                  <filter id="bagGrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".09"/></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"/></filter>
-                </defs>
-                <!-- shade just inside the opening, so whatever sits in the bag falls into its shadow -->
-                <path fill="url(#bagLip)" d="M22 72 L46 62 H186 L162 72 Z"/>
-                <!-- side gusset with the paper-bag V fold -->
-                <path fill="url(#bagSide)" d="M162 72 L186 62 V236 L162 246 Z"/>
-                <path d="M162 72 L174 98 L174 67 Z" fill="#000" opacity=".09"/>
-                <path d="M174 67 L174 98 L186 62 Z" fill="#fff" opacity=".18"/>
-                <path d="M174 98 V241" stroke="#000" stroke-opacity=".08" stroke-width="1"/>
-                <path d="M162 72 L174 98 L186 62" fill="none" stroke="#000" stroke-opacity=".1" stroke-width=".8"/>
-                <!-- front face, folded top hem, soft creases -->
-                <rect x="22" y="72" width="140" height="174" fill="url(#bagFace)"/>
-                <rect x="22" y="72" width="140" height="15" fill="url(#bagHem)"/>
-                <path d="M22 87 H162" stroke="#000" stroke-opacity=".07" stroke-width="1"/>
-                <path d="M22 88 H162" stroke="#fff" stroke-opacity=".9" stroke-width="1"/>
-                <rect x="22" y="72" width="140" height="174" fill="url(#bagShade)"/>
-                <path d="M22 226 H162" stroke="#000" stroke-opacity=".035" stroke-width="1"/>
-                <path d="M30 72 V246" stroke="#000" stroke-opacity=".025" stroke-width="1"/>
-                <path d="M22 72 H162" stroke="#d4d4d4" stroke-width="1"/>
-                <rect x="22" y="72" width="164" height="174" fill="#fff" filter="url(#bagGrain)"/>
-                <image href="/img/logo.webp" x="72" y="126" width="40" height="40"/>
-                <text x="92" y="190" text-anchor="middle" class="w">TUUTOO</text>
-                <text x="92" y="204" text-anchor="middle" class="s">CLOTHING</text>
-                <!-- grommets the front rope runs through -->
-                <circle cx="62" cy="80" r="3.3" class="rivet"/><circle cx="122" cy="80" r="3.3" class="rivet"/>
-              </svg>
-              <span class="tt-handle front" aria-hidden="true"><svg viewBox="0 0 200 250"><path class="rope" d="M62 80 C63 44 121 44 122 80"/><path class="twist" d="M62 80 C63 44 121 44 122 80"/><circle cx="62" cy="80" r="2.1" class="knot"/><circle cx="122" cy="80" r="2.1" class="knot"/></svg></span>
-            </span>
-            <span class="tt-bag-count" id="tt-bag-count">0</span>
-            <span class="tt-bag-plus" id="tt-bag-plus">+1</span>
-          </button>
-        </div>
         <div class="lk-ctrl">
           <button class="lk-arrow" type="button" id="lk-prev" aria-label="Previous look"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
           <span class="lk-count" id="lk-count" aria-live="polite"></span>

@@ -88,7 +88,11 @@ router.get('/products/:slug', (req, res) => {
   const related = db.prepare(`SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p
     LEFT JOIN categories c ON c.id = p.category_id WHERE p.active = 1 AND p.id != ? AND p.category_id IS ?
     ORDER BY RANDOM() LIMIT 4`).all(p.id, p.category_id);
-  res.json({ product: publicProduct(p), related: related.map(publicProduct) });
+  const product = publicProduct(p);
+  // Garment cut-out (when the shop has one) so "Add to bag" can drop just the clothes into the bag.
+  const c = (getSettings().cutouts || {})[p.id];
+  if (c?.src) product.cutout = { src: c.src, width: c.width, height: c.height };
+  res.json({ product, related: related.map(publicProduct) });
 });
 
 const orderLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many orders from this network. Please wait a few minutes.' } });
