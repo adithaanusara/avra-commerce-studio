@@ -55,15 +55,20 @@ function show() {
   pos.classList.toggle('floating', floating());
   count.textContent = cart.count();
   restorePile();
-  if (bag.hidden) { bag.hidden = false; void bag.offsetWidth; bag.classList.add('show'); }
+  bag.classList.remove('fading');
+  if (bag.hidden) { bag.hidden = false; void bag.offsetWidth; }
+  bag.classList.add('show');
 }
 function hide(clear) {
+  // After an add it does not vanish at once: it slowly fades away (see .tt-bag.fading).
+  const slow = !clear && !reduce;
+  bag.classList.toggle('fading', slow);
   bag.classList.remove('show');
   setTimeout(() => {
     if (bag.classList.contains('show')) return;
-    bag.hidden = true;
+    bag.hidden = true; bag.classList.remove('fading');
     if (clear) { inside.textContent = ''; bag.classList.remove('full'); writePile([]); }
-  }, 450);
+  }, slow ? 2700 : 450);
 }
 
 const loaded = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });

@@ -551,6 +551,8 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .tt-bag { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; transform-origin: 50% 100%; opacity: 0; transform: translateY(26px) scale(.55);
   transition: opacity .3s ease, transform .6s cubic-bezier(.34, 1.56, .64, 1); }
 .tt-bag.show { opacity: 1; transform: none; }
+/* After an add the floating bag fades out slowly instead of disappearing at once */
+.tt-bag.fading:not(.show) { transform: translateY(4px); transition: opacity 2.6s cubic-bezier(.4, 0, .6, 1), transform 2.6s cubic-bezier(.4, 0, .6, 1); }
 .tt-bag-body, .tt-bag-body > svg, .tt-bag-items, .tt-handle, .tt-handle svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .tt-bag-body { display: block; perspective: 520px; transform-origin: 50% 100%; }
 .tt-bag-back { z-index: 1; }
