@@ -225,9 +225,12 @@ export async function initLookbook() {
       lw = innerWidth; lh = innerHeight;
       root.classList.remove('pin', 'pin-m'); mode = '';
       const hh = header(), room = innerHeight - hh;
-      if (desk.matches && wrap.offsetHeight <= room - 16) {
+      // The "The Sale Edit" heading may slide up under the header; the models and rail must fit.
+      const h = wrap.offsetHeight, heading = root.querySelector('.lk-sub')?.offsetHeight || 0;
+      if (desk.matches && h - heading <= room - 16) {
         mode = 'pin';
-        root.style.setProperty('--pin-top', `${Math.round(hh + Math.max(8, (room - wrap.offsetHeight) / 2))}px`);
+        const top = h <= room - 16 ? Math.max(8, (room - h) / 2) : room - h - 8;
+        root.style.setProperty('--pin-top', `${Math.round(hh + top)}px`);
       } else if (!desk.matches && stage.offsetHeight <= room - 8) {
         mode = 'pin-m';
         root.style.setProperty('--pin-top', `${hh}px`);
