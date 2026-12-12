@@ -165,14 +165,13 @@ $('#info').innerHTML = `
     <details><summary>Delivery &amp; exchange</summary><div class="content">Ready-to-wear: dispatched in 2–5 working days. Custom size: 7–14 working days.\nExchanges within ${cfg.exchangeDays || 7} days for ready-to-wear sizes (unworn, tags on). Custom-made pieces are altered free if they don’t match the measurements you gave. <a href="/shipping-returns.html">Full policy</a></div></details>
   </div>`;
 
-/* ---------- Sticky info column (desktop) ----------
-   Photos scroll in the left column; the info column sticks. When the info is taller
-   than the screen, its top offset goes negative so its bottom stays reachable. */
+/* ---------- Sticky info column (desktop): photos scroll on the left, info stays on the right ---------- */
 const info = $('#info');
+// It stays put under the header while the photos scroll; if it is taller than the screen it
+// scrolls inside itself (see .pdp-info in store.css) instead of sliding away with the photos.
 const stick = () => {
-  const header = Math.ceil($('#site-header')?.getBoundingClientRect().bottom || 0);
-  const top = Math.min(header + 20, innerHeight - info.offsetHeight - 24);
-  info.style.setProperty('--info-top', `${Math.max(top, -info.offsetHeight)}px`);
+  const header = Math.ceil(document.querySelector('header.site-header')?.getBoundingClientRect().height || 0);
+  info.style.setProperty('--info-top', `${header + 20}px`);
 };
 new ResizeObserver(stick).observe(info);
 addEventListener('resize', stick, { passive: true });

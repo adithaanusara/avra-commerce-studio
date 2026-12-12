@@ -284,10 +284,16 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
   .gallery .thumbs { display: none; }
   .main-image, .main-image.skeleton { width: 100%; aspect-ratio: auto; overflow: visible; background: none; }
   .main-image.skeleton { aspect-ratio: 2/3; background: #fff; }
-  .slides { display: flex; flex-direction: column; gap: 14px; height: auto; overflow: visible; scroll-snap-type: none; }
-  .slide { flex: none; height: auto; aspect-ratio: 2/3; background: #fff; }
+  /* Two photos side by side, the rest follow in pairs as you scroll */
+  .pdp { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  .main-image .slides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: auto; overflow: visible; scroll-snap-type: none; }
+  .main-image .slide { flex: none; width: auto; height: auto; aspect-ratio: 2/3; background: #fff; }
+  .main-image .slide:only-child { grid-column: 1 / -1; width: 62%; justify-self: center; }
   .main-image .g-nav, .main-image .g-count, .main-image .g-full { display: none; }
-  .pdp-info { position: sticky; top: var(--info-top, 120px); }
+  /* Info stays where it is while the photos scroll; a very long info panel scrolls inside itself */
+  .pdp-info { position: sticky; top: var(--info-top, 120px); max-height: calc(100vh - var(--info-top, 120px) - 16px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-right: 2px; }
+  .pdp-info::-webkit-scrollbar { display: none; }
+  .pdp-info h1 { font-size: clamp(26px, 2.3vw, 34px); }
 }
 .slides { display: flex; height: 100%; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; outline: none; }
 .slides::-webkit-scrollbar { display: none; }
