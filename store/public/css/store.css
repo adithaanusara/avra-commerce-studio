@@ -680,6 +680,8 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lookbook-head:not([hidden]) + .promo-banner { margin-bottom: clamp(8px, 1.5vw, 20px); }
 .lookbook .lk-sub { margin-bottom: clamp(12px, 1.6vw, 18px); }
 .lookbook .lk-sub .eyebrow { margin: 0; }
+.lk-title { margin: 0; font-size: clamp(26px, 3vw, 40px); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; line-height: 1.05; }
+.lk-when { margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--sale); }
 .lookbook-head .lk-head h2 { margin-top: 0; }
 .section:has(+ .lookbook-head:not([hidden])) { padding-bottom: clamp(36px, 4vw, 56px); }
 
