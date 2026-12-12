@@ -716,7 +716,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-stage-box { position: relative; min-width: 0; }
 .lk-pin-room { display: none; }
 /* Phones: only the model stage pins; the scroll room sits right under it */
-.lookbook.pin-m .lk-stage { position: sticky; top: var(--pin-top, 66px); z-index: 1; background: #fff; }
+.lookbook.pin-m .lk-stage { position: sticky; top: var(--pin-top, 66px); z-index: 1; background: #fff; height: var(--pin-h, auto); }
 .lookbook.pin-m .lk-pin-room { display: block; height: var(--pin-extra, 0px); }
 
 /* Shop the look: garments hang for real. Shoulders drape over the hanger arms, soft wall shadow,

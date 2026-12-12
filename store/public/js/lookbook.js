@@ -234,6 +234,7 @@ export async function initLookbook() {
       } else if (!desk.matches && stage.offsetHeight <= room - 8) {
         mode = 'pin-m';
         root.style.setProperty('--pin-top', `${hh}px`);
+        root.style.setProperty('--pin-h', `${room}px`); // the pinned stage fills the screen, so no white gap shows under it
       }
       if (!mode) return;
       extra = Math.round(innerHeight * (mode === 'pin' ? 0.55 : 0.45) * steps);
