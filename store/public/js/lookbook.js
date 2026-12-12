@@ -209,13 +209,17 @@ export async function initLookbook() {
   renderPanel();
 
   /* ---------- Scroll story: the look pins while scrolling turns 3 looks, then the page carries on ----------
-     Desktop pins the whole block; phones pin just the model stage (the panel follows after). */
+     Desktop pins the whole block. Phones pin a compact version: the models on the top half of the screen,
+     the garments they wear hanging on the rail underneath, both in one screen. */
   const steps = Math.min(3, n - 1);
   if (steps > 0 && !reduce) {
     const wrap = root.querySelector('.wrap');
     const box = document.createElement('div'), roomEl = document.createElement('div');
     box.className = 'lk-stage-box'; roomEl.className = 'lk-pin-room'; roomEl.setAttribute('aria-hidden', 'true');
-    stage.before(box); box.append(stage, roomEl);
+    stage.before(box); box.append(stage);
+    const lk = root.querySelector('.lk');
+    lk.after(roomEl); // phones: the scroll room sits right under the pinned block
+    let pinTop = 0, lkH = 0;
     const desk = matchMedia('(min-width: 901px)');
     let mode = '', extra = 0, last = 0, ticking = false, lw = 0, lh = 0;
     const header = () => document.querySelector('header.site-header')?.offsetHeight || 0;
@@ -231,10 +235,17 @@ export async function initLookbook() {
         mode = 'pin';
         const top = h <= room - 16 ? Math.max(8, (room - h) / 2) : room - h - 8;
         root.style.setProperty('--pin-top', `${Math.round(hh + top)}px`);
-      } else if (!desk.matches && stage.offsetHeight <= room - 8) {
-        mode = 'pin-m';
-        root.style.setProperty('--pin-top', `${hh}px`);
-        root.style.setProperty('--pin-h', `${room}px`); // the pinned stage fills the screen, so no white gap shows under it
+      } else if (!desk.matches) {
+        // Compact rail first, then the models get whatever height is left, so both fit on one screen.
+        root.style.setProperty('--pin-hang-h', `${Math.round(Math.max(120, Math.min(170, room * 0.22)))}px`);
+        root.classList.add('pin-m');
+        const stageH = room - root.querySelector('.lk-panel').offsetHeight - 4;
+        if (stageH >= room * 0.36) {
+          mode = 'pin-m';
+          root.style.setProperty('--pin-stage-h', `${Math.round(stageH)}px`);
+          lkH = lk.offsetHeight; pinTop = hh;
+          root.style.setProperty('--pin-top', `${pinTop}px`);
+        } else root.classList.remove('pin-m');
       }
       if (!mode) return;
       extra = Math.round(innerHeight * (mode === 'pin' ? 0.55 : 0.45) * steps);
@@ -248,7 +259,7 @@ export async function initLookbook() {
       // How far the pinned element has travelled through the extra scroll room (0 → 1).
       const travelled = mode === 'pin'
         ? wrap.getBoundingClientRect().top - root.getBoundingClientRect().top - (parseFloat(getComputedStyle(root).paddingTop) || 0)
-        : stage.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        : pinTop + lkH - roomEl.getBoundingClientRect().top;
       const p = Math.min(1, Math.max(0, travelled / extra));
       const k = Math.min(steps, Math.floor(p * steps + 0.25));
       if (k !== last) { const d = k - last; last = k; go(cur + d); }

@@ -716,8 +716,20 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-stage-box { position: relative; min-width: 0; }
 .lk-pin-room { display: none; }
 /* Phones: only the model stage pins; the scroll room sits right under it */
-.lookbook.pin-m .lk-stage { position: sticky; top: var(--pin-top, 66px); z-index: 1; background: #fff; height: var(--pin-h, auto); }
+.lookbook.pin-m .lk { position: sticky; top: var(--pin-top, 66px); z-index: 1; background: #fff; }
+.lookbook.pin-m .lk-stage { height: var(--pin-stage-h, 50vh); }
 .lookbook.pin-m .lk-pin-room { display: block; height: var(--pin-extra, 0px); }
+/* compact rail so the garments fit on the same screen as the models */
+.lookbook.pin-m .lk-panel { padding-top: 4px; padding-bottom: 10px; }
+.lookbook.pin-m .lk-rack { margin-top: 6px; }
+.lookbook.pin-m .lk-hang { height: var(--pin-hang-h, 170px); }
+.lookbook.pin-m .lk-save, .lookbook.pin-m .lk-price s { display: none; }
+.lookbook.pin-m .lk-name { -webkit-line-clamp: 1; min-height: 0; margin-top: 8px; }
+.lookbook.pin-m .lk-price { margin-top: 2px; }
+.lookbook.pin-m .lk-sizes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 8px 0; }
+.lookbook.pin-m .lk-sizes::-webkit-scrollbar { display: none; }
+.lookbook.pin-m .lk-sizes button { flex: none; }
+.lookbook.pin-m .lk-complete { margin-top: 10px; min-height: 46px; }
 
 /* Shop the look: garments hang for real. Shoulders drape over the hanger arms, soft wall shadow,
    fabric shading (masked to the cut-out) and a slow idle sway */
