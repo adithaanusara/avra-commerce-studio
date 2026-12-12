@@ -58,8 +58,6 @@ export async function initLookbook() {
     const shown = idx.map((i) => looks[(i + n) % n].products[0]).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
     onRail = shown;
     const now = shown.reduce((a, p) => a + p.price, 0), was = shown.reduce((a, p) => a + p.comparePrice, 0);
-    const words = ['', 'One piece', 'Two pieces', 'Three pieces', 'Four pieces'];
-    $('#lk-pieces').textContent = `${words[shown.length] || `${shown.length} pieces`}${l.image?.cutout ? (shown.length > 1 ? ' · Worn by them' : ' · Worn by her') : ''}`;
     $('#lk-count').textContent = `${pad(cur + 1)} / ${pad(n)}`;
     $('#lk-stage-badge').textContent = `Sale · up to −${Math.max(...shown.map(off))}%`;
     $('#lk-total').innerHTML = `<s>${money(was)}</s> <b>${money(now)}</b>`;
