@@ -275,7 +275,7 @@ $('#add').addEventListener('click', async () => {
   const shown = slides?.children[gallery?.index || 0]?.querySelector('img') || $('#main-image img');
   const src = p.cutout?.src || shown?.currentSrc || shown?.src;
   try { await dropIntoBag({ src, from: shown }); } finally { dropping = false; }
-  setTimeout(() => document.dispatchEvent(new Event('cart:open')), 450);
+  // The cart does not pop open; the bag (and the header count) show it was added. Tap the bag to open the cart.
 });
 $('#buy').addEventListener('click', () => { if (addToCart()) location.href = '/checkout.html'; });
 
