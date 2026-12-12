@@ -183,13 +183,24 @@ export async function initLookbook() {
     Object.assign(g.style, { left: `${cx - w / 2 - box.left}px`, top: `${hoverTop - box.top}px`, width: `${w}px` });
     bagItems.append(g);
     ghost.remove();
-    while (bagItems.children.length > 2) bagItems.firstElementChild.remove();
-    const fall = (openY - h * 0.24) - hoverTop; // rest with ~a quarter showing above the rim
+    while (bagItems.children.length > 3) bagItems.firstElementChild.remove();
+    // It does not land standing up: it tips over, slumps and sinks in, so only a fold of fabric
+    // shows above the rim (a little more for each piece already in the bag, as the pile grows).
+    const pile = bagItems.children.length - 1;
+    const tilt = [-26, 18, -12, 24, -20, 10][(bagItems.children.length + ((Math.random() * 6) | 0)) % 6] + (Math.random() * 6 - 3);
+    const t = (Math.abs(tilt) * Math.PI) / 180;
+    const tallNow = w * Math.sin(t) + h * Math.cos(t); // height of the tipped garment
+    const peek = b.height * (0.15 + 0.04 * Math.min(pile, 2));
+    const sy = (openY - peek + tallNow / 2) - (hoverTop + h / 2);
+    const sx = b.width * (0.06 + (Math.random() * 2 - 1) * 0.05); // land in the middle of the opening
+    const end = `translate(${sx}px, ${sy}px) rotate(${tilt}deg)`;
     await g.animate([
-      { transform: 'translateY(0)' },
-      { transform: `translateY(${fall}px)` },
-    ], { duration: 420, easing: 'cubic-bezier(.55,0,1,.45)', fill: 'forwards' }).finished.catch(() => {});
-    g.style.transform = `translateY(${fall}px)`;
+      { transform: 'translate(0,0) rotate(0)' },
+      { transform: `translate(${sx * 0.6}px, ${sy * 0.78}px) rotate(${tilt * 0.45}deg)`, offset: 0.5 },
+      { transform: `translate(${sx}px, ${sy + 7}px) rotate(${tilt * 1.06}deg) scale(1.02, .94)`, offset: 0.78 },
+      { transform: end },
+    ], { duration: 640, easing: 'cubic-bezier(.45,0,.3,1)', fill: 'forwards' }).finished.catch(() => {});
+    g.style.transform = end;
   }
 
   async function addOne(p, card) {
