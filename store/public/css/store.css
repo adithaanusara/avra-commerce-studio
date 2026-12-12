@@ -508,7 +508,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 
 /* ---------- Sale lookbook: "Shop the look" (homepage) ---------- */
 .lookbook .lk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: clamp(18px, 3vw, 30px); }
-.lookbook .lk-head h2 { font-size: clamp(30px, 4vw, 48px); text-transform: uppercase; letter-spacing: .02em; margin: 6px 0 0; }
+.lookbook .lk-head h2 { font-size: clamp(24px, 3vw, 34px); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; margin: 6px 0 0; } /* same as New arrivals */
 .lk-sale-tag { display: inline-block; background: var(--sale); color: #fff; padding: 3px 8px; margin-right: 8px; letter-spacing: .16em; font-weight: 600; }
 .lk-all { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1.5px solid currentColor; padding-bottom: 3px; white-space: nowrap; }
 .lk-all svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
@@ -680,9 +680,9 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lookbook-head + .promo-banner { margin-top: 0; }
 .lookbook-head:not([hidden]) ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
 .lookbook-head:not([hidden]) + .promo-banner { margin-bottom: clamp(8px, 1.5vw, 20px); }
-.lookbook .lk-sub { margin-bottom: clamp(12px, 1.6vw, 18px); }
+.lookbook .lk-sub { margin-bottom: clamp(12px, 1.6vw, 18px); padding-top: clamp(28px, 4vw, 52px); }
 .lookbook .lk-sub .eyebrow { margin: 0; }
-.lk-title { margin: 0; font-size: clamp(26px, 3vw, 40px); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; line-height: 1.05; }
+.lk-title { margin: 0; font-size: clamp(24px, 3vw, 34px); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; line-height: 1.2; } /* same as New arrivals */
 .lk-when { margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--sale); }
 .lookbook-head .lk-head h2 { margin-top: 0; }
 .section:has(+ .lookbook-head:not([hidden])) { padding-bottom: clamp(36px, 4vw, 56px); }
