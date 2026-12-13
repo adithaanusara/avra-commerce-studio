@@ -60,7 +60,7 @@ export async function initLookbook() {
     onRail = shown;
     const now = shown.reduce((a, p) => a + p.price, 0), was = shown.reduce((a, p) => a + p.comparePrice, 0);
     $('#lk-count').textContent = `${pad(cur + 1)} / ${pad(n)}`;
-    $('#lk-stage-badge').textContent = `Sale · up to −${Math.max(...shown.map(off))}%`;
+    $('#lk-stage-badge').textContent = `Up to ${Math.max(...shown.map(off))}% off`;
     $('#lk-total').innerHTML = `<s>${money(was)}</s> <b>${money(now)}</b>`;
     $('#lk-complete').hidden = shown.length < 2;
     items.classList.toggle('single', shown.length === 1);
@@ -68,7 +68,7 @@ export async function initLookbook() {
       const im = photo(p), size = sizeFor(p);
       const g = p.cutout ? `<span class="lk-fab"><img src="${esc(p.cutout.src)}" alt="${esc(p.name)}" decoding="async" draggable="false"></span>` : `<img src="${esc(im.thumb || im.src || '')}" alt="${esc(p.name)}" loading="lazy" decoding="async" draggable="false">`;
       return `<article class="lk-item" data-id="${p.id}">
-        <div class="lk-hang">${HANGER}<a class="lk-garment${p.cutout ? '' : ' photo'}" href="/product/${encodeURIComponent(p.slug)}">${g}</a><span class="lk-badge">−${off(p)}%</span></div>
+        <div class="lk-hang">${HANGER}<a class="lk-garment${p.cutout ? '' : ' photo'}" href="/product/${encodeURIComponent(p.slug)}">${g}</a><span class="lk-badge">${off(p)}% off</span></div>
         <a class="lk-name" href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a>
         <div class="lk-price"><b>${money(p.price)}</b><s>${money(p.comparePrice)}</s></div>
         <div class="lk-save">Sale · you save ${money(p.comparePrice - p.price)}</div>

@@ -632,7 +632,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-hang.lifted .lk-garment { opacity: 0; transition: opacity .12s; }
 .lk-hang.lifted { animation: lk-swing 1.2s ease-out; }
 @keyframes lk-swing { 0% { transform: rotate(0); } 20% { transform: rotate(5deg); } 45% { transform: rotate(-3.5deg); } 70% { transform: rotate(1.6deg); } 100% { transform: rotate(0); } }
-.lk-badge { position: absolute; z-index: 3; top: 22%; right: 4%; background: var(--sale); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; padding: 3px 6px; }
+.lk-badge { position: absolute; z-index: 3; top: 22%; right: 4%; background: var(--sale); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 3px 6px; }
 .lk-name { margin-top: 12px; font-size: 13px; font-weight: 600; line-height: 1.3; min-height: 2.6em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lk-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 4px; font-size: 14px; }
 .lk-price b { color: var(--sale); font-weight: 600; }
@@ -670,7 +670,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
   .lk-total { font-size: 12px; }
   .lk-total s { display: none; }
   .lk-all { display: none; }
-  .lk-stage-badge { top: 12px; left: 12px; }
+  .lk-stage-badge { top: 8px; left: 8px; font-size: 9px; letter-spacing: .1em; padding: 5px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .lk-model, .lk-items, .tt-bag, .tt-handle { transition: none; }
