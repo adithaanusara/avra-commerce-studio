@@ -142,6 +142,24 @@ if (!s.hero?.length) {
   }
 }
 
+// "The Sale Edit" looks on the homepage (Admin → Sale lookbook can change them).
+if (!getSettings().looks?.length) {
+  const id = (sku) => db.prepare('SELECT id FROM products WHERE sku = ?').get(sku)?.id;
+  const looks = [];
+  for (const [i, [title, skus]] of [
+    ['Red weekend', ['TT-001', 'TT-008', 'TT-006']],
+    ['Pastel tiers', ['TT-003', 'TT-004', 'TT-001']],
+    ['Black heritage', ['TT-007', 'TT-002', 'TT-008']],
+    ['Navy line-art', ['TT-005', 'TT-006', 'TT-004']],
+    ['Folk & denim', ['TT-006', 'TT-002', 'TT-003']],
+  ].entries()) {
+    const file = path.join(ROOT, 'seed-data', 'looks', `look-${i + 1}.webp`);
+    const productIds = skus.map(id).filter(Boolean);
+    if (!fs.existsSync(file) || !productIds.length) continue;
+    looks.push({ title, image: await saveBannerImage(fs.readFileSync(file), { maxWidth: 1200, minWidth: 300 }), productIds });
+  }
+  if (looks.length) saveSettings({ looks });
+}
 if (!s.banner) {
   // Full-width homepage banner (Admin → Settings can replace or remove it).
   const b = await saveBannerImage(read('banner-1.webp'), { maxWidth: 2400, minWidth: 1200 });
