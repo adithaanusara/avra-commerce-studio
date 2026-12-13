@@ -198,6 +198,13 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .badge { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; color: var(--ink); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 5px 9px; border-radius: 2px; }
 .badge.sale { background: var(--sale); color: #fff; }
 .badge.soldout { background: var(--ink); color: #fff; }
+/* Out of stock: a diagonal ribbon across the top-left corner of the photo, photo gently faded. */
+.ribbon-out { position: absolute; z-index: 3; top: 26px; left: -46px; width: 190px; padding: 7px 0; transform: rotate(-45deg); background: #0b0b0b; color: #fff; text-align: center; font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; box-shadow: 0 3px 10px rgba(0, 0, 0, .25); pointer-events: none; }
+.ribbon-out::before, .ribbon-out::after { content: ''; position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, .35); }
+.ribbon-out::before { top: 3px; } .ribbon-out::after { bottom: 3px; }
+.card.is-out .card-media img { filter: grayscale(.35); }
+.card.is-out .card-media::after { content: ''; position: absolute; inset: 0; z-index: 2; background: rgba(255, 255, 255, .38); pointer-events: none; }
+@media (max-width: 600px) { .ribbon-out { top: 20px; left: -50px; width: 170px; padding: 6px 0; font-size: 9px; letter-spacing: .12em; } }
 .card-body { padding-top: 12px; }
 .card-cat { font-size: 11px; color: var(--muted); letter-spacing: .1em; text-transform: uppercase; }
 .card-title { font-size: 14px; letter-spacing: .06em; text-transform: uppercase; margin: 3px 0 4px; font-weight: 500; line-height: 1.35; }
