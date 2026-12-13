@@ -100,8 +100,8 @@ export const DEFAULT_SETTINGS = {
   announcement: 'FREE SHIPPING OVER 10000LKR | CUSTOM SIZES WITH OUR 3D FITTING ROOM | ISLANDWIDE DELIVERY | 7-DAY EASY EXCHANGE | PAY IN 3 INSTALMENTS WITH KOKO',
   shippingFee: 400,          // LKR
   freeShippingOver: 10000,   // LKR, 0 disables
-  ownerWhatsapp: '',         // e.g. 94771234567
-  contactPhone: '',
+  ownerWhatsapp: '94716555950', // business WhatsApp: order PDFs go here and the chat button opens it
+  contactPhone: '+94 71 655 5950',
   contactEmail: '',
   address: 'Colombo, Sri Lanka',   // full postal address of the business (PayHere asks for it)
   legalName: '',             // registered business name, as on the BR certificate
