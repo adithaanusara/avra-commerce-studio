@@ -30,3 +30,14 @@
 .tt-fitcard strong { display: block; font-size: 16px; }
 .tt-fitcard p { margin: 4px 0 0; color: #555; font-size: 14px; }
 .tt-fitcard p.warn { color: #b3261e; }
+
+/* Step 1 choice: photos or sizes */
+.tt-start { margin: 12px 0 16px; }
+.tt-start-q { margin: 0 0 10px; font-weight: 600; font-size: 15px; }
+.tt-start-opts { display: grid; gap: 10px; }
+.tt-opt { display: grid; gap: 4px; width: 100%; padding: 14px 16px; border: 1.5px solid rgba(0, 0, 0, .14); border-radius: 12px; background: #fff; text-align: left; font: inherit; cursor: pointer; }
+.tt-opt strong { font-size: 15px; }
+.tt-opt span { font-size: 13px; color: #666; line-height: 1.4; }
+.tt-opt.on { border-color: #0b0b0b; box-shadow: 0 0 0 1px #0b0b0b inset; }
+/* "Enter my sizes": hide the photo uploads so the measurements are the focus */
+.tt-sizes .photos-panel .upload-grid, .tt-sizes .photos-panel .upload-card, .tt-sizes #analyze, .tt-sizes .photos-panel .face-panel { display: none !important; }

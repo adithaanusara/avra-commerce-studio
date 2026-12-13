@@ -1,6 +1,20 @@
 import { db } from './db.js';
 import { json } from './util.js';
 
+// 3D fitting-room extras: back photo, template style, and garment-only cut-outs made in the admin.
+{
+  const have = new Set(db.prepare('PRAGMA table_info(products)').all().map((c) => c.name));
+  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT']]) {
+    if (!have.has(col)) db.exec(`ALTER TABLE products ADD COLUMN ${col} ${type}`);
+  }
+}
+
+/** Template styles the 3D studio offers for each garment type. */
+export const GARMENT_STYLES = {
+  dress: ['shift', 'tee-short', 'tee-three-quarter', 'tee-long', 'sleeved-short', 'sleeved-three-quarter', 'sleeved-long'],
+  shirt: ['crew', 'polo', 'long'],
+};
+
 export const SIZE_ORDER = ['XXS', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free size'];
 
 /** Colour groups, in the order their first photo appears. Photos without a colour are shared by all colours. */
@@ -9,6 +23,8 @@ export function productColors(images) {
   for (const im of images) if (im.color && !out.some((c) => c.name === im.color)) out.push({ name: im.color, thumb: im.thumb });
   return out;
 }
+
+const cutInfo = (v) => { const c = json(v, null); return c?.src ? { src: c.src, width: c.width, height: c.height } : null; };
 
 export function publicProduct(p) {
   if (!p) return null;
@@ -21,6 +37,9 @@ export function publicProduct(p) {
     images: images.map(({ src, thumb, color }) => (color ? { src, thumb, color } : { src, thumb })),
     colors: productColors(images),
     tryOnImage: p.try_on_image || null,
+    tryOnBack: p.try_on_back || null,
+    tryOnCut: cutInfo(p.try_on_cut), tryOnBackCut: cutInfo(p.try_on_back_cut),
+    garmentStyle: p.garment_style || null,
     garmentType: p.garment_type, garmentLength: p.garment_length, sleeveLength: p.sleeve_length,
     customizable: !!p.customizable, featured: !!p.featured, createdAt: p.created_at,
   };

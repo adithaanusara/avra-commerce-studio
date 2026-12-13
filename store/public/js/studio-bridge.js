@@ -67,33 +67,63 @@ async function garmentOnWhite(src) {
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('cut-out'))), 'image/jpeg', 0.92));
 }
 
+// Best garment picture for each side: the admin's garment-only 3D cut-out, else (dresses only) the
+// Shop-the-look cut-out, else the plain photo. Shirts never use the look cut-out: it can include a skirt.
+async function garmentBlob(product, side) {
+  const cut = side === 'front' ? product.tryOnCut || (product.garmentType !== 'shirt' ? product.cutout : null) : product.tryOnBackCut;
+  if (cut?.src) { const b = await garmentOnWhite(cut.src).catch(() => null); if (b) return { blob: b, cut: true }; }
+  const src = side === 'front' ? product.tryOnImage : product.tryOnBack;
+  if (!src) return null;
+  const blob = await fetch(src).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
+  return blob ? { blob, cut: false } : null;
+}
+
+async function putPhoto(product, side) {
+  const input = $(`#garment-${side}-file`), frame = () => $(`#garment-${side}-frame`);
+  const got = input && await garmentBlob(product, side);
+  if (!got) return null;
+  const source = $(`#garment-${side}-source`);
+  if (source) { source.value = got.cut ? 'flat' : 'model'; fire(source, 'input', 'change'); }
+  const file = new File([got.blob], `${product.slug}-${side}.jpg`, { type: got.blob.type || 'image/jpeg' });
+  for (let attempt = 0; attempt < 6; attempt++) {
+    // The studio disables the clothing inputs while it processes the previous photo.
+    await until(() => !input.disabled, 30000, 300);
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    fire(input, 'change');
+    // The studio ignores uploads while it is busy loading; retry until it accepts.
+    if (await until(() => frame() && !frame().hidden, 6000)) return got;
+    await wait(1500);
+  }
+  return null;
+}
+
+let usingCut = false;
 async function loadProductPhoto(product) {
   if (!product.tryOnImage || product.garmentType === 'other') return false;
   const category = $('#garment-category');
-  const fileInput = $('#garment-front-file');
-  if (!category || !fileInput) return false;
+  if (!category) return false;
   category.value = product.garmentType === 'shirt' ? 'shirt' : 'dress';
   fire(category, 'input', 'change');
-  const blob = (product.cutout?.src && await garmentOnWhite(product.cutout.src).catch(() => null))
-    || await fetch(product.tryOnImage).then((r) => (r.ok ? r.blob() : null));
-  if (!blob) return false;
-  const file = new File([blob], `${product.slug}.jpg`, { type: blob.type || 'image/jpeg' });
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const dt = new DataTransfer();
-    dt.items.add(file);
-    fileInput.files = dt.files;
-    fire(fileInput, 'change');
-    // The studio ignores uploads while it is busy loading; retry until it accepts.
-    const ok = await until(() => $('#garment-front-frame') && !$('#garment-front-frame').hidden, 6000);
-    if (ok) return true;
-    await wait(1500);
-  }
-  return false;
+  const front = await putPhoto(product, 'front');
+  if (!front) return false;
+  usingCut = front.cut;
+  if (product.tryOnBack || product.tryOnBackCut) await putPhoto(product, 'back');
+  return true;
+}
+
+function setSelect(sel, value) {
+  const el = $(sel);
+  if (el && value && el.value !== value && [...el.options].some((o) => o.value === value)) { el.value = value; fire(el, 'input', 'change'); }
 }
 
 function fillGarment(product) {
   const b = readBody();
   if (!b.chest || !b.waist || !b.hips) return 'Add your photos and analyse them first (or enter your measurements in step 2).';
+  // Template shape chosen in the admin (collar, sleeves), then the full-photo texture for garment-only cut-outs.
+  setSelect('#garment-style', product.garmentStyle);
+  if (usingCut) setSelect('#garment-texture-mode', 'photo');
   const ease = { chest: b.chest + 8, waist: b.waist + 8, hips: b.hips + 8, hem: b.hips + 30, shoulders: b.shoulder || 38, length: product.garmentLength || 100, sleeve: product.sleeveLength ?? 20 };
   for (const [k, v] of Object.entries(ease)) {
     const input = document.getElementById(`garment-${k}`);
@@ -102,10 +132,61 @@ function fillGarment(product) {
     input.value = clampInto(input, v);
     fire(input, 'input', 'change');
   }
-  // With the garment-only cut-out, project the whole photo so multi-colour and all-over prints stay true.
-  const mode = $('#garment-texture-mode');
-  if (product.cutout?.src && mode && mode.value !== 'photo' && [...mode.options].some((o) => o.value === 'photo')) { mode.value = 'photo'; fire(mode, 'input', 'change'); }
   return null;
+}
+
+/* ---------- Customer flow: photos (most accurate) or sizes; analyse and match the face automatically ---------- */
+function startChoice() {
+  const panel = $('.photos-panel');
+  if (!panel || $('.tt-start')) return;
+  const box = document.createElement('div');
+  box.className = 'tt-start';
+  box.innerHTML = `<p class="tt-start-q">How do you want to make your avatar?</p>
+    <div class="tt-start-opts">
+      <button type="button" class="tt-opt on" data-way="photos"><strong>Upload my photos</strong><span>Most accurate · front + side photo and your height. Your face is matched from the front photo.</span></button>
+      <button type="button" class="tt-opt" data-way="sizes"><strong>Enter my sizes</strong><span>No photos · type your measurements and the avatar is made from them.</span></button>
+    </div>`;
+  panel.querySelector('.panel-heading')?.after(box);
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-way]');
+    if (!b) return;
+    box.querySelectorAll('.tt-opt').forEach((o) => o.classList.toggle('on', o === b));
+    document.body.classList.toggle('tt-sizes', b.dataset.way === 'sizes');
+    if (b.dataset.way === 'sizes') $('#manual-button')?.click();
+    else $('.upload-card, #front-file')?.closest('.upload-card, label, div')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+}
+
+function autoAnalyse() {
+  const front = $('#front-file'), side = $('#side-file'), height = $('#reference-height'), go = $('#analyze');
+  if (!front || !side || !height || !go) return;
+  let timer;
+  const tryGo = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const h = +height.value;
+      if (front.files?.length && side.files?.length && h >= 120 && h <= 230 && !go.disabled) go.click();
+    }, 900);
+  };
+  for (const el of [front, side]) el.addEventListener('change', tryGo);
+  height.addEventListener('input', tryGo);
+}
+
+// Face from the customer's own front photo, once per new photo, after the body is analysed.
+let faceWanted = false;
+function watchFace() {
+  $('#front-file')?.addEventListener('change', () => { faceWanted = true; });
+}
+async function matchFaceIfNeeded() {
+  const btn = $('#match-face');
+  if (!faceWanted || !btn || btn.disabled) return false;
+  const chest = $('#number-chest');
+  if (!chest || chest.value === '' || $('#analyze')?.disabled) return false; // wait for analysis to finish
+  faceWanted = false;
+  const status = $('#face-status'), before = status?.textContent;
+  btn.click();
+  await until(() => status && status.textContent !== before && !/·\s*\d+s$/.test(status.textContent), 60000, 400);
+  return true;
 }
 
 function rebrand() {
@@ -167,6 +248,7 @@ async function init() {
 
   const canFit = product.tryOnImage && product.garmentType !== 'other';
   const card = productCard(product, canFit);
+  startChoice(); autoAnalyse(); watchFace();
   if (!canFit) return;
   // Load the product photo into the try-on panel, then keep the avatar dressed in it.
   const loaded = await loadProductPhoto(product).catch(() => false);
@@ -205,7 +287,12 @@ function autoFit(product, card) {
   if (!apply) return;
   let fitted = '', seen = '', since = 0, running = false;
   setInterval(async () => {
-    if (running || apply.disabled) return;
+    if (running) return;
+    running = true;
+    const faced = await matchFaceIfNeeded().catch(() => false);
+    running = false;
+    if (faced) return;
+    if (apply.disabled) return;
     const sig = JSON.stringify(readBody());
     if (sig !== seen) { seen = sig; since = Date.now(); return; }
     if (sig === fitted || Date.now() - since < 1200) return;

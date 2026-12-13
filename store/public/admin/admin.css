@@ -153,3 +153,10 @@ pre.log { background: #fbf9f7; border: 1px solid var(--line); padding: 10px; bor
 .cut-status { color: var(--muted); font-size: 11px; line-height: 1.35; min-height: 1em; }
 .extra-sizes { display: block; margin-top: 12px; }
 .extra-sizes input { margin-top: 6px; }
+.img-tile .tag.back { left: 34px; background: #4a5bd6; }
+.tryon-cuts { display: flex; gap: 12px; flex-wrap: wrap; }
+.tryon-cuts:empty { display: none; }
+.tryon-cuts figure { margin: 0; width: 110px; padding: 8px; border: 1px solid var(--line, #ddd); border-radius: 8px; background: repeating-conic-gradient(#f2f2f2 0 25%, #fff 0 50%) 0 0 / 14px 14px; text-align: center; }
+.tryon-cuts img { width: 100%; height: 130px; object-fit: contain; }
+.tryon-cuts figcaption { font-size: 11px; color: #555; margin-top: 4px; }
+.tryon-cuts .btn { align-self: center; }

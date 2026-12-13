@@ -3,7 +3,7 @@ import multer from 'multer';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin, verifyPassword, hashPassword, validatePasswordStrength } from '../lib/auth.js';
-import { listProducts, getProductById, publicProduct, SIZE_ORDER } from '../lib/products.js';
+import { listProducts, getProductById, publicProduct, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
@@ -132,6 +132,7 @@ function parseProductFields(b) {
     sizes: JSON.stringify(parseSizes(b.sizes)),
     stock: int(b.stock || 0, { min: 0, max: 100000, name: 'Stock' }),
     garment_type: garmentType,
+    garment_style: (GARMENT_STYLES[garmentType] || []).includes(b.garmentStyle) ? b.garmentStyle : null,
     garment_length: optInt(b.garmentLength, 'Garment length', 30, 180),
     sleeve_length: optInt(b.sleeveLength, 'Sleeve length', 0, 90),
     customizable: b.customizable === 'false' || b.customizable === false ? 0 : 1,
@@ -186,16 +187,31 @@ function chooseTryOn(images, index) {
   const i = Number.isInteger(+index) ? +index : 0;
   return (images[i] || images[0])?.tryon || null;
 }
+/** Optional back photo for the 3D try-on; '' or -1 means none. */
+function chooseBack(images, index) {
+  if (index === '' || index == null || +index < 0 || !Number.isInteger(+index)) return null;
+  return images[+index]?.tryon || null;
+}
+/** A changed front/back try-on photo makes its old cut-out stale: delete it. */
+function staleCuts(existing, front, back) {
+  const out = {};
+  for (const [col, now] of [['try_on_cut', front], ['try_on_back_cut', back]]) {
+    const was = col === 'try_on_cut' ? existing?.try_on_image : existing?.try_on_back;
+    const cut = json(existing?.[col], null);
+    if (cut?.src && was !== now) { deleteImageFiles([{ src: cut.src }]); out[col] = null; } else out[col] = existing?.[col] ?? null;
+  }
+  return out;
+}
 
 router.post('/products', upload.array('images', 20), async (req, res) => {
   const f = parseProductFields(req.body);
   if (skuTaken(f.sku)) throw bad('That SKU is already used.');
   const images = await buildImages(req.body, req.files);
   const slug = uniqueSlug(f.name);
-  const r = db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, images, try_on_image, garment_type, garment_length, sleeve_length, customizable, featured, active)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+  const r = db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, images, try_on_image, try_on_back, garment_type, garment_style, garment_length, sleeve_length, customizable, featured, active)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock,
-    JSON.stringify(images), chooseTryOn(images, req.body.tryOnIndex), f.garment_type, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active);
+    JSON.stringify(images), chooseTryOn(images, req.body.tryOnIndex), chooseBack(images, req.body.tryOnBackIndex), f.garment_type, f.garment_style, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active);
   res.status(201).json(adminProduct(getProductById(r.lastInsertRowid)));
 });
 
@@ -209,9 +225,11 @@ router.put('/products/:id', upload.array('images', 20), async (req, res) => {
   const images = await buildImages(req.body, req.files, current);
   const removed = current.filter((im) => !images.some((x) => x.src === im.src));
   const slug = f.name !== existing.name ? uniqueSlug(f.name, id) : existing.slug;
-  db.prepare(`UPDATE products SET sku=?, slug=?, name=?, description=?, category_id=?, price=?, compare_price=?, sizes=?, stock=?, images=?, try_on_image=?, garment_type=?, garment_length=?, sleeve_length=?, customizable=?, featured=?, active=?, updated_at=datetime('now') WHERE id=?`).run(
+  const front = chooseTryOn(images, req.body.tryOnIndex), back = chooseBack(images, req.body.tryOnBackIndex);
+  const cuts = staleCuts(existing, front, back);
+  db.prepare(`UPDATE products SET sku=?, slug=?, name=?, description=?, category_id=?, price=?, compare_price=?, sizes=?, stock=?, images=?, try_on_image=?, try_on_back=?, try_on_cut=?, try_on_back_cut=?, garment_type=?, garment_style=?, garment_length=?, sleeve_length=?, customizable=?, featured=?, active=?, updated_at=datetime('now') WHERE id=?`).run(
     f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, JSON.stringify(images),
-    chooseTryOn(images, req.body.tryOnIndex), f.garment_type, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, id);
+    front, back, cuts.try_on_cut, cuts.try_on_back_cut, f.garment_type, f.garment_style, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, id);
   deleteImageFiles(removed);
   res.json(adminProduct(getProductById(id)));
 });
@@ -479,6 +497,21 @@ router.post('/settings/looks', upload.single('image'), async (req, res) => {
   looks[index] = next;
   saveSettings({ looks });
   res.json(getSettings());
+});
+
+// 3D try-on cut-outs (garment only, made in the admin browser) for a product's front / back try-on photo.
+router.post('/products/:id/tryon-cut/:side', upload.single('image'), async (req, res) => {
+  const id = int(req.params.id, { min: 1, name: 'Product' });
+  const col = { front: 'try_on_cut', back: 'try_on_back_cut' }[req.params.side];
+  if (!col) throw bad('Unknown side.');
+  const p = getProductById(id);
+  if (!p) throw new HttpError(404, 'Product not found.');
+  if (!req.file) throw bad('Choose the cut-out image.');
+  const im = await saveBannerImage(req.file.buffer, { maxWidth: 1200, minWidth: 150 });
+  const old = json(p[col], null);
+  if (old?.src) deleteImageFiles([{ src: old.src }]);
+  db.prepare(`UPDATE products SET ${col} = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(im), id);
+  res.json(adminProduct(getProductById(id)));
 });
 
 // Garment cut-out (transparent PNG/WebP of just the clothes) for one product.

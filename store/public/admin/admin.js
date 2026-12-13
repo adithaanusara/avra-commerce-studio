@@ -188,6 +188,23 @@ async function products(page = 1, q = '', category = '') {
   });
 }
 
+/** After saving: cut the garment out of the front/back try-on photos (in this browser) for the 3D fitting room. */
+async function makeTryOnCuts(prod, say, force = false) {
+  if (!prod || prod.garmentType === 'other') return prod;
+  const jobs = [['front', prod.tryOnImage, prod.tryOnCut], ['back', prod.tryOnBack, prod.tryOnBackCut]].filter(([, src, cut]) => src && (force || !cut));
+  if (!jobs.length) return prod;
+  const { autoCutout } = await import('/admin/cutout.js');
+  for (const [side, src] of jobs) {
+    try {
+      const blob = await autoCutout(src, ({ stage, pct }) => say(`3D ${side}: ${stage} · ${Math.round(pct * 100)}%`), prod.garmentType === 'shirt' ? 'upper' : 'all');
+      const fd = new FormData(); fd.append('image', blob, `${side}.webp`);
+      prod = await api(`/products/${prod.id}/tryon-cut/${side}`, { method: 'POST', form: fd });
+    } catch (e) { toast(`3D ${side} cut-out: ${e.message}`, true); }
+  }
+  toast('3D try-on ready');
+  return prod;
+}
+
 async function productForm(idArg) {
   const isNew = idArg === 'new';
   const [p, cats] = await Promise.all([isNew ? null : api(`/products/${idArg}`), getCats(true)]);
@@ -201,6 +218,7 @@ async function productForm(idArg) {
   }
   if (!groups.length) groups.push({ color: '', items: [] });
   let tryOnItem = (p && groups.flatMap((g) => g.items).find((im) => im.tryon === p.tryOnImage)) || null;
+  let backItem = (p?.tryOnBack && groups.flatMap((g) => g.items).find((im) => im.tryon === p.tryOnBack)) || null;
   view.innerHTML = `<div class="head"><h1>${isNew ? 'Add product' : 'Edit product'}</h1><div class="tools">${!isNew ? `<a class="btn outline" href="/product/${esc(p.slug)}" target="_blank">View in store ↗</a><button class="btn danger" id="del" type="button">Delete</button>` : ''}</div></div>
   <form id="pform" class="form-grid" novalidate>
     <div>
@@ -231,6 +249,9 @@ async function productForm(idArg) {
           <option value="other" ${p?.garmentType === 'other' ? 'selected' : ''}>Other (no 3D preview, measurements only)</option></select></label>
         <div class="grid2"><label>Length, shoulder to hem (cm)<input name="garmentLength" type="number" min="30" max="180" value="${p?.garmentLength ?? ''}"></label>
           <label>Sleeve length (cm)<input name="sleeveLength" type="number" min="0" max="90" value="${p?.sleeveLength ?? ''}"></label></div>
+        <label>3D shape (closest style)<select name="garmentStyle" id="garment-style"></select></label>
+        <div class="tryon-cuts" id="tryon-cuts"></div>
+        <p class="hint">Mark a clear <b>front</b> photo with <b>3D</b> and, if the back has a design, a <b>back</b> photo with <b>Back</b>. When you save, the garment is cut out of those photos automatically (tops only for shirts, the whole frock for dresses), so the 3D fitting room shows its real colours and prints.</p>
       </div>
       <div class="card stack"><h2>Visibility</h2>
         <label class="check"><input type="checkbox" name="active" ${p ? (p.active ? 'checked' : '') : 'checked'}> Visible in store</label>
@@ -256,6 +277,7 @@ async function productForm(idArg) {
   }
   function renderGroups() {
     if (!tryOnItem || !allItems().includes(tryOnItem)) tryOnItem = allItems()[0] || null;
+    if (backItem && (!allItems().includes(backItem) || backItem === tryOnItem)) backItem = null;
     const many = groups.length > 1;
     $('#groups').innerHTML = groups.map((g, gi) => `<div class="cgroup" data-g="${gi}">
       <div class="cgroup-head">
@@ -264,8 +286,8 @@ async function productForm(idArg) {
         ${many ? `<span class="cgroup-tools"><button type="button" class="icon" data-gmove="${gi}:-1" title="Move colour up" ${gi ? '' : 'disabled'}>↑</button><button type="button" class="icon" data-gmove="${gi}:1" title="Move colour down" ${gi < groups.length - 1 ? '' : 'disabled'}>↓</button><button type="button" class="icon danger" data-grm="${gi}" title="Remove this colour">Remove</button></span>` : ''}
       </div>
       <div class="images drop-zone" data-drop="${gi}">
-        ${g.items.map((im, i) => `<div class="img-tile ${im === tryOnItem ? 'tryon' : ''}"><img src="${esc(im.thumb || im.url)}" alt="">${im === tryOnItem ? '<span class="tag">3D</span>' : ''}${i === 0 && g.color ? '<span class="tag main">Swatch</span>' : ''}${im.file ? '<span class="tag new">New</span>' : ''}
-          <div class="bar"><button type="button" data-mv="${gi}:${i}:-1" title="Move left" ${i ? '' : 'disabled'}>←</button><button type="button" data-mv="${gi}:${i}:1" title="Move right" ${i < g.items.length - 1 ? '' : 'disabled'}>→</button><button type="button" data-try="${gi}:${i}" title="Use for 3D try-on">3D</button><button type="button" data-rm="${gi}:${i}" title="Remove photo">✕</button></div></div>`).join('')}
+        ${g.items.map((im, i) => `<div class="img-tile ${im === tryOnItem ? 'tryon' : ''}"><img src="${esc(im.thumb || im.url)}" alt="">${im === tryOnItem ? '<span class="tag">3D</span>' : ''}${im === backItem ? '<span class="tag back">Back</span>' : ''}${i === 0 && g.color ? '<span class="tag main">Swatch</span>' : ''}${im.file ? '<span class="tag new">New</span>' : ''}
+          <div class="bar"><button type="button" data-mv="${gi}:${i}:-1" title="Move left" ${i ? '' : 'disabled'}>←</button><button type="button" data-mv="${gi}:${i}:1" title="Move right" ${i < g.items.length - 1 ? '' : 'disabled'}>→</button><button type="button" data-try="${gi}:${i}" title="Front photo for 3D try-on">3D</button><button type="button" data-back="${gi}:${i}" title="Back photo for 3D try-on (click again to clear)">B</button><button type="button" data-rm="${gi}:${i}" title="Remove photo">✕</button></div></div>`).join('')}
         <label class="add-tile"><input type="file" data-files="${gi}" accept="image/jpeg,image/png,image/webp" multiple hidden><span>+</span>Add photos</label>
       </div>
     </div>`).join('');
@@ -287,6 +309,7 @@ async function productForm(idArg) {
       [list[i], list[j]] = [list[j], list[i]]; renderGroups();
     });
     $$('[data-try]').forEach((b) => b.onclick = () => { const [gi, i] = at(b.dataset.try); tryOnItem = groups[gi].items[i]; renderGroups(); });
+    $$('[data-back]').forEach((b) => b.onclick = () => { const [gi, i] = at(b.dataset.back), it = groups[gi].items[i]; backItem = backItem === it || it === tryOnItem ? null : it; renderGroups(); });
     $$('[data-rm]').forEach((b) => b.onclick = () => {
       const [gi, i] = at(b.dataset.rm), [im] = groups[gi].items.splice(i, 1);
       if (im.url) URL.revokeObjectURL(im.url);
@@ -307,6 +330,30 @@ async function productForm(idArg) {
     });
   }
   renderGroups();
+  const STYLE_NAMES = {
+    dress: [['shift', 'Sleeveless / A-line frock'], ['tee-short', 'Short sleeves · round neck'], ['tee-three-quarter', '¾ sleeves · round neck'], ['tee-long', 'Long sleeves · round neck'], ['sleeved-short', 'Short sleeves · collar'], ['sleeved-three-quarter', '¾ sleeves · collar'], ['sleeved-long', 'Long sleeves · collar']],
+    shirt: [['crew', 'T-shirt / round neck'], ['polo', 'Collar / shirt / polo'], ['long', 'Long-sleeve top']],
+  };
+  const styleSel = $('#garment-style'), typeSel = $('[name=garmentType]');
+  const fillStyles = () => {
+    const list = STYLE_NAMES[typeSel.value] || [];
+    styleSel.innerHTML = `<option value="">Automatic</option>${list.map(([v, l]) => `<option value="${v}" ${p?.garmentStyle === v ? 'selected' : ''}>${l}</option>`).join('')}`;
+    styleSel.disabled = !list.length;
+  };
+  fillStyles(); typeSel.addEventListener('change', fillStyles);
+  const cutsBox = $('#tryon-cuts');
+  const showCuts = (prod) => {
+    const tile = (c, label) => (c ? `<figure><img src="${esc(c.src)}" alt=""><figcaption>${label}</figcaption></figure>` : '');
+    cutsBox.innerHTML = (prod?.tryOnCut || prod?.tryOnBackCut ? `${tile(prod.tryOnCut, '3D front')}${tile(prod.tryOnBackCut, '3D back')}` : '')
+      + (prod?.id && prod.tryOnImage && prod.garmentType !== 'other' ? '<button type="button" class="btn small outline" id="remake-cuts">Make 3D cut-outs again</button>' : '');
+    const again = $('#remake-cuts');
+    if (again) again.onclick = async () => {
+      again.disabled = true;
+      const done = await makeTryOnCuts(prod, (msg) => { again.textContent = msg; }, true);
+      if (done) showCuts(done);
+    };
+  };
+  showCuts(p);
   $('#add-group').addEventListener('click', () => {
     groups.push({ color: '', items: [] }); renderGroups();
     $(`[data-name="${groups.length - 1}"]`)?.focus();
@@ -323,7 +370,7 @@ async function productForm(idArg) {
     const f = e.target, err = $('#perr'); err.hidden = true;
     if (!f.name.value.trim() || !f.price.value) { err.textContent = 'Name and price are required.'; err.hidden = false; return; }
     const fd = new FormData();
-    for (const k of ['name', 'sku', 'categoryId', 'description', 'price', 'comparePrice', 'stock', 'garmentType', 'garmentLength', 'sleeveLength']) fd.append(k, f[k].value);
+    for (const k of ['name', 'sku', 'categoryId', 'description', 'price', 'comparePrice', 'stock', 'garmentType', 'garmentStyle', 'garmentLength', 'sleeveLength']) fd.append(k, f[k].value);
     fd.append('sizes', [...$$('[name=size]:checked', f).map((c) => c.value), ...f.extraSizes.value.split(',').map((x) => x.trim()).filter(Boolean)].join(','));
     for (const k of ['customizable', 'active', 'featured']) fd.append(k, f[k].checked ? 'true' : 'false');
     // Colours: with more than one colour, every colour needs a unique name and at least one photo.
@@ -342,12 +389,14 @@ async function productForm(idArg) {
     const flat = used.flatMap((g) => g.items);
     fd.append('imageMeta', JSON.stringify(meta));
     fd.append('tryOnIndex', String(Math.max(0, flat.indexOf(tryOnItem))));
+    fd.append('tryOnBackIndex', String(backItem ? flat.indexOf(backItem) : -1));
     for (const im of uploads) fd.append('images', im.file, im.file.name);
     const btn = $('#psave'); btn.disabled = true; btn.textContent = uploads.length ? `Uploading ${uploads.length} photo${uploads.length === 1 ? '' : 's'}…` : 'Saving…';
     try {
-      const saved = await api(isNew ? '/products' : `/products/${p.id}`, { method: isNew ? 'POST' : 'PUT', form: fd });
+      let saved = await api(isNew ? '/products' : `/products/${p.id}`, { method: isNew ? 'POST' : 'PUT', form: fd });
       uploads.forEach((im) => URL.revokeObjectURL(im.url));
       toast('Saved');
+      saved = await makeTryOnCuts(saved, (msg) => { btn.textContent = msg; }) || saved;
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
     } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }
   });

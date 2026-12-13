@@ -127,7 +127,30 @@ function blur(f, W, H, r) {
   return a;
 }
 
-async function cut(id, bitmap) {
+// Tops: the cloth model sometimes misses a panel (e.g. a dark embroidered yoke). Within each row, between the
+// leftmost and rightmost garment pixel, add person pixels whose colour is common in the garment already found.
+// Skin and hair are not in the garment's palette, and a head beside a raised sleeve is not between two garment edges.
+function fillGaps(m, rgba, person, W, H) {
+  const bins = new Uint32Array(4096); let total = 0;
+  const bin = (i) => ((rgba[i * 4] >> 4) << 8) | ((rgba[i * 4 + 1] >> 4) << 4) | (rgba[i * 4 + 2] >> 4);
+  for (let i = 0; i < m.length; i++) if (m[i]) { bins[bin(i)]++; total++; }
+  if (!total) return;
+  const common = (b) => bins[b] > total * 0.002;
+  let top = -1, bottom = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) { if (top < 0) top = y; bottom = y; break; }
+  const last = top + Math.round((bottom - top) * 0.7); // yokes and panels sit high; skirts peek in at the hem
+  const add = [];
+  for (let y = Math.max(0, top); y <= last; y++) {
+    let a = -1, z = -1;
+    for (let x = 0; x < W; x++) if (m[y * W + x]) { if (a < 0) a = x; z = x; }
+    if (a < 0 || z - a < 4) continue;
+    for (let x = a + 1; x < z; x++) { const i = y * W + x; if (!m[i] && person[i] > 140 && common(bin(i))) add.push(i); }
+  }
+  for (const i of add) m[i] = 1;
+}
+
+// part: 'all' (default, whole outfit), 'upper' (tops only, for shirts) or 'garment' (one-piece: dress, or top+bottom when no dress class).
+async function cut(id, bitmap, part = 'all') {
   const k = Math.min(1, WORK / Math.max(bitmap.width, bitmap.height));
   const W = Math.round(bitmap.width * k), H = Math.round(bitmap.height * k);
   const base = new OffscreenCanvas(W, H), bg = base.getContext('2d');
@@ -140,11 +163,27 @@ async function cut(id, bitmap) {
 
   say(id, 'Finding the clothes', 0.72);
   const C = 768, co = (await cloth.run({ [cloth.inputNames[0]]: tensorFrom(base, C) }))[cloth.outputNames[0]];
-  const cls = co.data, n = C * C, cm = new Uint8Array(n);
+  const cls = co.data, n = C * C, cm = new Uint8Array(n), lab = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     let best = 0, bv = cls[i];
     for (let c = 1; c < 4; c++) if (cls[c * n + i] > bv) { bv = cls[c * n + i]; best = c; }
-    cm[i] = best ? 255 : 0; // upper body, lower body or full-body garment
+    lab[i] = best; // classes: 1 upper body, 2 lower body, 3 full-body garment
+    cm[i] = best ? 255 : 0;
+  }
+  if (part === 'upper') {
+    // Tops: only "upper body" pixels, then keep the main band of rows (drops stray skirt pieces below a gap).
+    const r1 = new Uint32Array(C);
+    for (let i = 0; i < n; i++) { const keep = lab[i] === 1; cm[i] = keep ? 255 : 0; if (keep) r1[(i / C) | 0]++; }
+    const widest = Math.max(...r1);
+    if (!widest) throw new Error('No top found in this photo. Choose a photo where the top is clearly visible.');
+    let best = [0, 0], run = -1;
+    for (let y = 0; y <= C; y++) {
+      const on = y < C && r1[y] > widest * 0.08;
+      if (on && run < 0) run = y;
+      if (!on && run >= 0) { if (y - run > best[1] - best[0]) best = [run, y]; run = -1; }
+    }
+    const pad = Math.round(C * 0.01);
+    for (let y = 0; y < C; y++) if (y < best[0] - pad * 6 || y > best[1] + pad) cm.fill(0, y * C, y * C + C);
   }
 
   say(id, 'Tracing soft edges', 0.82);
@@ -158,6 +197,7 @@ async function cut(id, bitmap) {
   const clothBig = upscale(cm, C, W, H), personBig = upscale(pm, P, W, H);
   let m = new Uint8Array(W * H);
   for (let i = 0; i < m.length; i++) m[i] = clothBig[i] > 110 ? 1 : 0;
+  if (part === 'upper') fillGaps(m, bg.getImageData(0, 0, W, H).data, personBig, W, H);
   const r = Math.max(1, Math.round(Math.max(3, W / 160) / 2));
   for (let it = 0; it < 2; it++) m = dilate(m, W, H, r);
   for (let it = 0; it < 2; it++) m = erode(m, W, H, r);
@@ -186,7 +226,7 @@ async function cut(id, bitmap) {
   return out.convertToBlob({ type: 'image/webp', quality: 0.92 });
 }
 
-onmessage = async ({ data: { id, bitmap } }) => {
-  try { postMessage({ id, blob: await cut(id, bitmap) }); }
+onmessage = async ({ data: { id, bitmap, part } }) => {
+  try { postMessage({ id, blob: await cut(id, bitmap, part) }); }
   catch (e) { postMessage({ id, error: e?.message || 'Cut-out failed.' }); }
 };
