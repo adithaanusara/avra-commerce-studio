@@ -1,7 +1,8 @@
 // Seeds categories, homepage banners and DEMO products with sample photos
 // (seed-data/images, Unsplash License — see seed-data/CREDITS.md) so the store
 // looks complete before the client's real product photos are uploaded.
-//   npm run seed                  -> add categories, banners and demo products (skips existing SKUs)
+//   npm run seed                  -> add categories, banners and the Tuutoo products (skips existing SKUs)
+//   npm run seed -- --demo        -> also add the 26 DEMO products (stock photos; never use on the live shop)
 //   npm run seed -- --remove-demo -> delete all products whose SKU starts with DEMO-
 import fs from 'node:fs';
 import path from 'node:path';
@@ -54,8 +55,9 @@ const demo = [
   ['Coral Wide Leg Trousers', 'Pants', 4950, null, ['p18'], 'other', null, null, 'High-waisted wide-leg trousers in a bright coral.'],
 ];
 
+// Demo products only on request: PayHere rejects shops that show mock products.
 let created = 0;
-for (const [i, [name, category, price, compare, imgs, type, length, sleeve, desc]] of demo.entries()) {
+for (const [i, [name, category, price, compare, imgs, type, length, sleeve, desc]] of (process.argv.includes('--demo') ? demo : []).entries()) {
   const sku = `DEMO-${String(i + 1).padStart(3, '0')}`;
   if (db.prepare('SELECT 1 FROM products WHERE sku = ?').get(sku)) continue;
   const images = [];

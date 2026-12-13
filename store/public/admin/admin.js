@@ -211,7 +211,8 @@ async function productForm(idArg) {
         <div class="grid3"><label>Price (Rs.) *<input name="price" type="number" min="1" step="0.01" required value="${p ? p.price / 100 : ''}"></label>
           <label>Original price (Rs.)<input name="comparePrice" type="number" min="0" step="0.01" value="${p?.comparePrice ? p.comparePrice / 100 : ''}" placeholder="for sale items"></label>
           <label>Stock (ready-made)<input name="stock" type="number" min="0" value="${p?.stock ?? 0}"></label></div>
-        <div><label>Ready-made sizes</label><div class="sizes-pick">${SIZES.map((s) => `<label><input type="checkbox" name="size" value="${s}" ${(p ? p.sizes.includes(s) : ['S', 'M', 'L', 'XL'].includes(s)) ? 'checked' : ''}> ${s}</label>`).join('')}</div></div>
+        <div><label>Ready-made sizes</label><div class="sizes-pick">${SIZES.map((s) => `<label><input type="checkbox" name="size" value="${s}" ${(p ? p.sizes.includes(s) : ['S', 'M', 'L', 'XL'].includes(s)) ? 'checked' : ''}> ${s}</label>`).join('')}</div>
+          <label class="extra-sizes">Other sizes <span class="hint">(optional, separated by commas, e.g. 3XL, 8, 10, 12)</span><input name="extraSizes" maxlength="160" value="${esc((p?.sizes || []).filter((x) => !SIZES.includes(x)).join(', '))}"></label></div>
       </div>
       <div class="card stack"><h2>Colours &amp; photos</h2>
         <p class="hint">Add the photos for each colour of this design (front, back, details). Shoppers pick a colour on the product page and see only that colour's photos. The first photo of each colour is its colour button. <b>One colour only?</b> Leave the colour name empty.</p>
@@ -322,7 +323,7 @@ async function productForm(idArg) {
     if (!f.name.value.trim() || !f.price.value) { err.textContent = 'Name and price are required.'; err.hidden = false; return; }
     const fd = new FormData();
     for (const k of ['name', 'sku', 'categoryId', 'description', 'price', 'comparePrice', 'stock', 'garmentType', 'garmentLength', 'sleeveLength']) fd.append(k, f[k].value);
-    fd.append('sizes', $$('[name=size]:checked', f).map((c) => c.value).join(','));
+    fd.append('sizes', [...$$('[name=size]:checked', f).map((c) => c.value), ...f.extraSizes.value.split(',').map((x) => x.trim()).filter(Boolean)].join(','));
     for (const k of ['customizable', 'active', 'featured']) fd.append(k, f[k].checked ? 'true' : 'false');
     // Colours: with more than one colour, every colour needs a unique name and at least one photo.
     const used = groups.filter((g) => g.items.length || g.color);

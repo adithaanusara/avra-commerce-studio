@@ -151,3 +151,5 @@ pre.log { background: #fbf9f7; border: 1px solid var(--line); padding: 10px; bor
 .cut-tile.busy { opacity: 1; }
 .cut-tile.busy .btn { opacity: .45; }
 .cut-status { color: var(--muted); font-size: 11px; line-height: 1.35; min-height: 1em; }
+.extra-sizes { display: block; margin-top: 12px; }
+.extra-sizes input { margin-top: 6px; }
