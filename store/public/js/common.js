@@ -258,10 +258,10 @@ export const accountApi = (path, body) => api(path, { method: 'POST', body: body
 
 /** Sign-in and create-account forms (used in the side panel and on the account page). */
 export function authForms(id) {
-  const pw = (name, label, auto) => `<div class="ac-pw"><input name="${name}" type="password" placeholder="${label}" aria-label="${label}" autocomplete="${auto}" required maxlength="200"><button type="button" class="ac-eye" aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div>`;
+  const pw = (name, label, auto) => `<div class="ac-pw"><input name="${name}" type="password" placeholder="${label}" aria-label="${label}" autocomplete="${auto}" required maxlength="200" readonly data-noautofill><button type="button" class="ac-eye" aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div>`;
   return `
     <form class="ac-form" data-mode="login" novalidate>
-      <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required maxlength="120">
+      <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required maxlength="120" readonly data-noautofill>
       ${pw('password', 'Password', 'current-password')}
       <div class="ac-row"><label class="ac-check"><input type="checkbox" name="remember"> Remember me</label><button type="button" class="ac-link" data-ac="forgot">Lost your password?</button></div>
       <p class="ac-error" role="alert" hidden></p>
@@ -270,7 +270,7 @@ export function authForms(id) {
     </form>
     <form class="ac-form" data-mode="register" novalidate hidden>
       <input name="name" placeholder="Your name" aria-label="Your name" autocomplete="name" maxlength="80">
-      <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required maxlength="120">
+      <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required maxlength="120" readonly data-noautofill>
       ${pw('password', 'Password (8+ characters, letters and numbers)', 'new-password')}
       <label class="ac-check"><input type="checkbox" name="remember"> Remember me</label>
       <p class="ac-error" role="alert" hidden></p>
@@ -294,6 +294,11 @@ export function wireAuthForms(root, onDone) {
     if (t) t.textContent = titles[mode];
     root.querySelector(`.ac-form[data-mode="${mode}"] input`)?.focus();
   };
+  // Browsers fill saved logins (e.g. the shop admin's) into empty sign-in forms on load. Fields stay
+  // read-only until the shopper focuses them, so the form starts empty and saved logins are only suggested.
+  const unlock = (e) => { if (e.target.matches?.('[data-noautofill]')) e.target.removeAttribute('readonly'); };
+  root.addEventListener('focusin', unlock);
+  root.addEventListener('pointerdown', unlock);
   root.addEventListener('click', (e) => {
     const sw = e.target.closest('[data-ac]'); if (sw) { show(sw.dataset.ac); return; }
     const eye = e.target.closest('.ac-eye');
@@ -475,7 +480,6 @@ function wireDrawers() {
     panels[name]?.classList.add('open'); overlay?.classList.add('open');
     if (name !== 'search') document.body.style.overflow = 'hidden';
     if (name === 'search') setTimeout(() => $('#search-panel input')?.focus(), 50);
-    if (name === 'account') setTimeout(() => $('#account-drawer input[name=email]')?.focus(), 250);
     if (name === 'cart') renderMiniCart();
   };
   for (const b of $$('[data-open]')) b.addEventListener('click', (e) => {

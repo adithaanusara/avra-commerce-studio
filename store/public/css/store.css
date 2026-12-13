@@ -988,3 +988,4 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 .ac-more summary { cursor: pointer; font-weight: 600; }
 .ac-inline { display: grid; gap: 12px; margin-top: 14px; max-width: 460px; }
 @media (max-width: 560px) { .ac-order { align-items: flex-start; } .ac-o-side { align-self: center; } }
+.ac-form input[readonly] { cursor: text; background: #fff; }
