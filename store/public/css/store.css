@@ -475,6 +475,8 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .site-footer ul { gap: 14px; color: #fff; font-size: 17px; }
 .site-footer ul a { color: #fff; transition: opacity .2s; }
 .site-footer ul a:hover { color: #fff; opacity: .65; }
+.footer-credit { color: #fff; transition: opacity .2s; }
+.footer-credit:hover { color: #fff; opacity: .7; text-decoration: underline; }
 .footer-tagline { color: #fff; font-size: clamp(20px, 1.9vw, 26px); font-weight: 700; text-transform: uppercase; letter-spacing: .01em; line-height: 1.2; margin: 0 0 14px; }
 .footer-about { color: #a8a8a8; font-size: 15px; line-height: 1.6; max-width: 380px; margin: 0; }
 .site-footer .socials { gap: 26px; margin-top: 26px; }

@@ -368,7 +368,7 @@ async function renderLayout() {
           <div class="pay-logos"><span>VISA</span><span>Mastercard</span><span>AMEX</span>${cfg.paymentMethods?.includes('payhere') ? '<span>PayHere</span>' : ''}${cfg.paymentMethods?.includes('koko') ? '<span>Koko</span>' : ''}</div>
         </div>
       </div>
-      <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. All rights reserved.</span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
+      <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a class="footer-credit" href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
     </footer>
     ${cfg.whatsapp ? `<a class="wa-float" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">${SOCIAL.whatsapp}</a>` : ''}`;
   }
