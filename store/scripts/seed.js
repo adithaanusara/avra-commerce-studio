@@ -86,6 +86,8 @@ const tuutoo = [
   ['TT-007', 'Black Tribal Portrait Kurta', 'Dresses', 5950, ['tt-kurta-1', 'tt-kurta-2'], 'dress', 125, 45, 'Long black cotton kurta with white piping, a framed tribal portrait panel on the front and a smaller matching panel on the back. Side slits and pockets.'],
   ['TT-008', 'Black Daisy Appliqué Shift Dress', 'Dresses', 4950, ['tt-daisy-1', 'tt-daisy-2'], 'dress', 95, 8, 'Black cotton shift dress with flutter sleeves, oversized white daisy appliqués on a lime vine across the front, a keyhole button back and side pockets.'],
 ];
+// Launch sale: the "was" price for each piece (shows the -18% badge and The Sale Edit on the homepage).
+const ttWas = { 'TT-001': 4800, 'TT-002': 6650, 'TT-003': 6050, 'TT-004': 5200, 'TT-005': 6650, 'TT-006': 4800, 'TT-007': 7250, 'TT-008': 6050 };
 let createdTT = 0;
 // Newest first in list order, all newer than the demo products.
 const ttBase = db.prepare("SELECT datetime('now') AS t").get().t;
@@ -94,9 +96,9 @@ for (const [i, [sku, name, category, price, imgs, type, length, sleeve, desc]] o
   const images = [];
   for (const f of imgs) images.push(await saveProductImage(read(`${f}.webp`)));
   db.prepare(`INSERT INTO products (sku, slug, name, description, category_id, price, compare_price, sizes, stock, images, try_on_image, garment_type, garment_length, sleeve_length, customizable, featured, active, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, datetime(?, ?))`).run(
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, 1, datetime(?, ?))`).run(
     sku, slugify(name), name, `${desc}\n\nAvailable in standard sizes or tailored to your measurements.\nGentle hand wash.`,
-    cat(category), price * 100, JSON.stringify(['XS', 'S', 'M', 'L', 'XL', 'XXL']), 12,
+    cat(category), price * 100, ttWas[sku] ? ttWas[sku] * 100 : null, JSON.stringify(['XS', 'S', 'M', 'L', 'XL', 'XXL']), 12,
     JSON.stringify(images), images[0].tryon, type, length, sleeve, ttBase, `-${i} minutes`);
   createdTT++;
 }
