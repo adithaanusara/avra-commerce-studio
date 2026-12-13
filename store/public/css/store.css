@@ -896,3 +896,37 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 /* Upright phones (vertical video): the titles sit near the top, so trim mostly from the bottom */
 @media (max-width: 900px) and (orientation: portrait) { .hero-overlay .hero-video video { object-position: 50% 20%; } }
 @media (max-width: 900px) { .hero-overlay .hero-controls { right: auto; left: 14px; bottom: 16px; } } /* clear of the WhatsApp button */
+
+/* ---------- Phone menu (Carnage-style): search on top, bold rows, Women opens in place ---------- */
+.menu-drawer { width: min(440px, 100vw); font-family: var(--sans); }
+.mn-top { padding: 14px 20px 8px; }
+.mn-close { margin-left: -8px; }
+.mn-close svg { width: 24px; height: 24px; }
+.mn-search { display: flex; align-items: center; gap: 12px; margin-top: 14px; height: 48px; padding: 0 16px; background: #f3f3f3; border-radius: 10px; }
+.mn-search svg { width: 18px; height: 18px; flex: none; color: #8a8a8a; }
+.mn-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0; font: inherit; font-size: 16px; color: #111; outline: none; }
+.mn-search input::placeholder { color: #9a9a9a; }
+.mn-search:focus-within { box-shadow: 0 0 0 2px #111 inset; }
+.menu-drawer .mobile-nav { padding: 14px 0 0; }
+.mobile-nav .mn-row { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 20px; border: 0; border-bottom: 1px solid var(--line); background: none; color: #0b0b0b; font: inherit; font-size: 16px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.mobile-nav .mn-row.mn-plain { text-transform: none; letter-spacing: 0; }
+.mobile-nav .mn-sale { color: #c8102e; }
+.mn-toggle svg { width: 18px; height: 18px; color: #8a8a8a; transform: rotate(-90deg); transition: transform .25s ease; }
+.mn-toggle[aria-expanded="true"] svg { transform: none; }
+.mn-group:has(.mn-toggle[aria-expanded="true"]) .mn-toggle { border-bottom-color: transparent; }
+.mn-sub { padding: 0 20px 18px; border-bottom: 1px solid var(--line); }
+.mn-tiles { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 0 20px 4px; scrollbar-width: none; }
+.mn-tiles::-webkit-scrollbar { display: none; }
+.mn-tile { position: relative; flex: 0 0 74%; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 10px; scroll-snap-align: start; scroll-margin-left: 20px; background: #222; }
+.mn-tile img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+.mn-tile::after { content: ''; position: absolute; inset: 0; background: rgba(0, 0, 0, .32); }
+.mn-tile span { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; color: #fff; font-size: 16px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; text-align: center; }
+.mobile-nav .mn-sub a:not(.mn-tile) { display: block; padding: 9px 0; border: 0; font-size: 16px; letter-spacing: 0; text-transform: none; color: #111; }
+.mobile-nav .mn-sub .mn-all { margin-top: 18px; padding: 0 0 16px; border-bottom: 1px solid var(--line); font-weight: 700; }
+.mn-sub h3 { margin: 18px 0 4px; font-family: var(--sans); font-style: normal; font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #8a8a8a; }
+.mn-foot { border-top: 1px solid var(--line); padding: 18px 20px 22px; }
+.mn-foot .icon-btn { margin-left: -8px; }
+.mn-foot p { margin: 10px 0 0; font-size: 14px; color: #555; }
+.mn-foot p a { color: #111; }
+.mn-search svg, .mn-toggle svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.mobile-nav a.mn-tile { padding: 0; border: 0; }

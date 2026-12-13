@@ -256,16 +256,6 @@ async function renderLayout() {
   const here = location.pathname + location.search;
   const navCats = cats.filter((c) => c.count > 0);
   const brand = esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''));
-  const links = [
-    ['/shop.html', 'Shop All'],
-    ...navCats.map((c) => [`/shop.html?category=${encodeURIComponent(c.slug)}`, c.name]),
-    ['/shop.html?sale=1', 'Sale'],
-    ['/fitting-room.html', '3D Fitting Room'],
-    ['/wishlist.html', 'Wishlist'],
-    ['/compare.html', 'Compare'],
-    ['/account.html', 'Track my order'],
-    ['/contact.html', 'Contact Us'],
-  ];
   const catUrl = (slug) => `/shop.html?category=${encodeURIComponent(slug)}`;
   const hasCat = (slug) => navCats.some((c) => c.slug === slug);
   // Mega menu picture tiles (photos from the brand video); fall back to Shop All if a category is empty.
@@ -318,9 +308,34 @@ async function renderLayout() {
       <div class="mega" id="mega-women" aria-label="Women">${womenMenu}</div>
     </header>
     <div class="overlay" data-overlay></div>
-    <aside class="drawer left" id="menu-drawer" aria-label="Menu">
-      <div class="drawer-head"><h2>Menu</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
-      <div class="drawer-body mobile-nav">${links.map(([h, l]) => `<a href="${h}">${esc(l)}</a>`).join('')}</div>
+    <aside class="drawer left menu-drawer" id="menu-drawer" aria-label="Menu">
+      <div class="mn-top">
+        <button class="icon-btn mn-close" data-close aria-label="Close menu">${icon('close')}</button>
+        <form class="mn-search" action="/shop.html" role="search">${icon('search')}<input name="q" type="search" placeholder="What are you looking for?" aria-label="Search products" maxlength="80"></form>
+      </div>
+      <nav class="drawer-body mobile-nav" aria-label="Menu">
+        <div class="mn-group">
+          <button type="button" class="mn-row mn-toggle" aria-expanded="false" aria-controls="mn-women">Women ${icon('chevron')}</button>
+          <div class="mn-sub" id="mn-women" hidden>
+            <div class="mn-tiles">${tiles.map(([href, img, label, alt]) => `<a class="mn-tile" href="${href}"><img src="${img}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"><span>${esc(label)}</span></a>`).join('')}</div>
+            <a class="mn-all" href="/shop.html">View all Women</a>
+            <h3>Featured</h3>
+            <a href="/shop.html?sort=newest">New Arrivals</a>
+            <a href="/shop.html?sale=1">Sale</a>
+            <a href="/fitting-room.html">3D Fitting Room</a>
+            ${navCats.length ? `<h3>Categories</h3>${navCats.map((c) => `<a href="${catUrl(c.slug)}">${esc(c.name)}</a>`).join('')}` : ''}
+          </div>
+        </div>
+        <a class="mn-row mn-sale" href="/shop.html?sale=1">Sale</a>
+        <a class="mn-row" href="/fitting-room.html">3D Fitting Room</a>
+        <a class="mn-row mn-plain" href="/wishlist.html">Wishlist</a>
+        <a class="mn-row mn-plain" href="/compare.html">Compare</a>
+        <a class="mn-row mn-plain" href="/contact.html">Contact Us</a>
+      </nav>
+      <div class="mn-foot">
+        <a class="icon-btn" href="/account.html" aria-label="Track my order" title="Track my order">${icon('user')}</a>
+        <p>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></p>
+      </div>
     </aside>
     <aside class="drawer right" id="cart-drawer" aria-label="Shopping bag">
       <div class="drawer-head"><h2>Your bag</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
@@ -396,6 +411,12 @@ function wireDrawers() {
     e.preventDefault(); open(b.dataset.open);
   });
   for (const b of $$('[data-close]')) b.addEventListener('click', closeAll);
+  // Phone menu: "Women" opens and closes its section in place (accordion).
+  for (const t of $$('.mn-toggle')) t.addEventListener('click', () => {
+    const sub = document.getElementById(t.getAttribute('aria-controls'));
+    const on = t.getAttribute('aria-expanded') !== 'true';
+    t.setAttribute('aria-expanded', String(on)); sub.hidden = !on;
+  });
   overlay?.addEventListener('click', closeAll);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
   document.addEventListener('cart:open', () => open('cart'));
