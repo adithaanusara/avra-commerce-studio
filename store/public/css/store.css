@@ -899,6 +899,8 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 @media (max-width: 900px) and (orientation: portrait) {
   .hero-overlay .hero.hero-video { max-height: calc(100vw * 16 / 9); }
   .hero-overlay .hero-video video { object-position: 50% 0%; }
+  /* first frame as an instant still until the video plays (matches the video's crop) */
+  .hero-overlay .hero.hero-video { background: #fff url('/media/mobile-poster.webp?v=2') 50% 0 / cover no-repeat; }
 }
 @media (max-width: 900px) { .hero-overlay .hero-controls { right: auto; left: 14px; bottom: 16px; } } /* clear of the WhatsApp button */
 

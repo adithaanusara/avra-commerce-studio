@@ -149,7 +149,7 @@ app.get('/product/:slug', (req, res, next) => {
   }).replace(/</g, '\\u003c');
   const meta = `<title>${esc(title)}</title><meta name="description" content="${esc(desc)}">
 <meta property="og:type" content="product"><meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}">${img ? `<meta property="og:image" content="${esc(img)}">` : ''}
-<link rel="canonical" href="${esc(config.baseUrl)}/product/${esc(p.slug)}"><script type="application/ld+json">${ld}</script>`;
+<link rel="canonical" href="${esc(config.baseUrl)}/product/${esc(p.slug)}">${p.images[0] ? `<link rel="preload" as="image" href="${esc(p.images[0].src)}" fetchpriority="high">` : ''}<script type="application/ld+json">${ld}</script>`;
   // JSON-LD is data, not executed; CSP still blocks it from running as script.
   res.set('Cache-Control', 'no-cache').type('html').send(productTpl.replace(/<title>[^<]*<\/title>/, meta));
 });

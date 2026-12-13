@@ -9,11 +9,8 @@ let observer;
 if (video) {
   // Header floats over the hero video (desktop CSS); it turns solid once the page scrolls.
   document.body.classList.add('hero-overlay');
-  // Upright phones get the vertical (9:16) cut. <source media> is only read on load,
-  // so swap the poster here and reload when the phone is turned.
-  const upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
-  const setPoster = () => { video.poster = upright.matches ? '/media/mobile-poster.webp?v=2' : '/media/hero-poster.webp?v=10'; };
-  setPoster();
+  // Upright phones get the vertical (9:16) cut. The still shown before the video starts is a CSS
+  // background (per screen shape), so a phone never downloads the wide desktop poster.
   // The browser picks a <source> once, while parsing. On a phone refresh that can happen before the
   // viewport is settled, so the wide desktop cut gets chosen. Work out the right file ourselves and
   // reload whenever what is playing is not it (first load, refresh, turning the phone, resizing).
@@ -29,12 +26,12 @@ if (video) {
     if (want !== lastWant) { lastWant = want; tries = 0; }
     if (++tries > 2) return; // never loop if the browser insists on another file
     fixing = true;
-    const wasPlaying = !video.paused || video.autoplay; setPoster(); video.classList.remove('ready'); video.load();
+    const wasPlaying = !video.paused || video.autoplay; video.classList.remove('ready'); video.load();
     if (wasPlaying) tryPlay();
     fixing = false;
   };
   video.addEventListener('loadstart', fixSource);
-  for (const q of new Set(sources.map((el) => el.media).filter(Boolean))) matchMedia(q).addEventListener('change', () => { setPoster(); fixSource(); });
+  for (const q of new Set(sources.map((el) => el.media).filter(Boolean))) matchMedia(q).addEventListener('change', fixSource);
   addEventListener('pageshow', fixSource);
   queueMicrotask(fixSource); // loadstart may have fired before this script ran
   const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 8);
