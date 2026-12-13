@@ -890,9 +890,8 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
   .hero-overlay:not(.scrolled) .site-header .logo img { filter: brightness(0) invert(1) drop-shadow(0 1px 6px rgba(0, 0, 0, .35)); }
   .hero-overlay:not(.scrolled) .site-header .cart-count { background: #fff; color: #0b0b0b; }
   /* Shop button over the bottom of the video, like Carnage */
-  .hero-overlay .hero-cta { display: inline-flex; position: absolute; z-index: 3; left: 50%; bottom: clamp(56px, 11svh, 110px); transform: translateX(-50%); align-items: center; justify-content: center; gap: 10px; min-width: 150px; height: 46px; padding: 0 24px; background: #fff; color: #0b0b0b; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 6px 22px rgba(0, 0, 0, .18); }
-  .hero-overlay .hero-cta svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; transition: transform .2s ease; }
-  .hero-overlay .hero-cta:hover svg { transform: translateX(3px); }
+  .hero-overlay .hero-cta { display: inline-flex; position: absolute; z-index: 3; left: 50%; bottom: clamp(56px, 11svh, 110px); transform: translateX(-50%); align-items: center; justify-content: center; min-width: 176px; height: 50px; padding: 0 28px; background: rgba(0, 0, 0, .12); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); border: 1.5px solid #fff; border-radius: 6px; color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); transition: background-color .2s ease; }
+  .hero-overlay .hero-cta:hover, .hero-overlay .hero-cta:focus-visible { background: rgba(0, 0, 0, .28); }
   .hero-overlay .hero-cta:active { transform: translateX(-50%) scale(.98); }
 }
 /* Upright phones (vertical video): the titles sit near the top, so trim mostly from the bottom */
