@@ -9,6 +9,15 @@ let observer;
 if (video) {
   // Header floats over the hero video (desktop CSS); it turns solid once the page scrolls.
   document.body.classList.add('hero-overlay');
+  // Upright phones get the vertical (9:16) cut. <source media> is only read on load,
+  // so swap the poster here and reload when the phone is turned.
+  const upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
+  const setPoster = () => { video.poster = upright.matches ? '/media/mobile-poster.webp?v=1' : '/media/hero-poster.webp?v=10'; };
+  setPoster();
+  upright.addEventListener('change', () => {
+    const wasPlaying = !video.paused; setPoster(); video.classList.remove('ready'); video.load();
+    if (wasPlaying) tryPlay();
+  });
   const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 8);
   onScroll(); addEventListener('scroll', onScroll, { passive: true });
   const sound = $('#hero-sound');
@@ -27,7 +36,7 @@ if (video) {
   }
   // Fade the video in once real frames are ready (poster shows instantly underneath).
   const shown = () => video.classList.add('ready');
-  if (video.readyState >= 3) shown(); else video.addEventListener('playing', shown, { once: true });
+  if (video.readyState >= 3) shown(); video.addEventListener('playing', shown);
   // Pause while scrolled out of view or in a background tab to save battery/CPU.
   // Fit the whole hero on screen: cap its height to the space below the header.
   const heroEl = $('#hero');
