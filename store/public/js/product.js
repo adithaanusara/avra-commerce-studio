@@ -124,11 +124,11 @@ $('#info').innerHTML = `
   ${priceHtml(p)}
   ${bnplLine(p.price, cfg)}
   ${p.sku ? `<div class="sku">SKU: ${esc(p.sku)}</div>` : ''}
-  ${colors.length ? `<div class="opt-label"><span>Colour: <b id="color-name">${esc(state.color)}</b></span></div>
+  ${colors.length ? `<div class="opt-label"><span><strong>Colour:</strong> <b id="color-name">${esc(state.color)}</b></span></div>
   <div class="colors" id="colors" role="group" aria-label="Colour">
     ${colors.map((c) => `<button type="button" class="color-btn" data-color="${esc(c.name)}" aria-pressed="${c.name === state.color}" title="${esc(c.name)}"><img src="${esc(c.thumb)}" alt="${esc(c.name)}"></button>`).join('')}
   </div>` : ''}
-  <div class="opt-label"><span>Size${state.size ? '' : ''}</span><button type="button" class="link-btn" id="open-chart">Size chart</button></div>
+  <div class="opt-label"><span>Select size</span><button type="button" class="link-btn" id="open-chart">Size guide</button></div>
   <div class="sizes" id="sizes">
     ${p.sizes.map((s) => `<button type="button" class="size-btn" data-size="${esc(s)}" aria-pressed="false" ${soldOut ? 'disabled' : ''}>${esc(s)}</button>`).join('')}
     ${p.customizable ? `<button type="button" class="size-btn custom-size" data-size="Custom" aria-pressed="false">Custom size</button>` : ''}
@@ -146,8 +146,8 @@ $('#info').innerHTML = `
   <div class="opt-label"><span>Quantity</span></div>
   <div class="qty"><button type="button" id="qty-dec" aria-label="Decrease">−</button><input id="qty" type="number" min="1" max="20" value="1" aria-label="Quantity"><button type="button" id="qty-inc" aria-label="Increase">+</button></div>
   <div class="buy-row">
-    <button class="btn outline" id="add" type="button">Add to bag</button>
-    <button class="btn" id="buy" type="button">Buy now</button>
+    <button class="btn" id="add" type="button">Add to bag ${icon('bag')}</button>
+    <button class="btn outline" id="buy" type="button">Buy now</button>
   </div>
   <div class="wish-actions">
     <button type="button" class="link-btn" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}">♡ Add to wishlist</button>

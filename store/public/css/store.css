@@ -811,3 +811,34 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Carnage-style titles: heavy italic capitals, tight */
 h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-family: var(--sans); font-weight: 700; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; line-height: 1.05; }
 .pdp-info h1 { font-size: clamp(28px, 2.6vw, 38px); margin-bottom: 18px; }
+
+/* ---------- Product info: Carnage-style type ----------
+   Plain sentence-case labels (no wide-spaced capitals), regular-weight price, black pill buttons,
+   bold accordion titles and a light grey box for the delivery/exchange points. */
+.pdp-info .eyebrow { display: inline-block; background: #0b0b0b; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 5px 12px; border-radius: 999px; margin-bottom: 14px; }
+.pdp-info .price { font-size: 24px; margin: 4px 0 10px; }
+.pdp-info .price .now { font-weight: 400; }
+.pdp-info .price .was { font-size: 16px; }
+.pdp-info .bnpl { font-size: 15px; color: #333; margin: 0 0 12px; }
+.pdp-info .bnpl b { font-weight: 700; color: #111; }
+.pdp-info .sku { font-size: 13px; letter-spacing: 0; color: #777; }
+.pdp-info .opt-label { font-size: 17px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #222; margin: 26px 0 12px; }
+.pdp-info .opt-label strong { font-weight: 700; }
+.pdp-info .opt-label b { font-size: 17px; font-weight: 400; letter-spacing: 0; }
+.pdp-info .opt-label .link-btn { font-size: 14px; color: #111; }
+.pdp-info .size-btn { min-width: 58px; height: 52px; font-size: 16px; letter-spacing: 0; border-color: #d4d4d4; border-radius: 0; }
+.pdp-info .size-btn.custom-size { color: #111; border-color: #111; }
+.pdp-info .qty { height: 52px; border-color: #d4d4d4; }
+.pdp-info .buy-row { gap: 12px; margin-top: 22px; }
+.pdp-info .buy-row .btn { min-height: 54px; border-radius: 999px; font-size: 15px; font-weight: 700; letter-spacing: .12em; }
+.pdp-info .buy-row .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.pdp-info .wish-actions { gap: 18px; margin-top: 14px; }
+.pdp-info .wish-actions .link-btn { font-size: 14px; color: #111; }
+.pdp-info .trust { background: #f2f2f2; border: 1px solid #e6e6e6; border-radius: 4px; padding: 18px 20px; gap: 12px; font-size: 15px; color: #111; font-weight: 500; }
+.pdp-info .trust svg { stroke: #111; width: 22px; height: 22px; }
+.pdp-info .accordion summary { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; padding: 20px 0; align-items: center; }
+.pdp-info .accordion summary::after { content: ''; width: 9px; height: 9px; border-right: 1.6px solid #555; border-bottom: 1.6px solid #555; transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .2s; }
+.pdp-info .accordion details[open] summary::after { content: ''; transform: rotate(-135deg); margin-top: 4px; }
+.pdp-info .accordion .content { font-size: 15px; color: #333; }
+.pdp-info .buy-row .btn { white-space: nowrap; }
+@media (max-width: 600px) { .pdp-info .buy-row { flex-direction: column; } .pdp-info .buy-row .btn { width: 100%; } }
