@@ -135,7 +135,6 @@ export function productCard(p, cfg) {
         ${!p.inStock && !p.customizable ? '<span class="badge soldout">Sold out</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
         ${n > 1 ? `<span class="card-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''}
       </a>
-      ${n > 1 ? `<button type="button" class="card-nav prev" data-card-step="-1" aria-label="Previous photo" tabindex="-1">${icon('left')}</button><button type="button" class="card-nav next" data-card-step="1" aria-label="Next photo" tabindex="-1">${icon('right')}</button>` : ''}
     </div>
     <div class="card-actions">
       <button type="button" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}" aria-label="Add to wishlist" title="Wishlist">${icon('heart')}</button>
@@ -184,7 +183,6 @@ function cardShow(st, j) {
   st.i = j;
   clearTimeout(st.fade); st.fade = setTimeout(() => old.classList.remove('prev'), 600);
 }
-const cardStep = (st, dir) => cardShow(st, (st.i + dir + st.imgs.length) % st.imgs.length);
 const cardReady = (im) => im.complete && im.naturalWidth > 0;
 let hoverMedia = null;
 function cardStart(media) {
@@ -210,32 +208,6 @@ document.addEventListener('pointerover', (e) => {
   if (media) cardStart(media);
 });
 document.documentElement.addEventListener('mouseleave', () => { if (hoverMedia) { cardStop(hoverMedia); hoverMedia = null; } });
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-card-step]');
-  if (!b) return;
-  e.preventDefault();
-  const media = b.closest('.card-fig')?.querySelector('.card-media[data-imgs]');
-  if (media) cardStep(cardState(media), +b.dataset.cardStep);
-});
-let swipe = null;
-document.addEventListener('touchstart', (e) => {
-  const media = e.target.closest?.('.card-media[data-imgs]');
-  swipe = media && e.touches.length === 1 ? { media, x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
-}, { passive: true });
-document.addEventListener('touchend', (e) => {
-  if (!swipe) return;
-  const t = e.changedTouches[0], dx = t.clientX - swipe.x, dy = t.clientY - swipe.y;
-  if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-    cardStep(cardState(swipe.media), dx < 0 ? 1 : -1);
-    const { media } = swipe;
-    media.dataset.swiped = '1';
-    setTimeout(() => { delete media.dataset.swiped; }, 400);
-  }
-}, { passive: true });
-document.addEventListener('click', (e) => {
-  const media = e.target.closest('.card-media[data-swiped]');
-  if (media) { e.preventDefault(); delete media.dataset.swiped; }
-}, true);
 
 export function skeletonCards(n = 8) {
   return Array.from({ length: n }, () => `<div class="card"><div class="card-media skeleton"></div><div class="card-body"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>`).join('');

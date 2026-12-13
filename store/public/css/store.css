@@ -193,14 +193,8 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .card-media.cyc .card-dots i:first-child:not(.on) { background: rgba(255, 255, 255, .45); }
 .card-media:not(.cyc) .card-dots i:first-child { background: #fff; }
 .card:hover .card-dots { opacity: 1; }
-.card-nav { display: none; }
-@media (hover: none) {
-  .card-dots { opacity: 1; }
-  .card-nav { display: grid; place-items: center; position: absolute; top: 50%; z-index: 3; width: 30px; height: 30px; margin-top: -15px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .82); color: #111; box-shadow: 0 1px 6px rgba(0, 0, 0, .12); -webkit-tap-highlight-color: transparent; }
-  .card-nav.prev { left: 6px; } .card-nav.next { right: 6px; }
-  .card-nav svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-  .card-nav:active { background: #fff; }
-}
+/* Phones and tablets: one clean photo per card (no arrows, dots or swiping); tap opens the product. */
+@media (hover: none) { .card-dots, .card-media img.alt { display: none; } } /* hidden lazy photos are not downloaded */
 .badge { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; color: var(--ink); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 5px 9px; border-radius: 2px; }
 .badge.sale { background: var(--sale); color: #fff; }
 .badge.soldout { background: var(--ink); color: #fff; }
