@@ -873,7 +873,6 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 
 /* ---------- Phones: full-screen hero video with the header floating over it (Carnage-style) ----------
    White logo and icons on the video; the header turns white once the page scrolls. */
-.hero-cta { display: none; }
 @media (max-width: 900px) {
   .hero-overlay .site-header { background: transparent; border-bottom-color: transparent; margin-bottom: -67px; transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease; }
   .hero-overlay.scrolled .site-header { background: #fff; border-bottom-color: var(--line); box-shadow: 0 2px 14px rgba(0, 0, 0, .06); }
@@ -890,9 +889,6 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
   .hero-overlay:not(.scrolled) .site-header .logo img { filter: brightness(0) invert(1) drop-shadow(0 1px 6px rgba(0, 0, 0, .35)); }
   .hero-overlay:not(.scrolled) .site-header .cart-count { background: #fff; color: #0b0b0b; }
   /* Shop button over the bottom of the video, like Carnage */
-  .hero-overlay .hero-cta { display: inline-flex; position: absolute; z-index: 3; left: 50%; bottom: clamp(56px, 11svh, 110px); transform: translateX(-50%); align-items: center; justify-content: center; min-width: 176px; height: 50px; padding: 0 28px; background: rgba(0, 0, 0, .12); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); border: 1.5px solid #fff; border-radius: 6px; color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; text-shadow: 0 1px 8px rgba(0, 0, 0, .35); transition: background-color .2s ease; }
-  .hero-overlay .hero-cta:hover, .hero-overlay .hero-cta:focus-visible { background: rgba(0, 0, 0, .28); }
-  .hero-overlay .hero-cta:active { transform: translateX(-50%) scale(.98); }
 }
 /* Upright phones (vertical video): the titles sit near the top, so trim mostly from the bottom */
 /* Portrait phone video (9:16) has its titles across the full width near the top: never crop the sides
