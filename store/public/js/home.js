@@ -14,10 +14,29 @@ if (video) {
   const upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
   const setPoster = () => { video.poster = upright.matches ? '/media/mobile-poster.webp?v=2' : '/media/hero-poster.webp?v=10'; };
   setPoster();
-  upright.addEventListener('change', () => {
-    const wasPlaying = !video.paused; setPoster(); video.classList.remove('ready'); video.load();
+  // The browser picks a <source> once, while parsing. On a phone refresh that can happen before the
+  // viewport is settled, so the wide desktop cut gets chosen. Work out the right file ourselves and
+  // reload whenever what is playing is not it (first load, refresh, turning the phone, resizing).
+  const sources = [...video.querySelectorAll('source')];
+  const wanted = () => {
+    const s = sources.find((el) => (!el.media || matchMedia(el.media).matches) && video.canPlayType(el.type) !== '');
+    return s ? new URL(s.getAttribute('src'), location.href).href : '';
+  };
+  let fixing = false, lastWant = '', tries = 0;
+  const fixSource = () => {
+    const want = wanted();
+    if (!want || !video.currentSrc || video.currentSrc === want || fixing) return;
+    if (want !== lastWant) { lastWant = want; tries = 0; }
+    if (++tries > 2) return; // never loop if the browser insists on another file
+    fixing = true;
+    const wasPlaying = !video.paused || video.autoplay; setPoster(); video.classList.remove('ready'); video.load();
     if (wasPlaying) tryPlay();
-  });
+    fixing = false;
+  };
+  video.addEventListener('loadstart', fixSource);
+  for (const q of new Set(sources.map((el) => el.media).filter(Boolean))) matchMedia(q).addEventListener('change', () => { setPoster(); fixSource(); });
+  addEventListener('pageshow', fixSource);
+  queueMicrotask(fixSource); // loadstart may have fired before this script ran
   const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 8);
   onScroll(); addEventListener('scroll', onScroll, { passive: true });
   const sound = $('#hero-sound');

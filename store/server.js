@@ -158,7 +158,9 @@ app.get('/product/:slug', (req, res, next) => {
 app.use(express.static(PUBLIC, {
   extensions: ['html'], index: 'index.html',
   setHeaders: (res, p) => {
-    if (p.endsWith('.html')) res.set('Cache-Control', 'no-cache');
+    // Pages, scripts and styles are revalidated every visit (a quick 304 when unchanged) so a new
+    // deploy shows at once; images, video and fonts keep a day of caching.
+    if (/\.(html|js|mjs|css)$/.test(p)) res.set('Cache-Control', 'no-cache');
     else res.set('Cache-Control', config.production ? 'public, max-age=86400' : 'no-cache');
   },
 }));
