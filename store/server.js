@@ -71,6 +71,8 @@ const adminHelmet = helmet({
 });
 app.use((req, res, next) => {
   res.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
+  // Preview/demo deploys (NOINDEX=1) stay out of Google until the real launch.
+  if (process.env.NOINDEX === '1') res.set('X-Robots-Tag', 'noindex, nofollow');
   (req.path.startsWith('/studio') ? studioHelmet : req.path.startsWith('/admin') ? adminHelmet : storeHelmet)(req, res, next);
 });
 

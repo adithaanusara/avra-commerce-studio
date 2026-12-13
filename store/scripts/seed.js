@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, getSettings, saveSettings } from '../lib/db.js';
+import '../lib/products.js'; // runs the product-table migrations (3D columns)
 import { ROOT } from '../lib/config.js';
 import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
 import { slugify, json } from '../lib/util.js';
@@ -124,6 +125,19 @@ if (!s.hero?.length) {
     added++;
   }
   if (added) saveSettings({ cutouts });
+}
+
+// 3D fitting room: shape, back photo and garment-only cut-outs made in Admin for the pieces that have them.
+{
+  const tryon = { 'TT-006': { style: 'polo', back: 1, front: 'tt-folk-front.webp', backCut: 'tt-folk-back.webp' } };
+  for (const [sku, t] of Object.entries(tryon)) {
+    const row = db.prepare('SELECT id, images, try_on_cut FROM products WHERE sku = ?').get(sku);
+    if (!row || row.try_on_cut) continue;
+    const imgs = json(row.images, []);
+    const cut = async (f) => { const file = path.join(ROOT, 'seed-data', 'tryon', f); return fs.existsSync(file) ? JSON.stringify(await saveBannerImage(fs.readFileSync(file), { maxWidth: 1200, minWidth: 150 })) : null; };
+    db.prepare('UPDATE products SET garment_style = ?, try_on_back = ?, try_on_cut = ?, try_on_back_cut = ? WHERE id = ?')
+      .run(t.style, imgs[t.back]?.tryon || null, await cut(t.front), await cut(t.backCut), row.id);
+  }
 }
 
 if (!s.banner) {

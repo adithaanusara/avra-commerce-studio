@@ -24,7 +24,7 @@ export const config = {
   production,
   port: Number(env.PORT || 3000),
   // Public base URL, used for payment return/notify URLs. Must be https in production.
-  baseUrl: (env.BASE_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  baseUrl: (env.BASE_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:3000').replace(/\/$/, ''),
   dataDir: path.resolve(ROOT, env.DATA_DIR || 'data'),
   get dbPath() { return path.join(this.dataDir, 'store.db'); },
   get uploadDir() { return path.join(this.dataDir, 'uploads'); },
