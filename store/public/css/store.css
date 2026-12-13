@@ -930,3 +930,6 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 .mn-foot p a { color: #111; }
 .mn-search svg, .mn-toggle svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mobile-nav a.mn-tile { padding: 0; border: 0; }
+/* "View all" under The Sale Edit, matching New arrivals */
+.section.lookbook:has(+ .lk-more:not([hidden])) { padding-bottom: 0; }
+.lk-more { margin-top: clamp(24px, 3vw, 44px); }
