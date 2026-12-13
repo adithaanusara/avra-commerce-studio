@@ -243,3 +243,44 @@ test('admin links must stay on this site (no //other.site redirects)', async () 
   assert.equal((await put('https://evil.example')).status, 400);
   assert.equal((await put('/shop.html?sale=1')).status, 200);
 });
+
+test('customer accounts: sign up, sign in, CSRF, orders saved to the account, guest orders claimed', async () => {
+  const pid = Number(db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images) VALUES ('ACC1','acc-dress','Account Dress',300000,'["S","M"]',10,'[]')`).run().lastInsertRowid);
+  const cookieOf = (r) => r.headers.get('set-cookie').split(';')[0];
+  // weak password and bad email rejected
+  assert.equal((await req('/api/account/register', { method: 'POST', json: { email: 'a@b.co', password: 'short1' } })).status, 400);
+  assert.equal((await req('/api/account/register', { method: 'POST', json: { email: 'not-an-email', password: 'goodpass123' } })).status, 400);
+  let r = await req('/api/account/register', { method: 'POST', json: { email: 'Shopper@Example.com', password: 'goodpass123', name: 'Shopper' } });
+  assert.equal(r.status, 201);
+  let cookie = cookieOf(r); let { csrf } = await r.json();
+  assert.match(r.headers.get('set-cookie'), /HttpOnly/i);
+  assert.equal((await req('/api/account/register', { method: 'POST', json: { email: 'shopper@example.com', password: 'goodpass123' } })).status, 409);
+  const me = await (await req('/api/account/me', { headers: { cookie } })).json();
+  assert.equal(me.customer.email, 'shopper@example.com');
+  // order placed while signed in is saved to the account
+  r = await req('/api/orders', { method: 'POST', headers: { cookie }, json: { customer, paymentMethod: 'payhere', items: [{ productId: pid, size: 'S', qty: 1 }] } });
+  assert.equal(r.status, 201, await r.clone().text());
+  const mine = await (await req('/api/account/orders', { headers: { cookie } })).json();
+  assert.equal(mine.orders.length, 1);
+  // a guest order can only be added with its number + checkout email, and needs the CSRF header
+  const guest = await (await req('/api/orders', { method: 'POST', json: { customer, paymentMethod: 'payhere', items: [{ productId: pid, size: 'M', qty: 1 }] } })).json();
+  assert.equal((await req('/api/account/orders/claim', { method: 'POST', headers: { cookie }, json: { orderNo: guest.orderNo, email: customer.email } })).status, 403);
+  assert.equal((await req('/api/account/orders/claim', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf }, json: { orderNo: guest.orderNo, email: 'wrong@example.com' } })).status, 404);
+  assert.equal((await req('/api/account/orders/claim', { method: 'POST', headers: { cookie, 'x-csrf-token': csrf }, json: { orderNo: guest.orderNo, email: customer.email } })).status, 200);
+  assert.equal((await (await req('/api/account/orders', { headers: { cookie } })).json()).orders.length, 2);
+  // signed out: no orders; wrong password rejected; right password signs in
+  assert.equal((await req('/api/account/orders')).status, 401);
+  assert.equal((await req('/api/account/login', { method: 'POST', json: { email: 'shopper@example.com', password: 'wrongpass99' } })).status, 401);
+  r = await req('/api/account/login', { method: 'POST', json: { email: 'shopper@example.com', password: 'goodpass123', remember: true } });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('set-cookie'), /Max-Age=/i);
+  // admin reset link: old sessions end, new password works
+  assert.equal((await req('/api/admin/customers/reset-link', { method: 'POST', json: { email: 'shopper@example.com' } })).status, 401);
+  const { createResetLink } = await import('../lib/customers.js');
+  const link = createResetLink('shopper@example.com');
+  const token = new URL(link).searchParams.get('reset');
+  assert.equal((await req('/api/account/reset', { method: 'POST', json: { token, password: 'newpass4567' } })).status, 200);
+  assert.equal((await req('/api/account/orders', { headers: { cookie } })).status, 401);
+  assert.equal((await req('/api/account/reset', { method: 'POST', json: { token, password: 'again12345' } })).status, 400);
+  assert.equal((await req('/api/account/login', { method: 'POST', json: { email: 'shopper@example.com', password: 'newpass4567' } })).status, 200);
+});

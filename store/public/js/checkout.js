@@ -1,4 +1,4 @@
-import { ready, api, $, esc, money, cart, refreshCart } from './common.js';
+import { ready, api, $, esc, money, cart, refreshCart, accountReady } from './common.js';
 
 const cfg = await ready;
 const items = await refreshCart();
@@ -28,6 +28,17 @@ if (!methods.length) $('#place-order').disabled = true;
 const DRAFT = 'tt-checkout';
 const fields = ['email', 'phone', 'firstName', 'lastName', 'address', 'city', 'district', 'postalCode'];
 try { const d = JSON.parse(sessionStorage.getItem(DRAFT) || '{}'); for (const f of fields) if (d[f]) form.elements[f].value = d[f]; } catch { /* ignore */ }
+// Signed-in shoppers: this order is saved to their account. Guests get a gentle sign-in prompt.
+accountReady.then((acc) => {
+  const email = form.elements.email;
+  if (acc.customer) {
+    if (!email.value) email.value = acc.customer.email;
+    email.closest('.field')?.insertAdjacentHTML('beforebegin', `<p class="notice ac-at-checkout">Signed in as <strong>${esc(acc.customer.email)}</strong>. This order will be saved to your account.</p>`);
+  } else {
+    email.closest('.field')?.insertAdjacentHTML('beforebegin', '<p class="notice ac-at-checkout">Have an account? <a href="/account.html" data-open="account">Sign in</a> to save this order to your orders. Or continue as a guest.</p>');
+    form.querySelector('.ac-at-checkout [data-open=account]')?.addEventListener('click', (e) => { e.preventDefault(); document.querySelector('.header-right [data-open=account]')?.click(); });
+  }
+});
 form.addEventListener('input', () => {
   try { sessionStorage.setItem(DRAFT, JSON.stringify(Object.fromEntries(fields.map((f) => [f, form.elements[f].value])))); } catch { /* ignore */ }
 });

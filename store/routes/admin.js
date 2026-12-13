@@ -8,6 +8,7 @@ import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
+import { listCustomers, createResetLink } from '../lib/customers.js';
 import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone } from '../lib/util.js';
 
 export const router = Router();
@@ -363,6 +364,10 @@ router.post('/orders/:no/whatsapp', async (req, res) => {
 });
 
 /* ---------------- Settings ---------------- */
+/* Customer accounts: search, and a one-time password reset link to send the customer (e.g. on WhatsApp). */
+router.get('/customers', (req, res) => res.json({ customers: listCustomers(str(req.query.q, { max: 80 })) }));
+router.post('/customers/reset-link', (req, res) => res.json({ link: createResetLink(str(req.body?.email, { max: 120, required: true, name: 'Email' })) }));
+
 router.get('/settings', (req, res) => res.json(getSettings()));
 
 router.put('/settings', (req, res) => {

@@ -5,6 +5,7 @@ import { config } from '../lib/config.js';
 import { listProducts, getProductBySlug, publicProduct } from '../lib/products.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
 import { HttpError, safeEqual, str } from '../lib/util.js';
+import * as customers from '../lib/customers.js';
 import * as payhere from '../lib/payhere.js';
 import * as koko from '../lib/koko.js';
 
@@ -99,6 +100,8 @@ const orderLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 15, standardHe
 
 router.post('/orders', orderLimiter, (req, res) => {
   const order = createOrder(req.body || {}, enabledMethods());
+  const me = customers.currentCustomer(req);
+  if (me) db.prepare('UPDATE orders SET customer_id = ? WHERE id = ?').run(me.id, order.id);
   res.status(201).json({
     orderNo: order.order_no, token: order.access_token,
     payment: paymentPayload(order),
@@ -131,4 +134,55 @@ router.post('/orders/:no/pay', orderLimiter, (req, res) => {
   if (o.payment_status === 'paid') throw new HttpError(409, 'This order is already paid.');
   if (!enabledMethods().includes(o.payment_method)) throw new HttpError(400, 'Payment method unavailable.');
   res.json({ payment: paymentPayload(o) });
+});
+
+/* ---------- Customer accounts ---------- */
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many attempts. Please try again in a few minutes.' } });
+const noStore = (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); };
+
+router.get('/account/me', noStore, (req, res) => {
+  const c = customers.currentCustomer(req);
+  res.json(c ? { customer: { email: c.email, name: c.name }, csrf: c.csrf } : { customer: null });
+});
+router.post('/account/register', authLimiter, noStore, (req, res) => {
+  const csrf = customers.register(req.body || {}, res);
+  res.status(201).json({ ok: true, csrf });
+});
+router.post('/account/login', authLimiter, noStore, (req, res) => {
+  const csrf = customers.login(req.body || {}, res);
+  res.json({ ok: true, csrf });
+});
+router.post('/account/reset', authLimiter, noStore, (req, res) => {
+  const csrf = customers.resetPassword(req.body?.token, req.body?.password, res);
+  res.json({ ok: true, csrf });
+});
+router.post('/account/logout', customers.requireCustomer, (req, res) => {
+  customers.logout(req, res);
+  res.json({ ok: true });
+});
+router.post('/account/password', authLimiter, customers.requireCustomer, (req, res) => {
+  customers.changePassword(req.customer.id, req.body?.current, req.body?.password);
+  res.json({ ok: true });
+});
+router.get('/account/orders', noStore, customers.requireCustomer, (req, res) => {
+  const rows = db.prepare('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC LIMIT 100').all(req.customer.id);
+  res.json({
+    orders: rows.map((r) => {
+      const items = JSON.parse(r.items || '[]');
+      return {
+        orderNo: r.order_no, token: r.access_token, status: r.status, paymentStatus: r.payment_status, total: r.total, createdAt: r.created_at,
+        count: items.reduce((a, i) => a + i.qty, 0), image: items.find((i) => i.image)?.image || null, names: items.map((i) => i.name).slice(0, 3),
+      };
+    }),
+  });
+});
+// Add an order placed as a guest: the order number + checkout email prove it is theirs (same check as Track my order).
+router.post('/account/orders/claim', lookupLimiter, customers.requireCustomer, (req, res) => {
+  const o = getOrder(str(req.body?.orderNo, { max: 30 }).toUpperCase());
+  const email = str(req.body?.email, { max: 120 }).toLowerCase();
+  if (!o || !email || !safeEqual(String(o.customer.email || '').toLowerCase(), email)) throw new HttpError(404, 'We couldn’t find an order with that number and email.');
+  const row = db.prepare('SELECT customer_id FROM orders WHERE id = ?').get(o.id);
+  if (row.customer_id && row.customer_id !== req.customer.id) throw new HttpError(409, 'This order is already linked to another account.');
+  db.prepare('UPDATE orders SET customer_id = ? WHERE id = ?').run(req.customer.id, o.id);
+  res.json({ ok: true });
 });

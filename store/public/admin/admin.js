@@ -61,6 +61,7 @@ async function route() {
     else if (page === 'products') await products();
     else if (page === 'import') importView();
     else if (page === 'categories') await categories();
+    else if (page === 'customers') await customersView();
     else if (page === 'settings') await settings();
     else await dashboard();
   } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
@@ -399,6 +400,27 @@ async function categories() {
     $('[data-save]', tr).onclick = async () => { try { await api(`/categories/${tr.dataset.id}`, { method: 'PUT', body: { name: $('[data-k=name]', tr).value, sort: +$('[data-k=sort]', tr).value } }); toast('Saved'); } catch (e) { toast(e.message, true); } };
     $('[data-del]', tr).onclick = async () => { if (!confirm('Delete this category? Products stay but lose this category.')) return; try { await api(`/categories/${tr.dataset.id}`, { method: 'DELETE' }); categories(); } catch (e) { toast(e.message, true); } };
   }
+}
+
+/* ---------------- Customers ---------------- */
+async function customersView(q = '') {
+  const { customers } = await api(`/customers?q=${encodeURIComponent(q)}`);
+  view.innerHTML = `<h1>Customers</h1>
+    <p class="hint">Shoppers who created an account. If someone forgets their password, check it is really them (e.g. on WhatsApp from the number on their orders), then send them a reset link. Links work once and expire in 24 hours.</p>
+    <form class="tools card" id="cust-search"><input name="q" type="search" placeholder="Search email or name" value="${esc(q)}" maxlength="80"><button class="btn">Search</button></form>
+    <div class="table-wrap"><table><thead><tr><th>Email</th><th>Name</th><th>Orders</th><th>Joined</th><th></th></tr></thead><tbody>
+    ${customers.length ? customers.map((c) => `<tr><td>${esc(c.email)}</td><td>${esc(c.name)}</td><td>${c.orders}</td><td>${esc(date(c.created_at))}</td><td><button class="btn small outline" data-reset="${esc(c.email)}">Password reset link</button></td></tr>`).join('') : '<tr><td colspan="5" class="empty">No customer accounts yet.</td></tr>'}
+    </tbody></table></div>
+    <div class="card" id="reset-out" hidden><p><strong>Reset link</strong> — send this to the customer only. It works once, for 24 hours.</p><input id="reset-link" readonly><button class="btn small" id="reset-copy" type="button">Copy</button></div>`;
+  $('#cust-search').addEventListener('submit', (e) => { e.preventDefault(); customersView(e.target.q.value.trim()); });
+  for (const b of $$('[data-reset]')) b.onclick = async () => {
+    if (!confirm(`Create a password reset link for ${b.dataset.reset}?`)) return;
+    try {
+      const { link } = await api('/customers/reset-link', { method: 'POST', body: { email: b.dataset.reset } });
+      $('#reset-out').hidden = false; $('#reset-link').value = link; $('#reset-link').select();
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#reset-copy').onclick = async () => { try { await navigator.clipboard.writeText($('#reset-link').value); toast('Copied'); } catch { $('#reset-link').select(); } };
 }
 
 /* ---------------- Settings ---------------- */

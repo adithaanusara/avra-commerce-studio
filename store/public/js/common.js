@@ -20,6 +20,7 @@ export const ICONS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   spark: '<path d="m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7Z"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
   heart: '<path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9Z"/>',
   compare: '<path d="M16 4l4 4-4 4M20 8H8M8 20l-4-4 4-4M4 16h12"/>',
   cart: '<path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/>',
@@ -249,6 +250,73 @@ function announceBar(text) {
   </div>`;
 }
 
+/* ---------------- Customer account (sign in / create account) ---------------- */
+export const accountState = { customer: null, csrf: '' };
+export const accountReady = api('/account/me').then((r) => Object.assign(accountState, { customer: r.customer, csrf: r.csrf || '' })).catch(() => accountState);
+/** POST to a signed-in account endpoint with its CSRF token. */
+export const accountApi = (path, body) => api(path, { method: 'POST', body: body || {}, headers: { 'X-CSRF-Token': accountState.csrf } });
+
+/** Sign-in and create-account forms (used in the side panel and on the account page). */
+export function authForms(id) {
+  const pw = (name, label, auto) => `<div class="ac-pw"><input name="${name}" type="password" placeholder="${label}" aria-label="${label}" autocomplete="${auto}" required maxlength="200"><button type="button" class="ac-eye" aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div>`;
+  return `
+    <form class="ac-form" data-mode="login" novalidate>
+      <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required maxlength="120">
+      ${pw('password', 'Password', 'current-password')}
+      <div class="ac-row"><label class="ac-check"><input type="checkbox" name="remember"> Remember me</label><button type="button" class="ac-link" data-ac="forgot">Lost your password?</button></div>
+      <p class="ac-error" role="alert" hidden></p>
+      <button class="btn block" type="submit">Sign in</button>
+      <p class="ac-switch">New here? <button type="button" class="ac-link" data-ac="register">Create an account</button></p>
+    </form>
+    <form class="ac-form" data-mode="register" novalidate hidden>
+      <input name="name" placeholder="Your name" aria-label="Your name" autocomplete="name" maxlength="80">
+      <input name="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required maxlength="120">
+      ${pw('password', 'Password (8+ characters, letters and numbers)', 'new-password')}
+      <label class="ac-check"><input type="checkbox" name="remember"> Remember me</label>
+      <p class="ac-error" role="alert" hidden></p>
+      <button class="btn block" type="submit">Create account</button>
+      <p class="ac-switch">Already have an account? <button type="button" class="ac-link" data-ac="login">Sign in</button></p>
+    </form>
+    <div class="ac-form" data-mode="forgot" hidden>
+      <p class="ac-note">Message us on WhatsApp from the number you shop with, tell us your account email, and we’ll send you a secure link to set a new password.</p>
+      <a class="btn block" data-ac-wa href="/contact.html">Message us on WhatsApp</a>
+      <p class="ac-switch"><button type="button" class="ac-link" data-ac="login">Back to sign in</button></p>
+    </div>
+    <p class="ac-guest">Ordered without an account? <a href="/account.html#track">Track an order</a></p>`;
+}
+
+export function wireAuthForms(root, onDone) {
+  if (!root) return;
+  const titles = { login: 'Sign in', register: 'Create account', forgot: 'Reset password' };
+  const show = (mode) => {
+    for (const f of root.querySelectorAll('.ac-form')) f.hidden = f.dataset.mode !== mode;
+    const t = root.querySelector('#ac-title') || root.closest('.drawer')?.querySelector('#ac-title');
+    if (t) t.textContent = titles[mode];
+    root.querySelector(`.ac-form[data-mode="${mode}"] input`)?.focus();
+  };
+  root.addEventListener('click', (e) => {
+    const sw = e.target.closest('[data-ac]'); if (sw) { show(sw.dataset.ac); return; }
+    const eye = e.target.closest('.ac-eye');
+    if (eye) { const inp = eye.previousElementSibling, on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; eye.setAttribute('aria-pressed', String(on)); eye.setAttribute('aria-label', on ? 'Hide password' : 'Show password'); }
+  });
+  getConfig().then((cfg) => { const a = root.querySelector('[data-ac-wa]'); if (a && cfg.whatsapp) { a.href = `https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent('Hi, I need to reset my Tuutoo account password.')}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; } });
+  for (const form of root.querySelectorAll('form.ac-form')) form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = form.querySelector('.ac-error'), btn = form.querySelector('[type=submit]');
+    err.hidden = true;
+    const el = (n) => form.elements.namedItem(n);
+    const body = { email: el('email').value.trim(), password: el('password').value, remember: el('remember').checked };
+    if (form.dataset.mode === 'register') body.name = form.elements.namedItem('name').value.trim();
+    if (!body.email || !body.password) { err.textContent = 'Enter your email and password.'; err.hidden = false; return; }
+    btn.disabled = true;
+    try {
+      const r = await api(`/account/${form.dataset.mode === 'register' ? 'register' : 'login'}`, { method: 'POST', body });
+      accountState.csrf = r.csrf; accountState.customer = { email: body.email };
+      onDone?.();
+    } catch (e2) { err.textContent = e2.message; err.hidden = false; } finally { btn.disabled = false; }
+  });
+}
+
 /* ---------------- Layout ---------------- */
 async function renderLayout() {
   const cfg = await getConfig();
@@ -299,7 +367,7 @@ async function renderLayout() {
         </nav>
         <div class="header-right">
           <button class="icon-btn" data-open="search" aria-label="Search">${icon('search')}</button>
-          <a class="icon-btn hide-mobile" href="/account.html" aria-label="My orders" title="Track my order">${icon('user')}</a>
+          <a class="icon-btn hide-mobile" href="/account.html" data-open="account" aria-label="My account" title="My account">${icon('user')}</a>
           <a class="icon-btn hide-mobile" href="/wishlist.html" aria-label="Wishlist" title="Wishlist">${icon('heart')}<span class="cart-count" data-wish-count hidden>0</span></a>
           <a class="icon-btn hide-mobile" href="/compare.html" aria-label="Compare" title="Compare">${icon('compare')}<span class="cart-count" data-compare-count hidden>0</span></a>
           <a class="icon-btn" href="/cart.html" data-open="cart" aria-label="Shopping cart">${icon('cart')}<span class="cart-count" data-cart-count hidden>0</span></a>
@@ -333,7 +401,7 @@ async function renderLayout() {
         <a class="mn-row mn-plain" href="/contact.html">Contact Us</a>
       </nav>
       <div class="mn-foot">
-        <a class="icon-btn" href="/account.html" aria-label="Track my order" title="Track my order">${icon('user')}</a>
+        <a class="icon-btn" href="/account.html" data-open="account" aria-label="My account" title="My account">${icon('user')}</a>
         <p>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></p>
       </div>
     </aside>
@@ -341,6 +409,10 @@ async function renderLayout() {
       <div class="drawer-head"><h2>Your bag</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
       <div class="drawer-body" id="mini-cart"></div>
       <div class="drawer-foot" id="mini-cart-foot"></div>
+    </aside>
+    <aside class="drawer right account-drawer" id="account-drawer" aria-label="Sign in">
+      <div class="ac-head"><h2 id="ac-title">Sign in</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
+      <div class="ac-body">${authForms('d')}</div>
     </aside>
     <div class="search-panel" id="search-panel" role="dialog" aria-label="Search">
       <form action="/shop.html" role="search"><input name="q" type="search" placeholder="Search dresses, tops, skirts…" aria-label="Search products" maxlength="80"><button class="btn" type="submit">Search</button><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></form>
@@ -396,18 +468,20 @@ async function renderLayout() {
 
 function wireDrawers() {
   const overlay = $('[data-overlay]');
-  const panels = { menu: $('#menu-drawer'), cart: $('#cart-drawer'), search: $('#search-panel') };
+  const panels = { menu: $('#menu-drawer'), cart: $('#cart-drawer'), search: $('#search-panel'), account: $('#account-drawer') };
   const closeAll = () => { Object.values(panels).forEach((p) => p?.classList.remove('open')); overlay?.classList.remove('open'); document.body.style.overflow = ''; };
   const open = (name) => {
     closeAll();
     panels[name]?.classList.add('open'); overlay?.classList.add('open');
     if (name !== 'search') document.body.style.overflow = 'hidden';
     if (name === 'search') setTimeout(() => $('#search-panel input')?.focus(), 50);
+    if (name === 'account') setTimeout(() => $('#account-drawer input[name=email]')?.focus(), 250);
     if (name === 'cart') renderMiniCart();
   };
   for (const b of $$('[data-open]')) b.addEventListener('click', (e) => {
     if (b.dataset.open === 'cart' && location.pathname.startsWith('/cart')) return;
     if (b.dataset.open === 'cart' && location.pathname.startsWith('/checkout')) return;
+    if (b.dataset.open === 'account' && (location.pathname.startsWith('/account') || accountState.customer)) return;
     e.preventDefault(); open(b.dataset.open);
   });
   for (const b of $$('[data-close]')) b.addEventListener('click', closeAll);
@@ -420,6 +494,7 @@ function wireDrawers() {
   overlay?.addEventListener('click', closeAll);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
   document.addEventListener('cart:open', () => open('cart'));
+  wireAuthForms($('#account-drawer'), () => { if (/^\/(checkout|cart)/.test(location.pathname)) location.reload(); else location.href = '/account.html'; });
   document.addEventListener('cart:change', () => { if (panels.cart?.classList.contains('open')) renderMiniCart(); });
 
   // Women mega menu: opens on hover (mouse) and closes when the pointer leaves the button + panel;
