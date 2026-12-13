@@ -870,3 +870,25 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
   .pdp-info .qty { height: 42px; }
   .pdp-info .buy-row .btn { min-height: 46px; }
 }
+
+/* ---------- Phones: full-screen hero video with the header floating over it (Carnage-style) ----------
+   White logo and icons on the video; the header turns white once the page scrolls. */
+.hero-cta { display: none; }
+@media (max-width: 900px) {
+  .hero-overlay .site-header { background: transparent; border-bottom-color: transparent; margin-bottom: -67px; transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease; }
+  .hero-overlay.scrolled .site-header { background: #fff; border-bottom-color: var(--line); box-shadow: 0 2px 14px rgba(0, 0, 0, .06); }
+  .hero-overlay .hero.hero-video { aspect-ratio: auto; height: calc(100vh - var(--hero-top, 37px)); height: calc(100svh - var(--hero-top, 37px)); min-height: 460px; }
+  .hero-overlay .hero-video video { object-position: 50% 50%; }
+  .hero-overlay .hero.hero-video::after { content: ''; position: absolute; inset: 0 0 auto; height: 150px; background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(0, 0, 0, 0)); z-index: 1; pointer-events: none; }
+  .hero-overlay .hero.hero-video::before { display: none; }
+  .hero-overlay .logo-text, .hero-overlay .icon-btn { transition: color .3s ease; }
+  .hero-overlay .logo img { transition: filter .3s ease; }
+  .hero-overlay:not(.scrolled) .site-header .logo-text, .hero-overlay:not(.scrolled) .site-header .icon-btn { color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); }
+  .hero-overlay:not(.scrolled) .site-header .icon-btn svg { stroke-width: 2; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .35)); }
+  .hero-overlay:not(.scrolled) .site-header .logo img { filter: brightness(0) invert(1) drop-shadow(0 1px 6px rgba(0, 0, 0, .35)); }
+  .hero-overlay:not(.scrolled) .site-header .cart-count { background: #fff; color: #0b0b0b; }
+  /* Shop button over the bottom of the video, like Carnage */
+  .hero-overlay .hero-cta { display: inline-flex; position: absolute; z-index: 3; left: 50%; bottom: clamp(56px, 11svh, 110px); transform: translateX(-50%); align-items: center; justify-content: center; min-width: 210px; height: 50px; padding: 0 26px; background: #0b0b0b; color: #fff; font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  .hero-overlay .hero-cta:active { transform: translateX(-50%) scale(.98); }
+}
+@media (max-width: 900px) { .hero-overlay .hero-controls { right: auto; left: 14px; bottom: 16px; } } /* clear of the WhatsApp button */
