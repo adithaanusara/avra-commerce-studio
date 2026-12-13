@@ -337,10 +337,10 @@ async function renderLayout() {
     const socials = ['facebook', 'instagram', 'tiktok'].filter((k) => cfg[k]).map((k) => `<a href="${esc(cfg[k])}" target="_blank" rel="noopener noreferrer" aria-label="${k}">${SOCIAL[k]}</a>`).join('');
     footer.outerHTML = `
     <footer class="site-footer">
+      <a href="/" class="footer-wordmark" aria-label="${esc(cfg.storeName || 'Tuutoo Clothing')} home"><img src="/img/footer-wordmark.webp" alt="${esc(cfg.storeName || 'Tuutoo Clothing')}" width="1503" height="375" loading="lazy" decoding="async"></a>
       <div class="wrap footer-grid">
         <div>
-          <a href="/" class="logo footer-logo"><img src="/img/logo.webp" alt="" width="46" height="46"><span class="logo-text">${brand}</span></a>
-          <p>${esc(cfg.tagline || '')}</p>
+          <p class="footer-tagline">${esc(cfg.tagline || '')}</p>
           <p>Ready-to-wear and made-to-measure pieces, tailored in Sri Lanka. Try our 3D fitting room to order in your exact size.</p>
           <div class="socials">${socials}</div>
         </div>

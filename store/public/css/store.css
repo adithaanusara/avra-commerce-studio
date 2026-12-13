@@ -465,6 +465,11 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .socials a { border-color: #444; color: #fff; }
 .pay-logos span { background: #fff; color: #111; border-color: #fff; }
 .footer-bottom { border-top-color: #2a2a2a; color: #9a9a9a; }
+/* Big TUUTOO wordmark across the top of the footer (white on black, full width) */
+.site-footer { padding-top: clamp(28px, 3.4vw, 48px); }
+.footer-wordmark { display: block; padding: 0 clamp(16px, 2.2vw, 32px); margin-bottom: clamp(36px, 5vw, 72px); }
+.footer-wordmark img { display: block; width: 100%; height: auto; }
+.footer-tagline { color: #fff; font-weight: 500; margin-top: 0; }
 .compare-table { width: 100%; border-collapse: collapse; background: #fff; }
 .compare-table th, .compare-table td { border: 1px solid var(--line); padding: 12px; vertical-align: top; text-align: left; font-size: 14px; }
 .compare-table th { width: 160px; background: #fff; font-weight: 500; }
