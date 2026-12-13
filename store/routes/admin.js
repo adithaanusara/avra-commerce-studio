@@ -368,7 +368,8 @@ router.get('/settings', (req, res) => res.json(getSettings()));
 router.put('/settings', (req, res) => {
   const b = req.body || {};
   const patch = {};
-  for (const k of ['storeName', 'tagline', 'contactEmail', 'address']) if (k in b) patch[k] = str(b[k], { max: 200, name: k });
+  for (const k of ['storeName', 'tagline', 'contactEmail', 'address', 'legalName']) if (k in b) patch[k] = str(b[k], { max: 200, name: k });
+  if ('businessReg' in b) patch.businessReg = str(b.businessReg, { max: 40, name: 'Business registration number' });
   if ('announcement' in b) patch.announcement = str(b.announcement, { max: 600, name: 'Announcement' });
   for (const k of ['facebook', 'instagram', 'tiktok']) if (k in b) {
     const v = str(b[k], { max: 300, name: k });

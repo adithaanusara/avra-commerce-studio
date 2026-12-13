@@ -550,7 +550,8 @@ async function settings() {
         <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
       </div>
       <div class="card stack"><h2>Contact &amp; social</h2>
-        <div class="grid2">${f('contactPhone', 'Phone')}${f('contactEmail', 'Email', 'email')}</div>${f('address', 'Address')}
+        <div class="grid2">${f('legalName', 'Registered business name', 'text', 'Exactly as on your business registration (shown on Contact, Terms and the footer; PayHere checks this).')}${f('businessReg', 'Business registration (BR) no.')}</div>
+        <div class="grid2">${f('contactPhone', 'Phone')}${f('contactEmail', 'Email', 'email')}</div>${f('address', 'Business postal address', 'text', 'Full address, e.g. No. 12, Galle Road, Colombo 03')}
         ${f('facebook', 'Facebook URL', 'url')}${f('instagram', 'Instagram URL', 'url')}${f('tiktok', 'TikTok URL', 'url')}
       </div>
       <button class="btn">Save settings</button>

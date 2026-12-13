@@ -360,6 +360,7 @@ async function renderLayout() {
           <li><a href="/refund.html">Refund policy</a></li>
         </ul></div>
         <div><h4>Contact</h4><ul>
+          ${cfg.legalName ? `<li>${esc(cfg.legalName)}${cfg.businessReg ? ` · BR ${esc(cfg.businessReg)}` : ''}</li>` : ''}
           ${cfg.address ? `<li>${esc(cfg.address)}</li>` : ''}
           ${cfg.contactPhone ? `<li><a href="tel:${esc(cfg.contactPhone.replace(/\s/g, ''))}">${esc(cfg.contactPhone)}</a></li>` : ''}
           ${cfg.contactEmail ? `<li><a href="mailto:${esc(cfg.contactEmail)}">${esc(cfg.contactEmail)}</a></li>` : ''}

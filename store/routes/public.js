@@ -29,7 +29,7 @@ router.get('/config', (req, res) => {
   res.json({
     storeName: s.storeName, tagline: s.tagline, announcement: s.announcement,
     shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, exchangeDays: s.exchangeDays,
-    contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address,
+    contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address, legalName: s.legalName || '', businessReg: s.businessReg || '',
     whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',
     facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: s.hero,
     heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,

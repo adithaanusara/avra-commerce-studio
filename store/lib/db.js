@@ -103,7 +103,9 @@ export const DEFAULT_SETTINGS = {
   ownerWhatsapp: '',         // e.g. 94771234567
   contactPhone: '',
   contactEmail: '',
-  address: 'Colombo, Sri Lanka',
+  address: 'Colombo, Sri Lanka',   // full postal address of the business (PayHere asks for it)
+  legalName: '',             // registered business name, as on the BR certificate
+  businessReg: '',           // business registration (BR) number
   facebook: 'https://www.facebook.com/share/1CJmJdsQD2/',
   instagram: '',
   tiktok: '',
