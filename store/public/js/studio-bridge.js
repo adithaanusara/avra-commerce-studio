@@ -52,6 +52,21 @@ function clampInto(input, v) {
   return n;
 }
 
+// The admin's garment cut-out (no model, no background) gives the studio the dress alone,
+// which keeps its real colours. Flatten it onto white, as the studio expects a flat photo.
+async function garmentOnWhite(src) {
+  const img = new Image();
+  img.src = src;
+  await img.decode();
+  const pad = Math.round(Math.max(img.naturalWidth, img.naturalHeight) * 0.06);
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth + pad * 2; c.height = img.naturalHeight + pad * 2;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, pad, pad);
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('cut-out'))), 'image/jpeg', 0.92));
+}
+
 async function loadProductPhoto(product) {
   if (!product.tryOnImage || product.garmentType === 'other') return false;
   const category = $('#garment-category');
@@ -59,9 +74,9 @@ async function loadProductPhoto(product) {
   if (!category || !fileInput) return false;
   category.value = product.garmentType === 'shirt' ? 'shirt' : 'dress';
   fire(category, 'input', 'change');
-  const res = await fetch(product.tryOnImage);
-  if (!res.ok) return false;
-  const blob = await res.blob();
+  const blob = (product.cutout?.src && await garmentOnWhite(product.cutout.src).catch(() => null))
+    || await fetch(product.tryOnImage).then((r) => (r.ok ? r.blob() : null));
+  if (!blob) return false;
   const file = new File([blob], `${product.slug}.jpg`, { type: blob.type || 'image/jpeg' });
   for (let attempt = 0; attempt < 4; attempt++) {
     const dt = new DataTransfer();
@@ -87,6 +102,9 @@ function fillGarment(product) {
     input.value = clampInto(input, v);
     fire(input, 'input', 'change');
   }
+  // With the garment-only cut-out, project the whole photo so multi-colour and all-over prints stay true.
+  const mode = $('#garment-texture-mode');
+  if (product.cutout?.src && mode && mode.value !== 'photo' && [...mode.options].some((o) => o.value === 'photo')) { mode.value = 'photo'; fire(mode, 'input', 'change'); }
   return null;
 }
 
@@ -117,9 +135,8 @@ async function init() {
     <a class="tt-back" href="/product/${encodeURIComponent(product.slug)}" aria-label="Back to product">←</a>
     ${img ? `<img src="${esc(img)}" alt="">` : ''}
     <div class="tt-info"><span class="tt-kicker">Customizing</span><strong>${esc(product.name)}</strong><span>${money(product.price)}</span></div>
-    <div class="tt-steps"><span>1 · Add front &amp; side photos + height</span><span>2 · Check &amp; confirm measurements</span><span>3 · Fit &amp; order</span></div>
+    <div class="tt-steps"><span>1 · Add front &amp; side photos + height</span><span>2 · Check &amp; confirm measurements</span><span>3 · See it on you &amp; order</span></div>
     <div class="tt-actions">
-      <button type="button" class="tt-btn ghost" id="tt-fit" ${product.tryOnImage && product.garmentType !== 'other' ? '' : 'hidden'}>Fit this ${product.garmentType === 'shirt' ? 'top' : 'dress'} on me</button>
       <button type="button" class="tt-btn" id="tt-use">Use my measurements</button>
     </div>
     <p class="tt-note" id="tt-note" role="status">Your photos stay on this device. Only the measurements you confirm are sent with your order.</p>`);
@@ -127,23 +144,6 @@ async function init() {
   // Pre-select the feminine base once the studio is ready.
   const base = await until(() => { const s = $('#body-type'); return s && s.options.length > 1 ? s : null; });
   if (base && !base.value) { base.value = 'female'; fire(base, 'input', 'change'); }
-
-  $('#tt-fit')?.addEventListener('click', async () => {
-    const err = fillGarment(product);
-    if (err) { note(err, 'warn'); return; }
-    const apply = $('#apply-garment');
-    if (!apply) return;
-    await wait(150);
-    if (apply.disabled) { note('Almost there — finish your avatar first (photos analysed, measurements confirmed), then try again.', 'warn'); return; }
-    apply.click();
-    note('Fitting the style on your avatar…');
-    $('#viewport')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    // Mirror the studio's own result message so the customer sees success or the reason it failed.
-    const status = $('#garment-status');
-    const before = status?.textContent;
-    await until(() => status && status.textContent !== before, 12000, 300);
-    if (status?.textContent) note(status.textContent, status.classList.contains('error') ? 'warn' : '');
-  });
 
   $('#tt-use').addEventListener('click', () => {
     $('#save-draft')?.click();
@@ -165,9 +165,64 @@ async function init() {
     location.href = `/product/${encodeURIComponent(product.slug)}?fit=1`;
   });
 
-  // Load the product photo into the try-on panel in the background.
+  const canFit = product.tryOnImage && product.garmentType !== 'other';
+  const card = productCard(product, canFit);
+  if (!canFit) return;
+  // Load the product photo into the try-on panel, then keep the avatar dressed in it.
   const loaded = await loadProductPhoto(product).catch(() => false);
-  if (product.tryOnImage && product.garmentType !== 'other' && !loaded) note('Product photo could not load into the try-on. You can still use your measurements.', 'warn');
+  if (!loaded) { card.status('This style could not be loaded onto the avatar. You can still use your measurements.', true); return; }
+  autoFit(product, card);
+}
+
+// Replaces the studio's "upload a clothing photo" panel with the product being customized.
+function productCard(product, canFit) {
+  const kind = product.garmentType === 'shirt' ? 'top' : 'dress';
+  const photos = $('.photos-panel .section-copy');
+  if (photos) photos.textContent = canFit
+    ? `Add a front photo and a 90° side photo of yourself in fitted clothing. The ${kind} you picked is put on your avatar automatically.`
+    : 'Add a front photo and a 90° side photo of yourself in fitted clothing to get your measurements.';
+  const panel = $('.clothing-panel');
+  if (!panel) return { status() {} };
+  document.body.classList.add('tt-product');
+  const heading = $('#clothing-heading');
+  if (heading) heading.textContent = `Your ${kind}`;
+  const img = product.images[0]?.thumb;
+  const el = document.createElement('div');
+  el.className = 'tt-fitcard';
+  el.innerHTML = `${img ? `<img src="${esc(img)}" alt="">` : ''}
+    <div><strong>${esc(product.name)}</strong><p id="tt-fit-status" role="status">${canFit ? `Putting this ${kind} on your avatar…` : 'A 3D preview isn’t available for this style yet. Your measurements will still be used to make it.'}</p></div>`;
+  panel.querySelector('.panel-heading')?.after(el);
+  const line = el.querySelector('#tt-fit-status');
+  return { status(text, warn = false) { line.textContent = text; line.classList.toggle('warn', warn); } };
+}
+
+// Dresses the avatar in the product as soon as the studio allows it, and again whenever the
+// body measurements change (new photos analysed, values edited). Waits for values to settle first.
+function autoFit(product, card) {
+  const kind = product.garmentType === 'shirt' ? 'top' : 'dress';
+  const apply = $('#apply-garment');
+  const status = $('#garment-status');
+  if (!apply) return;
+  let fitted = '', seen = '', since = 0, running = false;
+  setInterval(async () => {
+    if (running || apply.disabled) return;
+    const sig = JSON.stringify(readBody());
+    if (sig !== seen) { seen = sig; since = Date.now(); return; }
+    if (sig === fitted || Date.now() - since < 1200) return;
+    running = true;
+    try {
+      if (fillGarment(product)) return;
+      await wait(150);
+      if (apply.disabled) return;
+      const before = status?.textContent;
+      card.status(`Putting this ${kind} on your avatar…`);
+      apply.click();
+      await until(() => status && status.textContent !== before && !apply.disabled, 20000, 300);
+      fitted = sig;
+      const failed = status?.classList.contains('error');
+      card.status(failed ? status.textContent : `On your avatar now. Rotate it to see the ${kind} from every side. It updates when your measurements change.`, failed);
+    } finally { running = false; }
+  }, 600);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
