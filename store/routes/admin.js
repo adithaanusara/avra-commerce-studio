@@ -12,6 +12,9 @@ import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLan
 
 export const router = Router();
 
+// A link on this site only: "/shop.html" yes; "//other.site" or "/\\other.site" (browsers read both as another website) no.
+const sitePath = (v) => /^\/(?![/\\])/.test(v);
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 10 * 1024 * 1024, files: 20, fields: 40, fieldSize: 64 * 1024 },
@@ -375,7 +378,7 @@ router.put('/settings', (req, res) => {
   if ('heroMode' in b) patch.heroMode = b.heroMode === 'images' ? 'images' : 'video';
   if ('heroLink' in b) {
     const v = str(b.heroLink, { max: 200 });
-    if (v && !v.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
+    if (v && !sitePath(v)) throw bad('Banner link must be a site path like /shop.html');
     patch.heroLink = v || '/shop.html';
   }
   if ('contactPhone' in b) patch.contactPhone = str(b.contactPhone, { max: 30 });
@@ -398,7 +401,7 @@ router.post('/settings/hero', upload.single('image'), async (req, res) => {
   if (!req.file) throw bad('Choose an image.');
   const img = await saveProductImage(req.file.buffer);
   const link = str(req.body.link, { max: 200 });
-  if (link && !link.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
+  if (link && !sitePath(link)) throw bad('Banner link must be a site path like /shop.html');
   hero.push({ src: img.src, thumb: img.thumb, tryon: img.tryon, title: str(req.body.title, { max: 80 }), subtitle: str(req.body.subtitle, { max: 140 }), link });
   saveSettings({ hero });
   res.json(getSettings());
@@ -410,7 +413,7 @@ router.post('/settings/banner', upload.fields([{ name: 'image', maxCount: 1 }, {
   const desktopFile = req.files?.image?.[0], mobileFile = req.files?.mobileImage?.[0];
   if (!desktopFile && !old?.src) throw bad('Choose the banner image.');
   const link = str(req.body.link, { max: 200 });
-  if (link && !link.startsWith('/')) throw bad('Banner link must be a site path like /shop.html');
+  if (link && !sitePath(link)) throw bad('Banner link must be a site path like /shop.html');
   const removeMobile = req.body.removeMobile === 'true';
   const next = { ...(old || {}), link, alt: str(req.body.alt, { max: 160, name: 'Image description' }) };
   const dropped = [];

@@ -232,3 +232,14 @@ test('cut-out models: admin only, allow-listed names, admin pages may run WebAss
   assert.equal((await req('/vendor/ort/ort.webgpu.min.mjs')).status, 200);
   assert.equal((await req('/vendor/ort/package.json')).status, 404, 'only the runtime files are exposed');
 });
+
+test('admin links must stay on this site (no //other.site redirects)', async () => {
+  const r = await req('/api/admin/login', { method: 'POST', json: { username: 'owner', password: 'correct-horse-42-battery' } });
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const { csrf } = await r.json();
+  const put = (heroLink) => req('/api/admin/settings', { method: 'PUT', headers: { cookie, 'x-csrf-token': csrf }, json: { heroLink } });
+  assert.equal((await put('//evil.example')).status, 400);
+  assert.equal((await put('/\\evil.example')).status, 400);
+  assert.equal((await put('https://evil.example')).status, 400);
+  assert.equal((await put('/shop.html?sale=1')).status, 200);
+});
