@@ -879,7 +879,7 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
   .hero-overlay.scrolled .site-header { background: #fff; border-bottom-color: var(--line); box-shadow: 0 2px 14px rgba(0, 0, 0, .06); }
   .hero-overlay .hero.hero-video { aspect-ratio: auto; height: calc(100vh - var(--hero-top, 37px) - var(--hero-peek)); height: calc(100svh - var(--hero-top, 37px) - var(--hero-peek)); min-height: 440px; }
   /* leave room so the "New arrivals" heading peeks in below the video */
-  .hero-overlay { --hero-peek: 92px; }
+  .hero-overlay { --hero-peek: 72px; }
   .hero-overlay .hero-video video { object-position: 50% 50%; }
   .hero-overlay .hero.hero-video::after { content: ''; position: absolute; inset: 0 0 auto; height: 150px; background: linear-gradient(180deg, rgba(0, 0, 0, .4), rgba(0, 0, 0, 0)); z-index: 1; pointer-events: none; }
   .hero-overlay .hero.hero-video::before { display: none; }
