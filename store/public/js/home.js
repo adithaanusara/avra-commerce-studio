@@ -12,7 +12,7 @@ if (video) {
   // Upright phones get the vertical (9:16) cut. <source media> is only read on load,
   // so swap the poster here and reload when the phone is turned.
   const upright = matchMedia('(max-width: 900px) and (orientation: portrait)');
-  const setPoster = () => { video.poster = upright.matches ? '/media/mobile-poster.webp?v=1' : '/media/hero-poster.webp?v=10'; };
+  const setPoster = () => { video.poster = upright.matches ? '/media/mobile-poster.webp?v=2' : '/media/hero-poster.webp?v=10'; };
   setPoster();
   upright.addEventListener('change', () => {
     const wasPlaying = !video.paused; setPoster(); video.classList.remove('ready'); video.load();
