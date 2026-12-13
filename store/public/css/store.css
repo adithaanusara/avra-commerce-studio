@@ -366,6 +366,9 @@ html.lb-open { overflow: hidden; }
 .custom-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 @media (max-width: 480px) { .custom-actions { grid-template-columns: 1fr; } }
 .custom-summary { margin-top: 12px; font-size: 13px; background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.custom-summary-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.custom-summary-actions { display: inline-flex; gap: 16px; }
+.link-btn.danger { color: var(--sale); }
 .custom-summary dl { display: grid; grid-template-columns: repeat(3, auto); gap: 4px 14px; margin: 6px 0 0; }
 .custom-summary dt { color: var(--muted); font-size: 11px; }
 .custom-summary dd { margin: 0 0 4px; font-weight: 500; }

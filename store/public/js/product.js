@@ -200,10 +200,21 @@ function renderCustom() {
   if (!c) { box.hidden = true; return; }
   state.custom = c;
   const entries = Object.entries(c.measurements).filter(([k]) => LABELS[k]);
-  box.innerHTML = `<strong>${c.source === '3d-avatar' ? 'Measurements from your 3D avatar' : 'Your measurements'}</strong> <button type="button" class="link-btn" id="edit-measure">Edit</button>
+  box.innerHTML = `<div class="custom-summary-head"><strong>${c.source === '3d-avatar' ? 'Measurements from your 3D avatar' : 'Your measurements'}</strong>
+      <span class="custom-summary-actions"><button type="button" class="link-btn" id="edit-measure">Edit</button><button type="button" class="link-btn danger" id="delete-measure">Delete</button></span></div>
     <dl>${entries.map(([k, v]) => `<div><dt>${LABELS[k]}</dt><dd>${esc(v)} cm</dd></div>`).join('')}</dl>`;
   box.hidden = false;
   $('#edit-measure').onclick = openMeasure;
+  $('#delete-measure').onclick = deleteMeasurements;
+}
+
+// Forget the saved measurements (this device only); the shopper can add new ones or pick a standard size.
+function deleteMeasurements() {
+  if (!confirm('Delete your saved measurements from this device?')) return;
+  try { localStorage.removeItem(MEAS_KEY); } catch { /* private mode */ }
+  state.custom = null;
+  renderCustom();
+  toast('Measurements deleted');
 }
 
 /* ---------- Measurements dialog ---------- */
