@@ -989,3 +989,20 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 .ac-inline { display: grid; gap: 12px; margin-top: 14px; max-width: 460px; }
 @media (max-width: 560px) { .ac-order { align-items: flex-start; } .ac-o-side { align-self: center; } }
 .ac-form input[readonly] { cursor: text; background: #fff; }
+
+/* ---------- Phone bottom tab bar ---------- */
+.tabbar { display: none; }
+@media (max-width: 900px) {
+  :root { --tabbar-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
+  body { padding-bottom: var(--tabbar-h); }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; height: var(--tabbar-h); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--surface, #fff); border-top: 1px solid rgba(0, 0, 0, .08); box-shadow: 0 -4px 18px rgba(0, 0, 0, .05); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--ink); font-size: 12px; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+  .tabbar a.on span { font-weight: 600; }
+  .tabbar a:active { opacity: .6; }
+  .tabbar svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.5; }
+  .tabbar i { position: relative; display: block; line-height: 0; }
+  .tabbar .cart-count { top: -7px; right: -11px; }
+  .wa-float { bottom: calc(var(--tabbar-h) + 14px); }
+  .toast { bottom: calc(var(--tabbar-h) + 14px); }
+  .tt-bag-pos.floating { bottom: calc(var(--tabbar-h) + 82px); }
+}

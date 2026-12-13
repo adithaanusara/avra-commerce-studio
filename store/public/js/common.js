@@ -27,6 +27,9 @@ export const ICONS = {
   chevron: '<path d="m6 9 6 6 6-6"/>',
   left: '<path d="m15 5-7 7 7 7"/>',
   right: '<path d="m9 5 7 7-7 7"/>',
+  home: '<path d="M4 10.5 12 4l8 6.5"/><path d="M6 9v11h12V9"/><path d="M10 20v-6h4v6"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
+  account: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="10" r="3"/><path d="M6.5 18.2c1.3-2 3.2-3 5.5-3s4.2 1 5.5 3"/>',
 };
 export const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
 const SOCIAL = {
@@ -353,6 +356,7 @@ async function renderLayout() {
       </div>
     </div>`;
   const isActive = (h) => (here === h ? 'active' : '');
+  const tabOn = (h) => ((location.pathname === h || (h === "/" && location.pathname === "/index.html")) ? "on" : "");
 
   const header = $('#site-header');
   if (header) {
@@ -419,6 +423,13 @@ async function renderLayout() {
       <div class="ac-head"><h2 id="ac-title">Sign in</h2><button class="icon-btn" data-close aria-label="Close">${icon('close')}</button></div>
       <div class="ac-body">${authForms('d')}</div>
     </aside>
+    <nav class="tabbar" aria-label="Quick links">
+      <a href="/" class="${tabOn("/")}">${icon('home')}<span>Home</span></a>
+      <a href="/shop.html" data-open="search">${icon('search')}<span>Search</span></a>
+      <a href="/shop.html" class="${tabOn("/shop.html")}">${icon('grid')}<span>Collection</span></a>
+      <a href="/account.html" data-open="account" class="${tabOn("/account.html")}">${icon('account')}<span>Account</span></a>
+      <a href="/cart.html" data-open="cart" class="${tabOn("/cart.html")}"><i>${icon('bag')}<b class="cart-count" data-cart-count hidden>0</b></i><span>Cart</span></a>
+    </nav>
     <div class="search-panel" id="search-panel" role="dialog" aria-label="Search">
       <form action="/shop.html" role="search"><input name="q" type="search" placeholder="Search dresses, tops, skirts…" aria-label="Search products" maxlength="80"><button class="btn" type="submit">Search</button><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></form>
     </div>`;
