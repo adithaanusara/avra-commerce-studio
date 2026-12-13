@@ -842,3 +842,31 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 .pdp-info .accordion .content { font-size: 15px; color: #333; }
 .pdp-info .buy-row .btn { white-space: nowrap; }
 @media (max-width: 600px) { .pdp-info .buy-row { flex-direction: column; } .pdp-info .buy-row .btn { width: 100%; } }
+
+/* Product info sizes, a notch smaller (closer to Carnage), smaller again on phones */
+.pdp-info h1 { font-size: clamp(24px, 2.3vw, 34px); }
+.pdp-info .price { font-size: 21px; }
+.pdp-info .price .was { font-size: 14px; }
+.pdp-info .bnpl { font-size: 14px; }
+.pdp-info .sku { font-size: 12px; }
+.pdp-info .opt-label { font-size: 15px; margin: 22px 0 10px; }
+.pdp-info .opt-label b { font-size: 15px; }
+.pdp-info .opt-label .link-btn { font-size: 13px; }
+.pdp-info .size-btn { min-width: 50px; height: 44px; font-size: 14px; padding: 0 12px; }
+.pdp-info .qty { height: 44px; }
+.pdp-info .qty input { font-size: 14px; }
+.pdp-info .buy-row .btn { min-height: 48px; font-size: 13px; }
+.pdp-info .buy-row .btn svg { width: 18px; height: 18px; }
+.pdp-info .wish-actions .link-btn { font-size: 13px; }
+.pdp-info .trust { font-size: 14px; padding: 16px 18px; gap: 10px; }
+.pdp-info .trust svg { width: 20px; height: 20px; }
+.pdp-info .accordion summary { font-size: 15px; padding: 17px 0; }
+.pdp-info .accordion .content { font-size: 14px; }
+@media (max-width: 600px) {
+  .pdp-info h1 { font-size: 22px; }
+  .pdp-info .price { font-size: 19px; }
+  .pdp-info .eyebrow { font-size: 10px; padding: 4px 10px; margin-bottom: 10px; }
+  .pdp-info .size-btn { min-width: 46px; height: 42px; font-size: 13px; }
+  .pdp-info .qty { height: 42px; }
+  .pdp-info .buy-row .btn { min-height: 46px; }
+}
