@@ -877,7 +877,7 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
 @media (max-width: 900px) {
   .hero-overlay .site-header { background: transparent; border-bottom-color: transparent; margin-bottom: -67px; transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease; }
   .hero-overlay.scrolled .site-header { background: #fff; border-bottom-color: var(--line); box-shadow: 0 2px 14px rgba(0, 0, 0, .06); }
-  .hero-overlay .hero.hero-video { aspect-ratio: auto; height: calc(100vh - var(--hero-top, 37px) - var(--hero-peek)); height: calc(100svh - var(--hero-top, 37px) - var(--hero-peek)); min-height: 440px; }
+  .hero-overlay .hero.hero-video { aspect-ratio: auto; height: calc(100vh - var(--hero-top, 37px) - var(--hero-peek) - var(--tabbar-h, 0px)); height: calc(100svh - var(--hero-top, 37px) - var(--hero-peek) - var(--tabbar-h, 0px)); min-height: 440px; }
   /* leave room so the "New arrivals" heading peeks in below the video */
   .hero-overlay { --hero-peek: 72px; }
   .hero-overlay .hero-video video { object-position: 50% 50%; }
