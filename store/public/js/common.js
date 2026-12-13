@@ -340,8 +340,9 @@ async function renderLayout() {
       <a href="/" class="footer-wordmark" aria-label="${esc(cfg.storeName || 'Tuutoo Clothing')} home"><img src="/img/footer-wordmark.webp" alt="${esc(cfg.storeName || 'Tuutoo Clothing')}" width="1503" height="375" loading="lazy" decoding="async"></a>
       <div class="wrap footer-grid">
         <div>
+          <h4>Follow us</h4>
           <p class="footer-tagline">${esc(cfg.tagline || '')}</p>
-          <p>Ready-to-wear and made-to-measure pieces, tailored in Sri Lanka. Try our 3D fitting room to order in your exact size.</p>
+          <p class="footer-about">Ready-to-wear and made-to-measure pieces, tailored in Sri Lanka. Try our 3D fitting room to order in your exact size.</p>
           <div class="socials">${socials}</div>
         </div>
         <div><h4>Shop</h4><ul>
