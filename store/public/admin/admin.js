@@ -621,7 +621,12 @@ async function settings() {
       <div class="card stack"><h2>Announcement bar</h2>
         <p class="hint">The strip that scrolls across the top of every page. Pick its colour, then add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
         <div class="ann-colors" role="radiogroup" aria-label="Bar colour"><span>Colour</span>
-          ${[['black', 'Black'], ['red', 'Red'], ['yellow', 'Yellow'], ['white', 'White']].map(([v, n]) => `<label class="ann-swatch sw-${v}"><input type="radio" name="announcementColor" value="${v}" ${(s.announcementColor || 'black') === v ? 'checked' : ''}><i aria-hidden="true"></i>${n}</label>`).join('')}
+          ${[['black', 'Black'], ['red', 'Red'], ['yellow', 'Yellow'], ['white', 'White'], ['custom', 'Custom']].map(([v, n]) => `<label class="ann-swatch sw-${v}"><input type="radio" name="announcementColor" value="${v}" ${(s.announcementColor || 'black') === v ? 'checked' : ''}><i aria-hidden="true"></i>${n}</label>`).join('')}
+        </div>
+        <div class="ann-custom" id="ann-custom" hidden>
+          <label class="ann-pick">Background<span><input type="color" name="announcementBg" value="${esc(s.announcementBg || '#0b0b0b')}"><code id="ann-bg-hex"></code></span></label>
+          <label class="ann-pick">Text<span><input type="color" name="announcementText" value="${esc(s.announcementText || '#ffffff')}"><code id="ann-fg-hex"></code></span></label>
+          <p class="hint ann-contrast" id="ann-contrast"></p>
         </div>
         <div class="ann-preview" id="ann-preview" aria-hidden="true"></div>
         <div class="ann-list" id="ann-list"></div>
@@ -693,8 +698,21 @@ async function settings() {
     </div>`).join('') || '<p class="hint">No messages — the strip is hidden on the site.</p>';
     annSync();
   };
-  const annColor = () => { const v = $('#sform').querySelector('input[name=announcementColor]:checked')?.value || 'black'; $('#ann-preview').className = `ann-preview pv-${v}`; };
-  $('#sform').querySelectorAll('input[name=announcementColor]').forEach((r) => r.addEventListener('change', annColor));
+  // Contrast check (WCAG) so custom colours stay readable.
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const annColor = () => {
+    const form = $('#sform'), v = form.querySelector('input[name=announcementColor]:checked')?.value || 'black';
+    const pv = $('#ann-preview'); pv.className = `ann-preview pv-${v}`;
+    $('#ann-custom').hidden = v !== 'custom';
+    const bg = form.elements.namedItem('announcementBg').value, fg = form.elements.namedItem('announcementText').value;
+    $('#ann-bg-hex').textContent = bg.toUpperCase(); $('#ann-fg-hex').textContent = fg.toUpperCase();
+    if (v === 'custom') { pv.style.setProperty('--ann-bg', bg); pv.style.setProperty('--ann-fg', fg); }
+    const [a, b2] = [lum(bg), lum(fg)].sort((x, y) => y - x), ratio = (a + 0.05) / (b2 + 0.05);
+    const msg = $('#ann-contrast');
+    msg.textContent = ratio >= 4.5 ? `Easy to read (contrast ${ratio.toFixed(1)} : 1).` : `Hard to read (contrast ${ratio.toFixed(1)} : 1) — pick a lighter or darker text colour.`;
+    msg.classList.toggle('warn', ratio < 4.5);
+  };
+  $('#sform').querySelectorAll('input[name=announcementColor], input[name=announcementBg], input[name=announcementText]').forEach((r) => r.addEventListener('input', annColor));
   $('#ann-list').addEventListener('input', (e) => { const i = e.target.dataset.i; if (i !== undefined) { ann[+i] = e.target.value; annSync(); } });
   $('#ann-list').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;

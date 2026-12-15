@@ -98,7 +98,9 @@ export const DEFAULT_SETTINGS = {
   tagline: 'Women’s fashion · Colombo',
   // Separate multiple scrolling messages with |
   announcement: 'FREE SHIPPING OVER 10000LKR | CUSTOM SIZES WITH OUR 3D FITTING ROOM | ISLANDWIDE DELIVERY | 7-DAY EASY EXCHANGE | PAY IN 3 INSTALMENTS WITH KOKO',
-  announcementColor: 'black', // black | red | yellow | white
+  announcementColor: 'black', // black | red | yellow | white | custom
+  announcementBg: '#0b0b0b',   // custom colours (used when announcementColor is 'custom')
+  announcementText: '#ffffff',
   shippingFee: 400,          // LKR
   freeShippingOver: 10000,   // LKR, 0 disables
   ownerWhatsapp: '94716555950', // business WhatsApp: order PDFs go here and the chat button opens it

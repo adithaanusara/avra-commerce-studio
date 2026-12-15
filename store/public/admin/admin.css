@@ -234,3 +234,12 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 .ann-preview.pv-red { background: #d12f2f; } .ann-preview.pv-red i { color: #ffd84d; }
 .ann-preview.pv-yellow { background: #ffcc2c; color: #0b0b0b; } .ann-preview.pv-yellow i { color: #0b0b0b; }
 .ann-preview.pv-white { background: #fff; color: #0b0b0b; border: 1px solid var(--line); } .ann-preview.pv-white i { color: #d12f2f; }
+.sw-custom i { background: conic-gradient(#d12f2f, #ffcc2c, #2fa36b, #2f6fd1, #a63fd1, #d12f2f); }
+.ann-custom { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: 10px; background: #fbfbf9; }
+.ann-pick > span { display: flex; align-items: center; gap: 8px; }
+.ann-pick input[type=color] { width: 44px; height: 36px; padding: 3px; border-radius: 8px; cursor: pointer; background: #fff; }
+.ann-pick code { font: 500 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); }
+.ann-contrast { flex-basis: 100%; margin: 0; color: var(--ok); }
+.ann-contrast.warn { color: var(--bad); }
+.ann-preview.pv-custom { background: var(--ann-bg, #0b0b0b); color: var(--ann-fg, #fff); }
+.ann-preview.pv-custom i { color: currentColor; opacity: .75; }

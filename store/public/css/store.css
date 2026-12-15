@@ -49,6 +49,8 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .announce.announce-yellow .announce-group i { color: #0b0b0b; }
 .announce.announce-white { background: #fff; color: #0b0b0b; border-bottom: 1px solid #e6e6e6; }
 .announce.announce-white .announce-group i { color: var(--sale); }
+.announce.announce-custom { background: var(--ann-bg, #0b0b0b); color: var(--ann-fg, #fff); }
+.announce.announce-custom .announce-group i { color: currentColor; opacity: .75; }
 /* left → right: start shifted left by half the track (2 of 4 copies), slide to 0 */
 @keyframes announce-ltr { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) {

@@ -395,8 +395,12 @@ router.put('/settings', (req, res) => {
   if ('businessReg' in b) patch.businessReg = str(b.businessReg, { max: 40, name: 'Business registration number' });
   if ('announcement' in b) patch.announcement = str(b.announcement, { max: 600, name: 'Announcement' });
   if ('announcementColor' in b) {
-    if (!['black', 'red', 'yellow', 'white'].includes(b.announcementColor)) throw bad('Choose black, red, yellow or white for the announcement bar.');
+    if (!['black', 'red', 'yellow', 'white', 'custom'].includes(b.announcementColor)) throw bad('Choose a colour for the announcement bar.');
     patch.announcementColor = b.announcementColor;
+  }
+  for (const k of ['announcementBg', 'announcementText']) if (k in b) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(b[k]))) throw bad('Custom colours must look like #1a2b3c.');
+    patch[k] = String(b[k]).toLowerCase();
   }
   for (const k of ['facebook', 'instagram', 'tiktok']) if (k in b) {
     const v = str(b[k], { max: 300, name: k });

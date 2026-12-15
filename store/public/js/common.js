@@ -219,7 +219,7 @@ function announceBar(text, color) {
   const msgs = String(text || '').split('|').map((m) => m.trim()).filter(Boolean);
   if (!msgs.length) return '';
   const group = `<span class="announce-group">${msgs.map((m) => `<span>${esc(m)}</span><i aria-hidden="true">✦</i>`).join('')}</span>`;
-  const theme = ['red', 'yellow', 'white'].includes(color) ? ` announce-${color}` : '';
+  const theme = ['red', 'yellow', 'white', 'custom'].includes(color) ? ` announce-${color}` : '';
   return `<div class="announce${theme}" role="region" aria-label="Store announcements">
     <span class="sr-only">${esc(msgs.join('. '))}</span>
     <div class="announce-track" aria-hidden="true">${group.repeat(4)}</div>
@@ -450,6 +450,11 @@ async function renderLayout() {
     ${cfg.whatsapp ? `<a class="wa-float" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">${SOCIAL.whatsapp}</a>` : ''}`;
   }
 
+  // Custom announcement colours (Admin → Settings). Set through the CSSOM, which the CSP allows.
+  const ann = $('.announce-custom');
+  if (ann && /^#[0-9a-f]{6}$/i.test(cfg.announcementBg || '') && /^#[0-9a-f]{6}$/i.test(cfg.announcementText || '')) {
+    ann.style.setProperty('--ann-bg', cfg.announcementBg); ann.style.setProperty('--ann-fg', cfg.announcementText);
+  }
   wireDrawers();
   renderCartCount();
   return cfg;
