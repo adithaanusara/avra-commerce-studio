@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=ff0f112d">
+<link rel="stylesheet" href="/css/store.css?v=23c700b9">
 </head>
 <body>
 <div id="site-header"></div>
@@ -36,6 +36,8 @@
 <dialog class="modal" id="size-chart">
   <div class="modal-head"><h2>Size chart</h2><button class="icon-btn" data-close-dialog aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="modal-body">
+    <div id="own-chart" hidden></div>
+    <div id="std-chart">
     <p class="hint">Body measurements in inches (cm in brackets). Between sizes? Choose <strong>Custom size</strong> and we’ll tailor it.</p>
     <table class="chart">
       <thead><tr><th>Size</th><th>UK</th><th>Bust</th><th>Waist</th><th>Hips</th></tr></thead>
@@ -49,6 +51,7 @@
         <tr><td>XXXL</td><td>18</td><td>44 (112)</td><td>38 (97)</td><td>47 (119)</td></tr>
       </tbody>
     </table>
+    </div>
   </div>
 </dialog>
 
@@ -76,6 +79,6 @@
 </dialog>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/product.js?v=cbdeaa84"></script>
+<script type="module" src="/js/product.js?v=0e4567c2"></script>
 </body>
 </html>

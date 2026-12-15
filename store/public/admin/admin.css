@@ -243,3 +243,11 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 .ann-contrast.warn { color: var(--bad); }
 .ann-preview.pv-custom { background: var(--ann-bg, #0b0b0b); color: var(--ann-fg, #fff); }
 .ann-preview.pv-custom i { color: currentColor; opacity: .75; }
+
+/* Per-product size guide image */
+.sg-box { display: grid; gap: 10px; }
+.sg-prev { position: relative; display: block; border: 1px solid var(--line, #ddd); border-radius: 8px; overflow: hidden; background: #fafafa; }
+.sg-prev img { display: block; width: 100%; max-height: 320px; object-fit: contain; }
+.sg-prev .tag { position: absolute; bottom: 8px; left: 8px; background: var(--ok, #1a7f45); color: #fff; font-size: 11px; padding: 2px 8px; border-radius: 4px; }
+#sg-rm { color: var(--bad, #c62828); }
+.sg-empty { margin: 0; padding: 18px; border: 1px dashed var(--line, #ddd); border-radius: 8px; color: #777; font-size: 13px; text-align: center; }

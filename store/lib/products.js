@@ -4,7 +4,7 @@ import { json } from './util.js';
 // 3D fitting-room extras: back photo, template style, and garment-only cut-outs made in the admin.
 {
   const have = new Set(db.prepare('PRAGMA table_info(products)').all().map((c) => c.name));
-  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT']]) {
+  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT'], ['size_guide', 'TEXT']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE products ADD COLUMN ${col} ${type}`);
   }
 }
@@ -40,6 +40,7 @@ export function publicProduct(p) {
     tryOnBack: p.try_on_back || null,
     tryOnCut: cutInfo(p.try_on_cut), tryOnBackCut: cutInfo(p.try_on_back_cut),
     garmentStyle: p.garment_style || null,
+    sizeGuide: cutInfo(p.size_guide),
     garmentType: p.garment_type, garmentLength: p.garment_length, sleeveLength: p.sleeve_length,
     customizable: !!p.customizable, featured: !!p.featured, createdAt: p.created_at,
   };

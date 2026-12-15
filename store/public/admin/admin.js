@@ -254,6 +254,11 @@ async function productForm(idArg) {
         <div class="tryon-cuts" id="tryon-cuts"></div>
         <p class="hint">Mark a clear <b>front</b> photo with <b>3D</b> and, if the back has a design, a <b>back</b> photo with <b>Back</b>. When you save, the garment is cut out of those photos automatically (tops only for shirts, the whole frock for dresses), so the 3D fitting room shows its real colours and prints.</p>
       </div>
+      <div class="card stack"><h2>Size guide image</h2>
+        <p class="hint">A measurement chart for <b>this design only</b> (photo or image of its sizes). Shoppers see it when they tap <b>Size guide</b> on the product page. No image? The standard size chart is shown. JPG, PNG or WebP, at least 300px wide, up to 10 MB.</p>
+        <div class="sg-box" id="sg-box"></div>
+        <input type="file" id="sg-file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
       <div class="card stack"><h2>Visibility</h2>
         <label class="check"><input type="checkbox" name="active" ${p ? (p.active ? 'checked' : '') : 'checked'}> Visible in store</label>
         <label class="check"><input type="checkbox" name="featured" ${p?.featured ? 'checked' : ''}> Featured (shown first)</label>
@@ -355,6 +360,25 @@ async function productForm(idArg) {
     };
   };
   showCuts(p);
+  // Size guide image: chosen here, uploaded (or removed) right after the product is saved.
+  let sgFile = null, sgUrl = null, sgRemove = false;
+  const renderSg = () => {
+    const src = sgUrl || (!sgRemove && p?.sizeGuide?.src) || '';
+    $('#sg-box').innerHTML = (src ? `<a class="sg-prev" href="${esc(src)}" target="_blank" rel="noopener"><img src="${esc(src)}" alt="Size guide">${sgFile ? '<span class="tag new">New · save to upload</span>' : ''}</a>` : '<p class="sg-empty">No size guide image. The standard chart is shown.</p>')
+      + `<div class="tools"><button type="button" class="btn small outline" id="sg-pick">${src ? 'Change image' : 'Upload image'}</button>${src ? '<button type="button" class="btn small outline" id="sg-rm">Remove</button>' : ''}</div>`;
+    $('#sg-pick').onclick = () => $('#sg-file').click();
+    const rm = $('#sg-rm');
+    if (rm) rm.onclick = () => { if (sgUrl) URL.revokeObjectURL(sgUrl); sgFile = sgUrl = null; sgRemove = !!p?.sizeGuide; renderSg(); };
+  };
+  $('#sg-file').addEventListener('change', (ev) => {
+    const file = ev.target.files[0]; ev.target.value = '';
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Use a JPG, PNG or WebP image', true); return; }
+    if (file.size > 10 * 1024 * 1024) { toast('Image is over 10 MB', true); return; }
+    if (sgUrl) URL.revokeObjectURL(sgUrl);
+    sgFile = file; sgUrl = URL.createObjectURL(file); sgRemove = false; renderSg();
+  });
+  renderSg();
   $('#add-group').addEventListener('click', () => {
     groups.push({ color: '', items: [] }); renderGroups();
     $(`[data-name="${groups.length - 1}"]`)?.focus();
@@ -396,6 +420,12 @@ async function productForm(idArg) {
     try {
       let saved = await api(isNew ? '/products' : `/products/${p.id}`, { method: isNew ? 'POST' : 'PUT', form: fd });
       uploads.forEach((im) => URL.revokeObjectURL(im.url));
+      if (sgFile) {
+        btn.textContent = 'Uploading size guide…';
+        const sf = new FormData(); sf.append('image', sgFile, sgFile.name);
+        try { saved = await api(`/products/${saved.id}/size-guide`, { method: 'POST', form: sf }); URL.revokeObjectURL(sgUrl); }
+        catch (e3) { toast(`Size guide: ${e3.message}`, true); }
+      } else if (sgRemove) saved = await api(`/products/${saved.id}/size-guide`, { method: 'DELETE' });
       toast('Saved');
       saved = await makeTryOnCuts(saved, (msg) => { btn.textContent = msg; }) || saved;
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));

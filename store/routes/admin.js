@@ -251,7 +251,7 @@ router.delete('/products/:id', (req, res) => {
   const p = getProductById(int(req.params.id, { min: 1 }));
   if (!p) throw new HttpError(404, 'Product not found.');
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
-  deleteImageFiles(json(p.images, []));
+  deleteImageFiles([...json(p.images, []), ...[p.size_guide, p.try_on_cut, p.try_on_back_cut].map((v) => json(v, null)).filter((v) => v?.src)]);
   res.json({ ok: true });
 });
 
@@ -520,6 +520,27 @@ router.post('/products/:id/tryon-cut/:side', upload.single('image'), async (req,
   if (old?.src) deleteImageFiles([{ src: old.src }]);
   db.prepare(`UPDATE products SET ${col} = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(im), id);
   res.json(adminProduct(getProductById(id)));
+});
+
+// Size guide image for one product (a measurement chart photo), shown in the product page's Size guide.
+router.post('/products/:id/size-guide', upload.single('image'), async (req, res) => {
+  const p = getProductById(int(req.params.id, { min: 1, name: 'Product' }));
+  if (!p) throw new HttpError(404, 'Product not found.');
+  if (!req.file) throw bad('Choose the size guide image.');
+  const im = await saveBannerImage(req.file.buffer, { maxWidth: 1600, minWidth: 300 });
+  const old = json(p.size_guide, null);
+  if (old?.src) deleteImageFiles([{ src: old.src }]);
+  db.prepare(`UPDATE products SET size_guide = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(im), p.id);
+  res.json(adminProduct(getProductById(p.id)));
+});
+
+router.delete('/products/:id/size-guide', (req, res) => {
+  const p = getProductById(int(req.params.id, { min: 1, name: 'Product' }));
+  if (!p) throw new HttpError(404, 'Product not found.');
+  const old = json(p.size_guide, null);
+  if (old?.src) deleteImageFiles([{ src: old.src }]);
+  db.prepare(`UPDATE products SET size_guide = NULL, updated_at = datetime('now') WHERE id = ?`).run(p.id);
+  res.json(adminProduct(getProductById(p.id)));
 });
 
 // Garment cut-out (transparent PNG/WebP of just the clothes) for one product.

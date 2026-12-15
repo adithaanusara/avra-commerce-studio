@@ -250,6 +250,15 @@ for (const d of $$('dialog')) {
   d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
   for (const b of $$('[data-close-dialog]', d)) b.addEventListener('click', () => d.close());
 }
+// This design's own size guide image (uploaded in the admin) replaces the standard chart.
+if (p.sizeGuide?.src) {
+  const own = $('#own-chart'), g = p.sizeGuide;
+  own.innerHTML = `<p class="hint">Measurements for this design.${p.customizable ? ' Between sizes? Choose <strong>Custom size</strong> and we’ll tailor it.' : ''}</p>
+    <a class="own-chart-img" href="${esc(g.src)}" target="_blank" rel="noopener" aria-label="Open the size guide full size"><img src="${esc(g.src)}" alt="Size guide for ${esc(p.name)}" width="${+g.width || ''}" height="${+g.height || ''}" loading="lazy" decoding="async"></a>
+    <p class="own-chart-tip">Tap the image to zoom.</p>`;
+  own.hidden = false;
+  $('#std-chart').hidden = true;
+}
 $('#open-chart').addEventListener('click', () => $('#size-chart').showModal());
 
 /* ---------- Quantity + add to cart ---------- */

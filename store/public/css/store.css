@@ -1020,3 +1020,9 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1 { font-fami
   .toast { bottom: calc(var(--tabbar-h) + 14px); }
   .tt-bag-pos.floating { bottom: calc(var(--tabbar-h) + 82px); }
 }
+
+/* Per-product size guide image in the Size chart dialog */
+#size-chart:has(#own-chart:not([hidden])) { width: min(760px, calc(100vw - 32px)); }
+.own-chart-img { display: block; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: #fff; cursor: zoom-in; }
+.own-chart-img img { display: block; width: 100%; height: auto; }
+.own-chart-tip { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
