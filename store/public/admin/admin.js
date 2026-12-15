@@ -617,7 +617,14 @@ async function settings() {
   view.innerHTML = `<h1>Settings</h1>
   <form id="sform" class="form-grid">
     <div>
-      <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}${f('announcement', 'Announcement bar messages', 'text', 'Scrolls left to right. Separate messages with | (e.g. FREE SHIPPING OVER 10000LKR | NEW ARRIVALS EVERY WEEK)')}</div>
+      <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}</div>
+      <div class="card stack"><h2>Announcement bar</h2>
+        <p class="hint">The black strip that scrolls across the top of every page. Add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
+        <div class="ann-preview" id="ann-preview" aria-hidden="true"></div>
+        <div class="ann-list" id="ann-list"></div>
+        <input type="hidden" name="announcement" id="ann-value">
+        <button type="button" class="btn outline small ann-add" id="ann-add">+ Add message</button>
+      </div>
       <div class="card stack"><h2>Orders &amp; WhatsApp</h2>
         ${f('ownerWhatsapp', 'Owner WhatsApp number (receives order PDFs)', 'tel', 'Sri Lankan mobile, e.g. 0771234567. Also shown as the chat button on the site.')}
         <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
@@ -664,8 +671,44 @@ async function settings() {
       </div>
     </div>
   </form>`;
+  // Announcement bar editor: one row per message (stored as "A | B | C").
+  const ANN_MAX = 8;
+  const ann = String(s.announcement || '').split('|').map((m) => m.trim()).filter(Boolean);
+  const annSync = () => {
+    const clean = ann.map((m) => m.replace(/\|/g, '/').replace(/\s+/g, ' ').trim()).filter(Boolean);
+    $('#ann-value').value = clean.join(' | ');
+    $('#ann-preview').innerHTML = clean.length ? clean.map((m) => `<span>${esc(m)}</span>`).join('<i>✦</i>') : '<em>Hidden — no messages</em>';
+    $('#ann-add').disabled = ann.length >= ANN_MAX;
+  };
+  const annRender = () => {
+    $('#ann-list').innerHTML = ann.map((m, i) => `<div class="ann-row">
+      <span class="ann-n">${i + 1}</span>
+      <input data-i="${i}" value="${esc(m)}" maxlength="70" placeholder="e.g. NEW ARRIVALS EVERY FRIDAY" aria-label="Message ${i + 1}">
+      <button type="button" class="icon-b" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up" title="Move up">↑</button>
+      <button type="button" class="icon-b" data-down="${i}" ${i === ann.length - 1 ? 'disabled' : ''} aria-label="Move down" title="Move down">↓</button>
+      <button type="button" class="icon-b del" data-del="${i}" aria-label="Delete message ${i + 1}" title="Delete">✕</button>
+    </div>`).join('') || '<p class="hint">No messages — the strip is hidden on the site.</p>';
+    annSync();
+  };
+  $('#ann-list').addEventListener('input', (e) => { const i = e.target.dataset.i; if (i !== undefined) { ann[+i] = e.target.value; annSync(); } });
+  $('#ann-list').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const swap = (a, c) => { [ann[a], ann[c]] = [ann[c], ann[a]]; };
+    if (b.dataset.up) swap(+b.dataset.up, +b.dataset.up - 1);
+    else if (b.dataset.down) swap(+b.dataset.down, +b.dataset.down + 1);
+    else if (b.dataset.del) ann.splice(+b.dataset.del, 1);
+    annRender();
+  });
+  $('#ann-add').addEventListener('click', () => {
+    if (ann.length >= ANN_MAX) return;
+    ann.push(''); annRender();
+    const inputs = $('#ann-list').querySelectorAll('input'); inputs[inputs.length - 1]?.focus();
+  });
+  annRender();
+
   $('#sform').addEventListener('submit', async (e) => {
     e.preventDefault();
+    annSync();
     const body = Object.fromEntries(new FormData(e.target));
     try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
   });
