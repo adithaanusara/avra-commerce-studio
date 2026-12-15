@@ -222,3 +222,15 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 .icon-b:disabled { opacity: .35; cursor: default; }
 .icon-b.del:hover { border-color: var(--bad); color: var(--bad); background: #fdf2f1; }
 .ann-add { justify-self: start; }
+.ann-colors { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ann-colors > span { font-size: 12px; font-weight: 500; color: var(--ink-2); margin-right: 4px; }
+.ann-swatch { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; padding: 6px 12px 6px 7px; border: 1.5px solid #dcdbd6; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--ink); background: #fff; transition: border-color .15s, box-shadow .15s; }
+.ann-swatch input { position: absolute; opacity: 0; pointer-events: none; }
+.ann-swatch i { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .15); }
+.sw-black i { background: #0b0b0b; } .sw-red i { background: #d12f2f; } .sw-yellow i { background: #ffcc2c; } .sw-white i { background: #fff; }
+.ann-swatch:hover { border-color: #b5b4ae; }
+.ann-swatch:has(input:checked) { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+.ann-swatch:has(input:focus-visible) { box-shadow: 0 0 0 3px rgba(255, 204, 44, .6); }
+.ann-preview.pv-red { background: #d12f2f; } .ann-preview.pv-red i { color: #ffd84d; }
+.ann-preview.pv-yellow { background: #ffcc2c; color: #0b0b0b; } .ann-preview.pv-yellow i { color: #0b0b0b; }
+.ann-preview.pv-white { background: #fff; color: #0b0b0b; border: 1px solid var(--line); } .ann-preview.pv-white i { color: #d12f2f; }

@@ -215,11 +215,12 @@ export function skeletonCards(n = 8) {
 
 /* ---------------- Announcement marquee ---------------- */
 // Messages scroll left → right. The track holds the list twice so the loop is seamless.
-function announceBar(text) {
+function announceBar(text, color) {
   const msgs = String(text || '').split('|').map((m) => m.trim()).filter(Boolean);
   if (!msgs.length) return '';
   const group = `<span class="announce-group">${msgs.map((m) => `<span>${esc(m)}</span><i aria-hidden="true">✦</i>`).join('')}</span>`;
-  return `<div class="announce" role="region" aria-label="Store announcements">
+  const theme = ['red', 'yellow', 'white'].includes(color) ? ` announce-${color}` : '';
+  return `<div class="announce${theme}" role="region" aria-label="Store announcements">
     <span class="sr-only">${esc(msgs.join('. '))}</span>
     <div class="announce-track" aria-hidden="true">${group.repeat(4)}</div>
   </div>`;
@@ -333,7 +334,7 @@ async function renderLayout() {
   const header = $('#site-header');
   if (header) {
     header.outerHTML = `
-    ${announceBar(cfg.announcement)}
+    ${announceBar(cfg.announcement, cfg.announcementColor)}
     <header class="site-header">
       <div class="wrap header-row">
         <div class="header-left">

@@ -42,6 +42,13 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .announce-group { display: inline-flex; align-items: center; }
 .announce-group span { padding: 0 24px; }
 .announce-group i { font-style: normal; color: var(--brand); font-size: 9px; }
+/* Announcement bar colours (Admin → Settings) */
+.announce.announce-red { background: var(--sale); color: #fff; }
+.announce.announce-red .announce-group i { color: #ffd84d; }
+.announce.announce-yellow { background: #ffcc2c; color: #0b0b0b; }
+.announce.announce-yellow .announce-group i { color: #0b0b0b; }
+.announce.announce-white { background: #fff; color: #0b0b0b; border-bottom: 1px solid #e6e6e6; }
+.announce.announce-white .announce-group i { color: var(--sale); }
 /* left → right: start shifted left by half the track (2 of 4 copies), slide to 0 */
 @keyframes announce-ltr { from { transform: translateX(-50%); } to { transform: translateX(0); } }
 @media (prefers-reduced-motion: reduce) {

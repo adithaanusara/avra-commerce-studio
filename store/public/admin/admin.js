@@ -619,7 +619,10 @@ async function settings() {
     <div>
       <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}</div>
       <div class="card stack"><h2>Announcement bar</h2>
-        <p class="hint">The black strip that scrolls across the top of every page. Add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
+        <p class="hint">The strip that scrolls across the top of every page. Pick its colour, then add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
+        <div class="ann-colors" role="radiogroup" aria-label="Bar colour"><span>Colour</span>
+          ${[['black', 'Black'], ['red', 'Red'], ['yellow', 'Yellow'], ['white', 'White']].map(([v, n]) => `<label class="ann-swatch sw-${v}"><input type="radio" name="announcementColor" value="${v}" ${(s.announcementColor || 'black') === v ? 'checked' : ''}><i aria-hidden="true"></i>${n}</label>`).join('')}
+        </div>
         <div class="ann-preview" id="ann-preview" aria-hidden="true"></div>
         <div class="ann-list" id="ann-list"></div>
         <input type="hidden" name="announcement" id="ann-value">
@@ -690,6 +693,8 @@ async function settings() {
     </div>`).join('') || '<p class="hint">No messages — the strip is hidden on the site.</p>';
     annSync();
   };
+  const annColor = () => { const v = $('#sform').querySelector('input[name=announcementColor]:checked')?.value || 'black'; $('#ann-preview').className = `ann-preview pv-${v}`; };
+  $('#sform').querySelectorAll('input[name=announcementColor]').forEach((r) => r.addEventListener('change', annColor));
   $('#ann-list').addEventListener('input', (e) => { const i = e.target.dataset.i; if (i !== undefined) { ann[+i] = e.target.value; annSync(); } });
   $('#ann-list').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
@@ -704,7 +709,7 @@ async function settings() {
     ann.push(''); annRender();
     const inputs = $('#ann-list').querySelectorAll('input'); inputs[inputs.length - 1]?.focus();
   });
-  annRender();
+  annRender(); annColor();
 
   $('#sform').addEventListener('submit', async (e) => {
     e.preventDefault();

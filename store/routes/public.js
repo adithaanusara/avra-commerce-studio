@@ -28,7 +28,7 @@ router.get('/config', (req, res) => {
   const s = getSettings();
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
-    storeName: s.storeName, tagline: s.tagline, announcement: s.announcement,
+    storeName: s.storeName, tagline: s.tagline, announcement: s.announcement, announcementColor: s.announcementColor || 'black',
     shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, exchangeDays: s.exchangeDays,
     contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address, legalName: s.legalName || '', businessReg: s.businessReg || '',
     whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',

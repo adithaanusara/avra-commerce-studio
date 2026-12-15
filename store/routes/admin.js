@@ -394,6 +394,10 @@ router.put('/settings', (req, res) => {
   for (const k of ['storeName', 'tagline', 'contactEmail', 'address', 'legalName']) if (k in b) patch[k] = str(b[k], { max: 200, name: k });
   if ('businessReg' in b) patch.businessReg = str(b.businessReg, { max: 40, name: 'Business registration number' });
   if ('announcement' in b) patch.announcement = str(b.announcement, { max: 600, name: 'Announcement' });
+  if ('announcementColor' in b) {
+    if (!['black', 'red', 'yellow', 'white'].includes(b.announcementColor)) throw bad('Choose black, red, yellow or white for the announcement bar.');
+    patch.announcementColor = b.announcementColor;
+  }
   for (const k of ['facebook', 'instagram', 'tiktok']) if (k in b) {
     const v = str(b[k], { max: 300, name: k });
     if (v && !/^https:\/\//.test(v)) throw bad(`${k} link must start with https://`);
