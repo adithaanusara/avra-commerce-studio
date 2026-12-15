@@ -32,6 +32,17 @@ export const config = {
   studioDir: path.resolve(ROOT, env.STUDIO_DIR || '../dist'),
   trustProxy: env.TRUST_PROXY || (production ? '1' : ''),
 
+  // Outgoing email (admin confirmation codes). Any SMTP works, e.g. Gmail with an App Password:
+  // SMTP_HOST=smtp.gmail.com SMTP_PORT=465 SMTP_USER=you@gmail.com SMTP_PASS=<16-char app password>
+  mail: {
+    enabled: Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS),
+    host: env.SMTP_HOST || '', port: Number(env.SMTP_PORT || 465),
+    user: env.SMTP_USER || '', pass: env.SMTP_PASS || '',
+    from: env.MAIL_FROM || (env.SMTP_USER ? `TUUTOO Clothing <${env.SMTP_USER}>` : ''),
+    // Local testing only: print emails to the server log instead of sending them.
+    devLog: !production && env.MAIL_DEV_LOG === '1',
+  },
+
   payhere: {
     enabled: Boolean(env.PAYHERE_MERCHANT_ID && env.PAYHERE_MERCHANT_SECRET),
     merchantId: env.PAYHERE_MERCHANT_ID || '',

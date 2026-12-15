@@ -63,6 +63,7 @@ async function route() {
     else if (page === 'categories') await categories();
     else if (page === 'customers') await customersView();
     else if (page === 'settings') await settings();
+    else if (page === 'account') await accountView();
     else await dashboard();
   } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -787,10 +788,9 @@ async function settings() {
         <label>Link<input id="hero-link" placeholder="/shop.html?category=dresses" maxlength="200"></label>
         <button type="button" class="btn outline" id="hero-add">Add banner</button>
       </div>
-      <div class="card stack"><h2>Change password</h2>
-        <label>Current password<input type="password" id="pw-cur" autocomplete="current-password"></label>
-        <label>New password (12+ chars, letters &amp; numbers)<input type="password" id="pw-new" autocomplete="new-password"></label>
-        <button type="button" class="btn outline" id="pw-save">Change password</button>
+      <div class="card stack"><h2>Username &amp; password</h2>
+        <p class="hint">Change your sign-in username, password or email on the Account page.</p>
+        <div><a class="btn outline" href="#/account">Open Account &amp; security</a></div>
       </div>
     </div>
   </form>`;
@@ -872,10 +872,83 @@ async function settings() {
   });
   wireLooks(s);
   $$('[data-hero-del]').forEach((b) => b.addEventListener('click', async () => { try { await api(`/settings/hero/${b.dataset.heroDel}`, { method: 'DELETE' }); settings(); } catch (err) { toast(err.message, true); } }));
-  $('#pw-save').addEventListener('click', async () => {
-    try { await api('/password', { method: 'POST', body: { current: $('#pw-cur').value, next: $('#pw-new').value } }); toast('Password changed. Please sign in again.'); showLogin(); }
-    catch (err) { toast(err.message, true); }
-  });
+}
+
+/* ---------------- Account & security ---------------- */
+async function accountView() {
+  let acc = await api('/account');
+  const KIND = { username: 'username', password: 'password', email: 'email' };
+  const render = () => {
+    const viaEmail = acc.mailReady && acc.email;
+    view.innerHTML = `<div class="head"><div><h1>Account &amp; security</h1><p class="sub">Signed in as <b>${esc(acc.username)}</b>.</p></div></div>
+    ${!acc.mailReady ? `<div class="note warn">Email sending isn’t set up on the server yet, so changes below are confirmed with your current password only. Once email (SMTP) is added, you can add an email here and every change will need a code sent to it.</div>`
+      : !acc.email ? `<div class="note">Add your email below. After that, changing the username or password will need a 6-digit code sent to that email, so nobody can take over the account with the password alone.</div>` : ''}
+    <div id="code-step"></div>
+    <div class="acct-grid">
+      <form class="card stack" data-kind="email" novalidate><h2>Email</h2>
+        <p class="hint">${acc.email ? `Codes and alerts go to <b>${esc(acc.email)}</b>.` : 'No email yet.'} ${acc.mailReady ? 'A new email is confirmed with a code sent to it.' : ''}</p>
+        <label>${acc.email ? 'New email' : 'Email'}<input name="value" type="email" maxlength="120" autocomplete="email" required ${acc.mailReady ? '' : 'disabled'}></label>
+        <label>Current password<input name="current" type="password" autocomplete="current-password" required ${acc.mailReady ? '' : 'disabled'}></label>
+        <div><button class="btn" ${acc.mailReady ? '' : 'disabled'}>${acc.email ? 'Change email' : 'Add email'}</button></div>
+      </form>
+      <form class="card stack" data-kind="username" novalidate><h2>Username</h2>
+        <p class="hint">Used to sign in. 3–40 characters: letters, numbers, dot, dash or underscore.</p>
+        <label>New username<input name="value" maxlength="40" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${esc(acc.username)}"></label>
+        <label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
+        <div><button class="btn">Change username</button></div>
+      </form>
+      <form class="card stack" data-kind="password" novalidate><h2>Password</h2>
+        <p class="hint">At least 12 characters with letters and numbers. You’ll be signed out everywhere after the change.</p>
+        <label>Current password<input name="current" type="password" autocomplete="current-password" required></label>
+        <label>New password<input name="value" type="password" autocomplete="new-password" minlength="12" required></label>
+        <label>Type the new password again<input name="again" type="password" autocomplete="new-password" required></label>
+        <div><button class="btn">Change password</button></div>
+      </form>
+    </div>
+    <p class="hint acct-foot">${viaEmail ? `Changes are confirmed with a code sent to ${esc(acc.email)}.` : ''}</p>`;
+    if (acc.pending) showCode(acc.pending);
+    $$('form[data-kind]').forEach((f) => f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const kind = f.dataset.kind, btn = $('button', f);
+      if (!f.current.value) return toast('Enter your current password.', true);
+      if (!f.value.value.trim()) return toast(`Enter the new ${KIND[kind]}.`, true);
+      if (kind === 'password' && f.value.value !== f.again.value) return toast('The two new passwords don’t match.', true);
+      btn.disabled = true; const label = btn.textContent; btn.textContent = 'Please wait…';
+      try {
+        const r = await api('/account/change', { method: 'POST', body: { kind, current: f.current.value, value: f.value.value } });
+        f.current.value = '';
+        if (r.needCode) { acc = r.account; showCode({ kind, sentTo: r.sentTo }); }
+        else finished(r);
+      } catch (err) { toast(err.message, true); }
+      btn.disabled = false; btn.textContent = label;
+    }));
+  };
+  function showCode(p) {
+    const box = $('#code-step');
+    box.innerHTML = `<form class="card code-card" id="code-form" novalidate>
+      <h2>Check your email</h2>
+      <p>We sent a 6-digit code to <b>${esc(p.sentTo)}</b> to confirm your new ${KIND[p.kind]}. It works for 10 minutes. Not there? Check Spam.</p>
+      <div class="code-row"><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" aria-label="6-digit code" required>
+        <button class="btn">Confirm</button><button type="button" class="btn outline" id="code-cancel">Cancel</button></div>
+    </form>`;
+    const f = $('#code-form');
+    f.code.focus();
+    box.scrollIntoView({ block: 'nearest' });
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try { finished(await api('/account/confirm', { method: 'POST', body: { code: f.code.value } })); }
+      catch (err) { toast(err.message, true); if (/expired|Start the change again/i.test(err.message)) { acc = await api('/account'); render(); } }
+    });
+    $('#code-cancel').onclick = async () => { acc = await api('/account/cancel', { method: 'POST' }); render(); };
+  }
+  function finished(r) {
+    if (r.signedOut) { toast('Password changed. Please sign in with the new password.'); csrf = ''; showLogin(); return; }
+    acc = r.account;
+    toast(r.kind === 'email' ? 'Email saved' : 'Username changed. Use it next time you sign in.');
+    $('#who').textContent = acc.username; const av = $('.avatar'); if (av) av.textContent = acc.username.charAt(0);
+    render();
+  }
+  render();
 }
 
 /* ---------------- Boot ---------------- */

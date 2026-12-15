@@ -2,7 +2,8 @@ import { Router } from 'express';
 import multer from 'multer';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
-import { login, setSessionCookie, clearSession, requireAdmin, verifyPassword, hashPassword, validatePasswordStrength } from '../lib/auth.js';
+import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
+import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { listProducts, getProductById, publicProduct, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
@@ -37,16 +38,24 @@ router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }
 router.post('/logout', (req, res) => { clearSession(req, res); res.json({ ok: true }); });
 router.get('/me', (req, res) => res.json({ username: req.admin.username, csrf: req.admin.csrf }));
 
-router.post('/password', (req, res) => {
-  const a = db.prepare('SELECT * FROM admins WHERE id = ?').get(req.admin.id);
-  if (!verifyPassword(String(req.body?.current || ''), a.password_hash)) throw bad('Current password is incorrect.');
-  const err = validatePasswordStrength(req.body?.next);
-  if (err) throw bad(err);
-  db.prepare('UPDATE admins SET password_hash = ? WHERE id = ?').run(hashPassword(req.body.next), a.id);
-  db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(a.id);
-  clearSession(req, res);
-  res.json({ ok: true });
+// Account: username / password / email. Changes need the current password, and an emailed code once the account has an email.
+const accountLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `a${req.admin.id}`, message: { error: 'Too many tries. Wait 15 minutes and try again.' } });
+const afterChange = (req, res, kind) => {
+  if (kind === 'password') {
+    // Sign out everywhere, including this browser.
+    db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(req.admin.id);
+    clearSession(req, res);
+  }
+  res.json({ done: true, kind, signedOut: kind === 'password', account: kind === 'password' ? null : accountInfo(req.admin.id) });
+};
+router.get('/account', (req, res) => res.json(accountInfo(req.admin.id)));
+router.post('/account/change', accountLimiter, async (req, res) => {
+  const r = await startChange(req.admin.id, { kind: req.body?.kind, current: req.body?.current, value: req.body?.value });
+  if (r.done) return afterChange(req, res, r.kind);
+  res.json({ ...r, account: accountInfo(req.admin.id) });
 });
+router.post('/account/confirm', accountLimiter, (req, res) => afterChange(req, res, confirmChange(req.admin.id, req.body?.code).kind));
+router.post('/account/cancel', (req, res) => { cancelChange(req.admin.id); res.json(accountInfo(req.admin.id)); });
 
 router.get('/stats', (req, res) => {
   const q = (sql, ...a) => db.prepare(sql).get(...a);
