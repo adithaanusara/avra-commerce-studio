@@ -80,8 +80,93 @@ async function dashboard() {
       <div class="stat"><b>${s.activeProducts} / ${s.products}</b><span>Active products</span></div>
       <div class="stat"><b>${s.lowStock}</b><span>Low stock (≤ 2)</span></div>
     </div>
+    <div class="card sales" id="sales">
+      <div class="sales-head"><h2>Sales</h2>
+        <div class="seg" role="tablist" aria-label="Group sales by">${[['day', 'Days'], ['week', 'Weeks'], ['month', 'Months']].map(([k, l]) => `<button type="button" role="tab" data-period="${k}" aria-selected="${k === salesPeriod}">${l}</button>`).join('')}</div></div>
+      <div id="sales-body"><p class="empty">Loading…</p></div>
+    </div>
     <div class="card"><h2>Recent orders</h2>${orderTable(s.recent)}</div>`;
   wireOrderRows();
+  $$('[data-period]').forEach((b) => b.addEventListener('click', () => {
+    salesPeriod = b.dataset.period;
+    try { localStorage.setItem('tt-sales-period', salesPeriod); } catch {}
+    $$('[data-period]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+    loadSales();
+  }));
+  loadSales();
+}
+
+/* Sales chart: paid orders by day / week / month (Sri Lanka time). */
+let salesPeriod = (() => { try { return localStorage.getItem('tt-sales-period') || 'day'; } catch { return 'day'; } })();
+if (!['day', 'week', 'month'].includes(salesPeriod)) salesPeriod = 'day';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const bucketLabel = (start, period, long) => {
+  const [y, m, d] = start.split('-').map(Number);
+  if (period === 'month') return long ? `${MON[m - 1]} ${y}` : MON[m - 1];
+  if (period === 'week' && long) {
+    const e = new Date(Date.UTC(y, m - 1, d + 6));
+    return `Week of ${d} ${MON[m - 1]} – ${e.getUTCDate()} ${MON[e.getUTCMonth()]}`;
+  }
+  return long ? `${d} ${MON[m - 1]} ${y}` : `${d} ${MON[m - 1]}`;
+};
+const shortRs = (c) => { const r = c / 100; return r >= 1e6 ? `${+(r / 1e6).toFixed(1)}M` : r >= 1e3 ? `${+(r / 1e3).toFixed(r >= 1e4 ? 0 : 1)}k` : String(Math.round(r)); };
+// Axis top = 4 round steps (1, 2, 5 × 10ⁿ rupees), so the labels read 0 / 5k / 10k / 15k / 20k.
+const niceMax = (v) => { const r = Math.max(v / 100 / 4, 1), p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p * 4 * 100; };
+const wholeRs = (c) => 'Rs. ' + Math.round(c / 100).toLocaleString('en-US');
+async function loadSales() {
+  const body = $('#sales-body'); if (!body) return;
+  const period = salesPeriod;
+  let r;
+  try { r = await api(`/sales?period=${period}`); } catch (e) { body.innerHTML = `<p class="err">${esc(e.message)}</p>`; return; }
+  if (period !== salesPeriod || !$('#sales-body')) return;
+  const range = { day: 'last 30 days', week: 'last 12 weeks', month: 'last 12 months' }[period];
+  const prevRange = { day: 'the 30 days before', week: 'the 12 weeks before', month: 'the 12 months before' }[period];
+  const t = r.totals, pv = r.previous;
+  const change = (now, was) => {
+    if (!was) return now ? '<small class="chg up">New</small>' : '<small class="chg">–</small>';
+    const pct = Math.round(((now - was) / was) * 100);
+    return `<small class="chg ${pct > 0 ? 'up' : pct < 0 ? 'down' : ''}" title="Compared with ${prevRange}">${pct > 0 ? '▲' : pct < 0 ? '▼' : ''} ${Math.abs(pct)}%</small>`;
+  };
+  const avg = t.orders ? Math.round(t.revenue / t.orders) : 0, pavg = pv.orders ? Math.round(pv.revenue / pv.orders) : 0;
+  const kpis = `<div class="kpis">
+    <div><span>Revenue</span><b>${wholeRs(t.revenue)}</b>${change(t.revenue, pv.revenue)}</div>
+    <div><span>Orders</span><b>${t.orders}</b>${change(t.orders, pv.orders)}</div>
+    <div><span>Items sold</span><b>${t.items}</b>${change(t.items, pv.items)}</div>
+    <div><span>Average order</span><b>${wholeRs(avg)}</b>${change(avg, pavg)}</div></div>`;
+  // Bar chart (single series: revenue). Hover / tap a bar for its numbers.
+  const B = r.buckets, W = Math.max(320, Math.min(760, Math.round(body.clientWidth))), H = 240, L = 44, R = 8, T = 12, Bm = 26, pw = W - L - R, ph = H - T - Bm;
+  const max = niceMax(Math.max(...B.map((b) => b.revenue))), slot = pw / B.length, gap = 2, bw = Math.max(2, slot - gap);
+  const y = (v) => T + ph - (v / max) * ph;
+  const ticks = [0, .25, .5, .75, 1].map((f) => f * max);
+  const every = Math.max(1, Math.ceil(B.length / Math.floor(pw / 58)));
+  const bar = (b, i) => {
+    const x = L + i * slot + gap / 2, h = (b.revenue / max) * ph;
+    const shape = h <= 0 ? '' : h < 4 ? `<rect x="${x.toFixed(1)}" y="${(T + ph - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"/>`
+      : `<path d="M${x.toFixed(1)} ${T + ph}V${(T + ph - h + 4).toFixed(1)}q0 -4 4 -4H${(x + bw - 4).toFixed(1)}q4 0 4 4V${T + ph}Z"/>`;
+    return `<g class="bar" data-i="${i}"><rect class="hit" x="${(L + i * slot).toFixed(1)}" y="${T}" width="${slot.toFixed(1)}" height="${ph + Bm}"/>${shape}</g>`;
+  };
+  const chart = `<div class="chart-wrap"><svg class="sales-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Revenue per ${period}, ${range}">
+      ${ticks.map((v) => `<line class="grid" x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text class="ax" x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" text-anchor="end">${shortRs(v)}</text>`).join('')}
+      ${B.map(bar).join('')}
+      ${B.map((b, i) => ((B.length - 1 - i) % every === 0 ? `<text class="ax" x="${(L + i * slot + slot / 2).toFixed(1)}" y="${H - 8}" text-anchor="middle">${bucketLabel(b.start, period)}</text>` : '')).join('')}
+    </svg><div class="tip" hidden></div></div>
+    <p class="chart-note">Revenue (Rs.) from paid orders, ${range}. Cancelled orders are not counted. Hover or tap a bar for details.</p>`;
+  const top = r.top.length ? `<h3 class="best-h">Best sellers · ${range}</h3><ol class="best">${r.top.map((p) => `<li>${p.image ? `<img src="${esc(p.image)}" alt="">` : '<span class="ph"></span>'}<span class="nm">${p.productId ? `<a href="#/products/${p.productId}">${esc(p.name)}</a>` : esc(p.name)}</span><span class="q">${p.qty} sold</span><span class="rv">${money(p.revenue)}</span></li>`).join('')}</ol>` : '';
+  body.innerHTML = kpis + (t.orders ? chart : `<p class="empty">No paid orders in the ${range}. The chart fills in as orders are paid.</p>`) + top;
+  const wrap = $('.chart-wrap', body); if (!wrap) return;
+  const tip = $('.tip', wrap), svg = $('svg', wrap);
+  const show = (g) => {
+    const i = +g.dataset.i, b = B[i];
+    $$('.bar', svg).forEach((x) => x.classList.toggle('dim', x !== g));
+    tip.innerHTML = `<b>${bucketLabel(b.start, period, true)}</b><span>${money(b.revenue)}</span><span>${b.orders} order${b.orders === 1 ? '' : 's'} · ${b.items} item${b.items === 1 ? '' : 's'}</span>`;
+    tip.hidden = false;
+    const wr = wrap.getBoundingClientRect(), gr = g.getBoundingClientRect(), tw = tip.offsetWidth;
+    const left = Math.min(Math.max(0, gr.left - wr.left + gr.width / 2 - tw / 2), wr.width - tw);
+    tip.style.setProperty('left', `${left}px`);
+  };
+  const hide = () => { tip.hidden = true; $$('.bar', svg).forEach((x) => x.classList.remove('dim')); };
+  $$('.bar', svg).forEach((g) => { g.addEventListener('mouseenter', () => show(g)); g.addEventListener('click', () => show(g)); });
+  svg.addEventListener('mouseleave', hide);
 }
 function orderTable(rows) {
   if (!rows.length) return '<p class="empty">No orders yet.</p>';

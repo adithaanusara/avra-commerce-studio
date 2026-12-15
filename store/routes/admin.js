@@ -63,6 +63,67 @@ router.get('/stats', (req, res) => {
   });
 });
 
+/*
+ * Sales over time for the dashboard chart. period = day (last 30 days), week (last 12 weeks, Mon–Sun)
+ * or month (last 12 months). Counts paid orders that were not cancelled, in Sri Lanka time (UTC+5:30).
+ * Also returns the previous range's totals (for the % change) and the best-selling products in the range.
+ */
+const SL_OFFSET_MS = 330 * 60 * 1000;
+const SALES = { day: 30, week: 12, month: 12 };
+router.get('/sales', (req, res) => {
+  const period = SALES[req.query.period] ? req.query.period : 'day';
+  const n = SALES[period];
+  const pad = (x) => String(x).padStart(2, '0');
+  const ymd = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+  // Work in "Sri Lanka wall-clock" dates held in UTC fields.
+  const today = new Date(Date.now() + SL_OFFSET_MS); today.setUTCHours(0, 0, 0, 0);
+  const startOf = (d) => {
+    const x = new Date(d);
+    if (period === 'week') x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7));
+    if (period === 'month') x.setUTCDate(1);
+    return x;
+  };
+  const step = (d, k) => {
+    const x = new Date(d);
+    if (period === 'day') x.setUTCDate(x.getUTCDate() + k);
+    else if (period === 'week') x.setUTCDate(x.getUTCDate() + 7 * k);
+    else x.setUTCMonth(x.getUTCMonth() + k);
+    return x;
+  };
+  const first = step(startOf(today), -(n - 1));
+  const prevFirst = step(first, -n);
+  const buckets = Array.from({ length: n }, (_, i) => ({ start: ymd(step(first, i)), revenue: 0, orders: 0, items: 0 }));
+  const index = new Map(buckets.map((b, i) => [b.start, i]));
+  const toUtc = (d) => new Date(d.getTime() - SL_OFFSET_MS).toISOString().replace('T', ' ').slice(0, 19);
+  const rows = db.prepare(`SELECT total, items, created_at FROM orders
+    WHERE payment_status = 'paid' AND status != 'cancelled' AND created_at >= ? ORDER BY created_at`).all(toUtc(prevFirst));
+  const prev = { revenue: 0, orders: 0, items: 0 };
+  const top = new Map();
+  for (const r of rows) {
+    const local = new Date(new Date(r.created_at.replace(' ', 'T') + 'Z').getTime() + SL_OFFSET_MS);
+    const items = json(r.items, []);
+    const qty = items.reduce((s, it) => s + (Number(it.qty) || 0), 0);
+    const day = new Date(local); day.setUTCHours(0, 0, 0, 0);
+    if (day < first) { prev.revenue += r.total; prev.orders += 1; prev.items += qty; continue; }
+    const b = buckets[index.get(ymd(startOf(day)))];
+    if (!b) continue;
+    b.revenue += r.total; b.orders += 1; b.items += qty;
+    for (const it of items) {
+      const key = it.productId || it.name;
+      const t = top.get(key) || { productId: it.productId || null, name: it.name, image: it.image || null, qty: 0, revenue: 0 };
+      t.qty += Number(it.qty) || 0; t.revenue += (Number(it.price) || 0) * (Number(it.qty) || 0);
+      top.set(key, t);
+    }
+  }
+  const sum = (k) => buckets.reduce((s, b) => s + b[k], 0);
+  res.json({
+    period, buckets,
+    totals: { revenue: sum('revenue'), orders: sum('orders'), items: sum('items') },
+    previous: prev,
+    top: [...top.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue).slice(0, 5),
+  });
+});
+
 /* ---------------- Categories ---------------- */
 router.get('/categories', (req, res) => {
   res.json(db.prepare(`SELECT c.*, COUNT(p.id) AS count FROM categories c LEFT JOIN products p ON p.category_id = c.id GROUP BY c.id ORDER BY c.sort, c.name`).all());
