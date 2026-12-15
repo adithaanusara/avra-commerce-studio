@@ -43,7 +43,7 @@ $('#logout').addEventListener('click', async () => { await api('/logout', { meth
 
 function start(username) {
   $('#login-view').hidden = true; $('#app').hidden = false;
-  $('#who').textContent = username;
+  $('#who').textContent = username; const av = $('.avatar'); if (av) av.textContent = String(username || '?').charAt(0);
   route();
 }
 
@@ -71,7 +71,8 @@ const pill = (s, label) => `<span class="pill ${esc(s)}">${esc(label || STATUS[s
 /* ---------------- Dashboard ---------------- */
 async function dashboard() {
   const s = await api('/stats');
-  view.innerHTML = `<h1>Dashboard</h1>
+  const hr = new Date().getHours();
+  view.innerHTML = `<div class="head"><div><h1>Dashboard</h1><p class="sub">${hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening'}, ${esc($('#who').textContent || '')}. Here’s how the shop is doing.</p></div></div>
     <div class="stats">
       <div class="stat"><b>${s.toProcess}</b><span>Orders to process</span></div>
       <div class="stat"><b>${s.ordersToday}</b><span>Paid orders today</span></div>
