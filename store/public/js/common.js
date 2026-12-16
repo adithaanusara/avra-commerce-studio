@@ -303,10 +303,11 @@ async function renderLayout() {
   const cfg = await getConfig();
   const cats = await api('/categories').catch(() => []);
   const here = location.pathname + location.search;
-  const navCats = cats.filter((c) => c.count > 0);
+  // Every category from Admin → Categories is listed (in its admin order), even before it has products.
+  const navCats = cats;
   const brand = esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''));
   const catUrl = (slug) => `/shop.html?category=${encodeURIComponent(slug)}`;
-  const hasCat = (slug) => navCats.some((c) => c.slug === slug);
+  const hasCat = (slug) => cats.some((c) => c.slug === slug && c.count > 0);
   // Mega menu picture tiles (photos from the brand video); fall back to Shop All if a category is empty.
   const tiles = [
     ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp?v=2', 'New arrivals', 'Red butterfly V-back tee dress'],
