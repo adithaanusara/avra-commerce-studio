@@ -38,6 +38,8 @@ export const config = {
     enabled: Boolean(env.SMTP_HOST && env.SMTP_USER && env.SMTP_PASS),
     host: env.SMTP_HOST || '', port: Number(env.SMTP_PORT || 465),
     user: env.SMTP_USER || '', pass: env.SMTP_PASS || '',
+    // Admin OTPs for sign-in changes go here (the shop owner's email).
+    adminEmail: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
     from: env.MAIL_FROM || (env.SMTP_USER ? `TUUTOO Clothing <${env.SMTP_USER}>` : ''),
     // Local testing only: print emails to the server log instead of sending them.
     devLog: !production && env.MAIL_DEV_LOG === '1',

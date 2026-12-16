@@ -38,23 +38,23 @@ router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); }
 router.post('/logout', (req, res) => { clearSession(req, res); res.json({ ok: true }); });
 router.get('/me', (req, res) => res.json({ username: req.admin.username, csrf: req.admin.csrf }));
 
-// Account: username / password / email. Changes need the current password, and an emailed code once the account has an email.
+// Account: change the sign-in password / username. Needs the current password plus an OTP emailed to ADMIN_EMAIL.
 const accountLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 12, standardHeaders: 'draft-8', legacyHeaders: false, keyGenerator: (req) => `a${req.admin.id}`, message: { error: 'Too many tries. Wait 15 minutes and try again.' } });
-const afterChange = (req, res, kind) => {
-  if (kind === 'password') {
+const afterChange = (req, res, r) => {
+  if (r.passwordChanged) {
     // Sign out everywhere, including this browser.
     db.prepare('DELETE FROM sessions WHERE admin_id = ?').run(req.admin.id);
     clearSession(req, res);
   }
-  res.json({ done: true, kind, signedOut: kind === 'password', account: kind === 'password' ? null : accountInfo(req.admin.id) });
+  res.json({ done: true, ...r, signedOut: r.passwordChanged, account: r.passwordChanged ? null : accountInfo(req.admin.id) });
 };
 router.get('/account', (req, res) => res.json(accountInfo(req.admin.id)));
 router.post('/account/change', accountLimiter, async (req, res) => {
-  const r = await startChange(req.admin.id, { kind: req.body?.kind, current: req.body?.current, value: req.body?.value });
-  if (r.done) return afterChange(req, res, r.kind);
+  const r = await startChange(req.admin.id, { current: req.body?.current, username: req.body?.username, password: req.body?.password });
+  if (r.done) return afterChange(req, res, r);
   res.json({ ...r, account: accountInfo(req.admin.id) });
 });
-router.post('/account/confirm', accountLimiter, (req, res) => afterChange(req, res, confirmChange(req.admin.id, req.body?.code).kind));
+router.post('/account/confirm', accountLimiter, (req, res) => afterChange(req, res, confirmChange(req.admin.id, req.body?.code)));
 router.post('/account/cancel', (req, res) => { cancelChange(req.admin.id); res.json(accountInfo(req.admin.id)); });
 
 router.get('/stats', (req, res) => {

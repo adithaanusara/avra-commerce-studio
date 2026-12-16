@@ -292,12 +292,11 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 }
 
 /* Account & security */
-.acct-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: start; }
-.acct-grid .card { margin: 0; }
-.note { background: var(--brand-soft); border: 1px solid #f3dc8a; border-radius: 10px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; color: var(--ink-2); }
-.note.warn { background: #fdf3e7; border-color: #f0d3a8; }
-.code-card { border: 2px solid var(--brand); margin-bottom: 16px; }
+.acct-wrap { max-width: 520px; }
+.acct-wrap .card { margin: 0; }
+.more summary { cursor: pointer; font-size: 13px; color: var(--ink-2); }
+.more[open] summary { margin-bottom: 10px; }
+.code-card { border: 2px solid var(--brand); }
 .code-card p { margin: 0 0 12px; }
 .code-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .code-row input { width: 160px; font-size: 22px; letter-spacing: .3em; text-align: center; padding: 8px 10px; }
-.acct-foot { margin-top: 14px; }
