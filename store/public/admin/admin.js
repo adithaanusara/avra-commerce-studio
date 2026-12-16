@@ -830,7 +830,7 @@ async function settings() {
         <p class="hint">To replace the video, send the new file to your developer — it is compressed into fast-loading versions (store/public/media). Click “Save settings” after changing these.</p>
       </div>
       <div class="card stack"><h2>Homepage banner (full width)</h2>
-        <p class="hint">Shown edge to edge under <b>New arrivals</b>, with the whole picture visible. <b>Desktop: 2400 × 900 px</b> (JPG, PNG or WebP, under 10 MB) — keep text and faces inside the middle 2000 × 760 px. <b>Phone (optional): 1080 × 1350 px</b>; without it the desktop image is shown smaller on phones.</p>
+        <p class="hint">Shown edge to edge under <b>Shop by category</b>, with the whole picture visible. <b>Desktop: 2400 × 900 px</b> (JPG, PNG or WebP, under 10 MB) — keep text and faces inside the middle 2000 × 760 px. <b>Phone (optional): 1080 × 1350 px</b>; without it the desktop image is shown smaller on phones.</p>
         ${s.banner?.src ? `<div class="banner-prev"><img src="${esc(s.banner.src)}" alt=""><small>Desktop · ${s.banner.width}×${s.banner.height}</small>${s.banner.mobileSrc ? `<img class="m" src="${esc(s.banner.mobileSrc)}" alt=""><small>Phone · ${s.banner.mobileWidth}×${s.banner.mobileHeight}</small>` : ''}</div>` : '<p class="hint">No banner yet.</p>'}
         <div class="grid2"><label>Desktop image${s.banner?.src ? ' (choose to replace)' : ''}<input type="file" id="banner-file" accept="image/jpeg,image/png,image/webp"></label>
           <label>Phone image (optional)<input type="file" id="banner-mobile" accept="image/jpeg,image/png,image/webp"></label></div>
