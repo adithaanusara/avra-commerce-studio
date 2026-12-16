@@ -756,6 +756,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Home New arrivals: no sale badge (sale is shown in Shop the look below) */
 #new-grid .badge.sale { display: none; }
 /* Best sellers: a single row that scrolls sideways */
+.best-section { padding-top: 0; }
 .row-head { display: flex; align-items: center; justify-content: center; position: relative; }
 .row-nav { position: absolute; right: 0; display: flex; gap: 8px; }
 .row-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; cursor: pointer; transition: background .2s, border-color .2s; }
