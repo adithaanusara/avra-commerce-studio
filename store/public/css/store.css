@@ -755,6 +755,15 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 
 /* Home New arrivals: no sale badge (sale is shown in Shop the look below) */
 #new-grid .badge.sale { display: none; }
+/* New arrivals: one row. Desktop shows the first 4 (3 on tablets); phones swipe sideways through all. */
+.grid.one-row > :nth-child(n+5) { display: none; }
+@media (max-width: 1050px) { .grid.one-row > :nth-child(n+4) { display: none; } }
+@media (max-width: 720px) {
+  .grid.one-row { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; margin-right: -16px; padding-right: 16px; }
+  .grid.one-row::-webkit-scrollbar { display: none; }
+  .grid.one-row > * { scroll-snap-align: start; }
+  .grid.one-row > :nth-child(n+4) { display: flex; }
+}
 /* Best sellers: a single row that scrolls sideways */
 .best-section { padding-top: 0; }
 .row-head { display: flex; align-items: center; justify-content: center; position: relative; }
