@@ -199,7 +199,8 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 /* Phones and tablets: one clean photo per card (no arrows, dots or swiping); tap opens the product. */
 @media (hover: none) { .card-dots, .card-media img.alt { display: none; } } /* hidden lazy photos are not downloaded */
 .badge { position: absolute; top: 10px; left: 10px; z-index: 2; background: #fff; color: var(--ink); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; padding: 5px 9px; border-radius: 2px; }
-.badge.sale { background: var(--sale); color: #fff; }
+.badge.sale { background: var(--sale); color: #fff; font-size: 9px; font-weight: 600; letter-spacing: .08em; padding: 4px 7px; line-height: 1.1; }
+@media (max-width: 600px) { .badge.sale { top: 8px; left: 8px; font-size: 7.5px; padding: 3px 5px; } }
 .badge.soldout { background: var(--ink); color: #fff; }
 /* Out of stock: a diagonal ribbon across the top-left corner of the photo, photo gently faded. */
 .sold-tag { position: absolute; z-index: 3; top: 14px; left: 0; padding: 6px 12px; background: rgba(120, 120, 120, .88); color: #fff; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; line-height: 1; pointer-events: none; }
