@@ -1091,3 +1091,5 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1, .cat-head 
 .own-chart-tip { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 /* Home ends with the sale "View all": keep the footer close to it */
 main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp(28px, 3vw, 40px); }
+/* Home rows: "View all" sits close under the cards */
+.grid.one-row + .load-more, .row-scroll + .load-more { margin-top: clamp(4px, 1vw, 14px); }
