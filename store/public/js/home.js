@@ -68,34 +68,126 @@ if (video) {
 }
 
 const cfg = await ready;
+const slidesCfg = cfg.heroMode === 'images' && Array.isArray(cfg.hero) ? cfg.hero.filter((s) => s?.desktop?.src) : [];
 
-if (cfg.heroMode === 'images') {
-  // Image slides chosen in admin: drop the video so it stops downloading.
+if (slidesCfg.length) {
+  // The owner's own slides (Admin → Homepage hero). The server already left the built-in video out;
+  // if this page came with it anyway (cached copy), stop it so it stops downloading.
   observer?.disconnect();
-  document.body.classList.remove('hero-overlay');
   if (video) { video.pause(); video.removeAttribute('src'); video.querySelectorAll('source').forEach((s) => s.remove()); video.load(); }
+  customHero(slidesCfg);
+} else if (cfg.heroMode === 'images' || !video) {
+  // Slides chosen but none added (or the video was left out by the server): the default design.
+  observer?.disconnect();
+  if (video) { video.pause(); video.removeAttribute('src'); video.querySelectorAll('source').forEach((s) => s.remove()); video.load(); }
+  document.body.classList.remove('hero-overlay');
   const hero = $('#hero');
   hero.className = 'hero';
   hero.innerHTML = $('#hero-default-tpl').innerHTML;
 }
 
-// Hero slides from admin settings
-if (cfg.heroMode === 'images' && Array.isArray(cfg.hero) && cfg.hero.length) {
+function customHero(slides) {
   const hero = $('#hero');
-  hero.innerHTML = cfg.hero.map((s, i) => `
-    <div class="hero-slide ${i === 0 ? 'active' : ''}">
-      <img src="${esc(s.src)}" alt="${esc(s.title || '')}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'}>
-      <div class="hero-copy">
-        ${s.title ? `<h1>${esc(s.title)}</h1>` : ''}${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ''}
-        <a class="btn light" href="${esc(s.link || '/shop.html')}">Shop now</a>
-      </div>
-    </div>`).join('') + (cfg.hero.length > 1 ? `<div class="hero-dots">${cfg.hero.map((_, i) => `<button aria-label="Slide ${i + 1}" class="${i ? '' : 'active'}"></button>`).join('')}</div>` : '');
-  const slides = $$('.hero-slide', hero), dots = $$('.hero-dots button', hero);
-  let cur = 0, timer;
-  const go = (n) => { slides[cur].classList.remove('active'); dots[cur]?.classList.remove('active'); cur = (n + slides.length) % slides.length; slides[cur].classList.add('active'); dots[cur]?.classList.add('active'); };
-  const play = () => { clearInterval(timer); if (slides.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => go(cur + 1), 6000); };
-  dots.forEach((d, i) => d.addEventListener('click', () => { go(i); play(); }));
-  play();
+  const n = slides.length;
+  // Upright phones get the full-screen layout and the phone versions only when every slide has one;
+  // otherwise every slide shows its wide version in a 16:9 frame (nothing important gets cropped).
+  const tall = slides.every((s) => s.mobile);
+  const PHONE = matchMedia('(max-width: 900px) and (orientation: portrait)');
+  const SMALL = matchMedia('(max-width: 900px)');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const saveData = !!navigator.connection?.saveData;
+  const phoneCut = () => tall && PHONE.matches;
+  hero.className = `hero hero-video hero-custom${tall ? ' tall' : ''}`;
+  hero.setAttribute('aria-roledescription', 'carousel');
+  hero.setAttribute('aria-label', 'Featured');
+  const overlay = () => document.body.classList.toggle('hero-overlay', tall || !SMALL.matches);
+  overlay(); SMALL.addEventListener('change', overlay);
+
+  const media = (s, i) => {
+    const d = s.desktop, m = s.mobile;
+    if (s.type === 'video') return `<video muted playsinline disablepictureinpicture preload="none" ${n === 1 ? 'loop' : ''} aria-hidden="true"></video>`;
+    return `<picture>${tall && m ? `<source media="(max-width: 900px) and (orientation: portrait)" srcset="${esc(m.src)}">` : ''}<img src="${esc(d.src)}" alt="${esc(s.alt || s.title || '')}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async"></picture>`;
+  };
+  const copy = (s) => {
+    if (!s.title && !s.subtitle) return s.link ? `<a class="hero-hit" href="${esc(s.link)}" aria-label="${esc(s.alt || 'Shop now')}"></a>` : '';
+    return `<div class="hero-copy">${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ''}<a class="btn light" href="${esc(s.link || '/shop.html')}">Shop now</a></div>`;
+  };
+  hero.innerHTML = slides.map((s, i) => `<div class="hero-slide${i ? '' : ' active'}${s.title || s.subtitle ? ' has-copy' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${n}"${i ? ' aria-hidden="true" inert' : ''}>${media(s, i)}${copy(s)}</div>`).join('')
+    + (n > 1 ? `<div class="hero-dots">${slides.map((_, i) => `<button type="button" aria-label="Show slide ${i + 1}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : '')
+    + `<div class="hero-controls">
+        <button class="hero-ctrl" id="hero-play" type="button" aria-label="Pause"${n > 1 || slides.some((s) => s.type === 'video') ? '' : ' hidden'}><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M9 6v12M15 6v12"/><path class="i-play" d="M8 5v14l11-7Z"/></svg></button>
+        <button class="hero-ctrl" id="hero-sound" type="button" aria-label="Turn sound on" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="spk" d="M4 9h4l5-4v14l-5-4H4Z"/><path class="i-off" d="m16 9 5 6M21 9l-5 6"/><path class="i-on" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+      </div>`;
+
+  const els = $$('.hero-slide', hero), dots = $$('.hero-dots button', hero);
+  const playBtn = $('#hero-play'), soundBtn = $('#hero-sound');
+  const vid = (i) => els[i].querySelector('video');
+  // Each video gets the right file for the screen; a still from it shows until it plays.
+  const srcFor = (s) => { const m = phoneCut() && s.mobile ? s.mobile : s.desktop; return { src: m.src, poster: m.poster || s.desktop.poster || '' }; };
+  const load = (i) => {
+    const v = vid(i); if (!v) return;
+    const { src, poster } = srcFor(slides[i]);
+    if (poster && v.getAttribute('poster') !== poster) v.poster = poster;
+    if (v.dataset.src !== src) { v.dataset.src = src; v.src = src; }
+  };
+  slides.forEach((s, i) => { if (s.type === 'video') { const v = vid(i); const { poster } = srcFor(s); if (poster) v.poster = poster; } });
+
+  let cur = 0, timer = 0, paused = reduce || saveData, muted = true, inView = true;
+  const syncButtons = () => {
+    playBtn.classList.toggle('paused', paused);
+    playBtn.setAttribute('aria-label', paused ? 'Play' : 'Pause');
+    const isVid = slides[cur].type === 'video';
+    soundBtn.hidden = !isVid;
+    soundBtn.classList.toggle('on', !muted);
+    soundBtn.setAttribute('aria-pressed', String(!muted));
+    soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
+  };
+  const run = () => {
+    clearTimeout(timer);
+    const v = vid(cur);
+    els.forEach((_, i) => { if (i !== cur) vid(i)?.pause(); });
+    if (paused || !inView || document.hidden) { v?.pause(); return; }
+    if (v) {
+      load(cur); v.muted = muted;
+      v.play().catch(() => { if (!v.muted) { muted = true; v.muted = true; syncButtons(); v.play().catch(() => {}); } });
+      // Safety net: a video that never plays (blocked, broken file) still moves on.
+      if (n > 1) timer = setTimeout(() => { if (v.paused || v.readyState < 2) go(cur + 1); }, 10000);
+    } else if (n > 1) timer = setTimeout(() => go(cur + 1), 6000);
+    // Warm up the next slide's video so it starts at once.
+    const nx = (cur + 1) % n; if (n > 1 && vid(nx)) { load(nx); vid(nx).preload = 'auto'; }
+  };
+  const go = (i) => {
+    const next = (i + n) % n;
+    if (next === cur) return run();
+    els[cur].classList.remove('active'); els[cur].setAttribute('aria-hidden', 'true'); els[cur].inert = true; dots[cur]?.removeAttribute('aria-current');
+    const old = vid(cur); if (old) { old.pause(); }
+    cur = next;
+    els[cur].classList.add('active'); els[cur].removeAttribute('aria-hidden'); els[cur].inert = false; dots[cur]?.setAttribute('aria-current', 'true');
+    const v = vid(cur); if (v) { load(cur); try { v.currentTime = 0; } catch {} }
+    syncButtons(); run();
+  };
+  els.forEach((el, i) => vid(i)?.addEventListener('ended', () => { if (i === cur && n > 1) go(cur + 1); }));
+  dots.forEach((d, i) => d.addEventListener('click', () => go(i)));
+  playBtn.addEventListener('click', () => { paused = !paused; syncButtons(); run(); });
+  soundBtn.addEventListener('click', () => { muted = !muted; const v = vid(cur); if (v) { v.muted = muted; if (!muted && v.volume < 0.2) v.volume = 0.8; } if (paused && !muted) paused = false; syncButtons(); run(); });
+  // Swipe between slides on touch screens.
+  let sx = 0, sy = 0;
+  hero.addEventListener('touchstart', (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  hero.addEventListener('touchend', (e) => {
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (n > 1 && Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.5) go(cur + (dx < 0 ? 1 : -1));
+  }, { passive: true });
+  // Phone turned or window resized: swap to the right video file.
+  PHONE.addEventListener('change', () => { els.forEach((_, i) => { const v = vid(i); if (v?.dataset.src) { delete v.dataset.src; if (i === cur || v.preload === 'auto') load(i); } }); run(); });
+  // Only play while on screen and the tab is visible.
+  new IntersectionObserver(([e]) => { inView = e.isIntersecting; run(); }, { threshold: 0.15 }).observe(hero);
+  document.addEventListener('visibilitychange', run);
+  // Height: fill the screen below the header (same as the built-in video).
+  const fit = () => document.documentElement.style.setProperty('--hero-top', `${Math.ceil(hero.getBoundingClientRect().top + scrollY)}px`);
+  fit(); addEventListener('resize', fit, { passive: true });
+  if (!video) { const onScroll = () => document.body.classList.toggle('scrolled', scrollY > 8); onScroll(); addEventListener('scroll', onScroll, { passive: true }); }
+  if (vid(0)) { load(0); vid(0).preload = 'auto'; }
+  syncButtons(); run();
 }
 
 // Full-width banner (set in Admin → Settings). The whole image is shown — no cropping.

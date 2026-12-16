@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { publicHero } from '../lib/hero.js';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
@@ -32,7 +33,7 @@ router.get('/config', (req, res) => {
     shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, exchangeDays: s.exchangeDays,
     contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address, legalName: s.legalName || '', businessReg: s.businessReg || '',
     whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',
-    facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: s.hero,
+    facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: publicHero(s),
     saleEndsAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s.saleEndsAt || '') ? `${s.saleEndsAt}:00+05:30` : '',
     heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,
     paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,

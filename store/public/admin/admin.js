@@ -66,6 +66,7 @@ async function route() {
     else if (page === 'account') await accountView();
     else if (page === 'policies') await policiesView(arg);
     else if (page === 'sale') await saleView();
+    else if (page === 'hero') await heroView();
     else await dashboard();
   } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -825,9 +826,9 @@ async function settings() {
       <button class="btn">Save settings</button>
     </div>
     <div>
-      <div class="card stack"><h2>Homepage top banner</h2>
-        <label>Show<select name="heroMode"><option value="video" ${s.heroMode !== 'images' ? 'selected' : ''}>Video</option><option value="images" ${s.heroMode === 'images' ? 'selected' : ''}>Image slides (below)</option></select></label>
-        <p class="hint">To replace the video, send the new file to your developer — it is compressed into fast-loading versions (store/public/media). Click “Save settings” after changing these.</p>
+      <div class="card stack"><h2>Homepage top video / slides</h2>
+        <p class="hint">Change the big picture at the top of the home page — the built-in video, or your own images and videos.</p>
+        <div><a class="btn outline" href="#/hero">Open Homepage hero</a></div>
       </div>
       <div class="card stack"><h2>Homepage banner (full width)</h2>
         <p class="hint">Shown edge to edge under <b>Shop by category</b>, with the whole picture visible. <b>Desktop: 2400 × 900 px</b> (JPG, PNG or WebP, under 10 MB) — keep text and faces inside the middle 2000 × 760 px. <b>Phone (optional): 1080 × 1350 px</b>; without it the desktop image is shown smaller on phones.</p>
@@ -844,13 +845,6 @@ async function settings() {
         <div id="looks-list" class="looks-list"></div>
         <div class="tools"><button type="button" class="btn" id="look-add">+ Add look</button></div>
         <div id="look-editor" class="look-editor" hidden></div>
-      </div>
-      <div class="card stack"><h2>Homepage image slides</h2>
-        <div class="hero-list">${(s.hero || []).map((h, i) => `<figure><img src="${esc(h.thumb || h.src)}" alt=""><figcaption><span>${esc(h.title || 'Untitled')}</span><button type="button" class="btn small danger" data-hero-del="${i}">Remove</button></figcaption></figure>`).join('') || '<p class="hint">No banners — a default design is shown.</p>'}</div>
-        <label>Image (wide, at least 1600px)<input type="file" id="hero-file" accept="image/jpeg,image/png,image/webp"></label>
-        <div class="grid2"><label>Title<input id="hero-title" maxlength="80"></label><label>Subtitle<input id="hero-sub" maxlength="140"></label></div>
-        <label>Link<input id="hero-link" placeholder="/shop.html?category=dresses" maxlength="200"></label>
-        <button type="button" class="btn outline" id="hero-add">Add banner</button>
       </div>
       <div class="card stack"><h2>Username &amp; password</h2>
         <p class="hint">Change your sign-in password (with an email OTP) on the Account page.</p>
@@ -925,11 +919,6 @@ async function settings() {
     const body = Object.fromEntries(new FormData(e.target));
     try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
   });
-  $('#hero-add').addEventListener('click', async () => {
-    const file = $('#hero-file').files[0]; if (!file) return toast('Choose an image', true);
-    const fd = new FormData(); fd.append('image', file); fd.append('title', $('#hero-title').value); fd.append('subtitle', $('#hero-sub').value); fd.append('link', $('#hero-link').value);
-    try { await api('/settings/hero', { method: 'POST', form: fd }); toast('Banner added'); settings(); } catch (err) { toast(err.message, true); }
-  });
   $('#banner-save').addEventListener('click', async (e) => {
     const fd = new FormData();
     const d = $('#banner-file').files[0], m = $('#banner-mobile').files[0];
@@ -946,7 +935,6 @@ async function settings() {
     try { await api('/settings/banner', { method: 'DELETE' }); toast('Banner removed'); settings(); } catch (err) { toast(err.message, true); }
   });
   wireLooks(s);
-  $$('[data-hero-del]').forEach((b) => b.addEventListener('click', async () => { try { await api(`/settings/hero/${b.dataset.heroDel}`, { method: 'DELETE' }); settings(); } catch (err) { toast(err.message, true); } }));
 }
 
 /* ---------------- Account & security ---------------- */
@@ -1006,6 +994,188 @@ async function accountView() {
 
 /* ---------------- Sale: discount many products by % ---------------- */
 // Same maths as the server (routes/admin.js salePrice) so the preview matches what gets saved.
+/* ---------------- Homepage hero (top of the home page) ---------------- */
+// Upload with a progress bar (videos can be tens of MB). Same CSRF/sign-in rules as api().
+function uploadForm(path, fd, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/admin' + path);
+    x.setRequestHeader('X-CSRF-Token', csrf);
+    x.responseType = 'json';
+    x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    x.onload = () => {
+      if (x.status === 401) { showLogin(); return reject(new Error('Please sign in.')); }
+      if (x.status >= 200 && x.status < 300) resolve(x.response);
+      else reject(new Error(x.response?.error || `Error ${x.status}`));
+    };
+    x.onerror = () => reject(new Error('Upload failed — check the connection and try again.'));
+    x.send(fd);
+  });
+}
+
+// Reads a chosen video in the browser: size, length, and its first frame as the cover still.
+function videoInfo(file) {
+  return new Promise((resolve, reject) => {
+    const v = document.createElement('video');
+    const url = URL.createObjectURL(file);
+    let settled = false;
+    const done = (fn, arg) => { if (settled) return; settled = true; clearTimeout(t); URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); fn(arg); };
+    const t = setTimeout(() => done(reject, new Error(`Couldn’t read ${file.name}. Export it as MP4 (H.264) and try again.`)), 20000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto';
+    v.onerror = () => done(reject, new Error(`This browser can’t play ${file.name}, so shoppers’ phones may not either. Export it as MP4 (H.264) and try again.`));
+    v.onloadedmetadata = () => {
+      if (!v.videoWidth) return done(reject, new Error(`${file.name} has no picture track.`));
+      v.currentTime = Math.min(0.3, (v.duration || 1) / 2);
+    };
+    v.onseeked = () => {
+      const scale = Math.min(1, 1920 / v.videoWidth);
+      const c = document.createElement('canvas');
+      c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob((b) => done(resolve, { width: v.videoWidth, height: v.videoHeight, duration: v.duration, poster: b }), 'image/jpeg', 0.86);
+    };
+    v.src = url;
+  });
+}
+
+async function heroView() {
+  let st = await api('/hero');
+  let editing = null; // slide being edited, or {} for a new one
+  const MB = (b) => `${(b / 1048576).toFixed(1)} MB`;
+  const thumb = (s) => (s.type === 'image' ? s.desktop.src : s.desktop.poster) || '';
+  const render = () => {
+    const n = st.slides.length;
+    view.innerHTML = `<div class="head"><div><h1>Homepage hero</h1><p class="sub">The big picture at the very top of the home page. Show the built-in video, or your own images and videos as slides.</p></div>
+      <div class="tools"><a class="btn outline" href="/" target="_blank" rel="noopener">View website</a></div></div>
+    <div class="card stack"><h2>What to show</h2>
+      <div class="hero-modes" role="radiogroup" aria-label="What to show">
+        <label class="hero-mode"><input type="radio" name="hmode" value="video" ${st.mode === 'video' ? 'checked' : ''}><img src="/media/hero-poster.webp?v=10" alt=""><span><b>Built-in video</b><small>The video made for the launch.</small></span></label>
+        <label class="hero-mode${n ? '' : ' off'}"><input type="radio" name="hmode" value="slides" ${st.mode === 'slides' ? 'checked' : ''} ${n ? '' : 'disabled'}>${n && thumb(st.slides[0]) ? `<img src="${esc(thumb(st.slides[0]))}" alt="">` : '<span class="hm-empty">No slides yet</span>'}<span><b>My slides (${n})</b><small>${n ? 'Your images and videos below, one after another.' : 'Add a slide below first.'}</small></span></label>
+      </div>
+    </div>
+    <div class="card stack"><div class="hero-sl-head"><h2>Slides</h2><span class="hint">${n} of ${st.maxSlides}</span></div>
+      <p class="hint">Images stay on screen for 6 seconds; a video plays to its end, then the next slide comes. Use ↑ ↓ to change the order. ${n && st.mode !== 'slides' ? '<b>These are hidden until you choose “My slides” above.</b>' : ''}</p>
+      <div class="hero-slides">${st.slides.map((s, i) => `<div class="hero-sl">
+        <div class="hero-sl-media">${thumb(s) ? `<img src="${esc(thumb(s))}" alt="">` : ''}${s.type === 'video' ? '<span class="hero-sl-play" aria-hidden="true">▶</span>' : ''}</div>
+        <div class="hero-sl-info"><strong>${esc(s.title || (s.type === 'video' ? 'Video' : 'Image'))}</strong>
+          <div class="row-tags"><span class="rt">${s.type === 'video' ? 'Video' : 'Image'}</span><span class="rt${s.mobile ? ' ok' : ''}">${s.mobile ? 'Phone version ✓' : 'No phone version'}</span></div>
+          <small>${s.link ? `Opens ${esc(s.link)}` : 'No link'}</small></div>
+        <div class="hero-sl-btns">
+          <button type="button" class="btn small outline" data-up="${i}" ${i ? '' : 'disabled'} aria-label="Move up">↑</button>
+          <button type="button" class="btn small outline" data-down="${i}" ${i < n - 1 ? '' : 'disabled'} aria-label="Move down">↓</button>
+          <button type="button" class="btn small outline" data-edit="${esc(s.id)}">Edit</button>
+          <button type="button" class="btn small danger" data-del="${esc(s.id)}">Remove</button>
+        </div></div>`).join('') || '<p class="empty">No slides yet.</p>'}</div>
+      ${!editing && n < st.maxSlides ? '<div class="tools"><button type="button" class="btn" id="hs-new">+ Add slide</button></div>' : ''}
+      <form id="hs-form" class="hero-form stack" ${editing ? '' : 'hidden'} novalidate></form>
+    </div>`;
+    wire();
+    if (editing) form();
+  };
+
+  const form = () => {
+    const s = editing, isEdit = !!s.id;
+    const f = $('#hs-form');
+    let type = s.type || 'image';
+    const paint = () => {
+      const vid = type === 'video';
+      f.innerHTML = `<h3>${isEdit ? 'Edit slide' : 'New slide'}</h3>
+        <div class="seg" role="tablist" aria-label="Slide type">${[['image', 'Image'], ['video', 'Video']].map(([k, l]) => `<button type="button" role="tab" data-type="${k}" aria-selected="${type === k}">${l}</button>`).join('')}</div>
+        <p class="hint">${vid
+          ? `<b>Computer: MP4 (H.264), 1920 × 1080 (16:9).</b> <b>Phone (optional): 1080 × 1920 (9:16).</b> Up to ${st.maxVideoMB} MB each — under 15 MB loads much faster on phones. Short clips (5–20 s) work best. Videos play muted; shoppers can tap the sound button.`
+          : '<b>Computer: 2400 × 1350 px (16:9)</b>, JPG, PNG or WebP, under 10 MB. <b>Phone (optional): 1080 × 1920 px (9:16).</b>'}
+          Keep faces and text near the middle. ${isEdit && s.type === type ? 'Leave a file empty to keep the current one.' : ''}</p>
+        <div class="grid2">
+          <label>${vid ? 'Computer video' : 'Computer image'}${isEdit && s.type === type ? ' (choose to replace)' : ''}<input type="file" id="hs-d" accept="${vid ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp'}"></label>
+          <label>${vid ? 'Phone video' : 'Phone image'} (optional)<input type="file" id="hs-m" accept="${vid ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp'}"></label>
+        </div>
+        <div class="hero-prev"><div id="hs-pd">${isEdit && s.type === type ? prevHtml(s.desktop, type) : ''}</div><div id="hs-pm" class="ph">${isEdit && s.type === type && s.mobile ? prevHtml(s.mobile, type) : ''}</div></div>
+        ${isEdit && s.type === type && s.mobile ? '<label class="check"><input type="checkbox" id="hs-rm"> Remove the phone version</label>' : ''}
+        <p class="hint">Phones show the phone versions full-screen only when <b>every</b> slide has one; otherwise all slides show their computer version in a wide frame.</p>
+        <div class="grid2"><label>Title (optional)<input id="hs-title" maxlength="80" value="${esc(s.title || '')}" placeholder="e.g. New season dresses"></label>
+          <label>Subtitle (optional)<input id="hs-sub" maxlength="140" value="${esc(s.subtitle || '')}"></label></div>
+        <p class="hint">With a title, it’s written over the slide with a <b>Shop now</b> button. Leave it empty if your picture already has text on it — then the whole slide is the link.</p>
+        <div class="grid2"><label>Link when clicked<input id="hs-link" maxlength="200" value="${esc(s.link || '')}" placeholder="/shop.html?category=dresses"></label>
+          <label>Description (for accessibility)<input id="hs-alt" maxlength="160" value="${esc(s.alt || '')}" placeholder="e.g. Models in new summer dresses"></label></div>
+        <div class="hero-progress" id="hs-prog" hidden><span></span></div>
+        <p class="hint" id="hs-msg" role="status"></p>
+        <div class="tools"><button class="btn" id="hs-save">${isEdit ? 'Save slide' : 'Add slide'}</button><button type="button" class="btn outline" id="hs-cancel">Cancel</button></div>`;
+      $$('[data-type]', f).forEach((b) => b.addEventListener('click', () => { if (type !== b.dataset.type) { type = b.dataset.type; paint(); } }));
+      for (const [inp, box] of [['#hs-d', '#hs-pd'], ['#hs-m', '#hs-pm']]) $(inp, f).addEventListener('change', (e) => {
+        const file = e.target.files[0]; const el = $(box, f);
+        if (!file) { el.innerHTML = ''; return; }
+        const url = URL.createObjectURL(file);
+        el.innerHTML = vid ? `<video src="${url}" muted playsinline loop autoplay></video><small>${esc(file.name)} · ${MB(file.size)}</small>` : `<img src="${url}" alt=""><small>${esc(file.name)} · ${MB(file.size)}</small>`;
+        const tooBig = vid ? file.size > st.maxVideoMB * 1048576 : file.size > 10 * 1048576;
+        $('#hs-msg', f).textContent = tooBig ? `${file.name} is over ${vid ? st.maxVideoMB : 10} MB.` : vid && file.size > 15 * 1048576 ? `${file.name} is ${MB(file.size)} — it will work, but under 15 MB loads faster on phones.` : '';
+      });
+      $('#hs-cancel', f).addEventListener('click', () => { editing = null; render(); });
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        const msg = $('#hs-msg', f), btn = $('#hs-save', f), prog = $('#hs-prog', f);
+        const d = $('#hs-d', f).files[0], m = $('#hs-m', f).files[0];
+        if (!d && !(isEdit && s.type === type)) { msg.textContent = `Choose the ${vid ? 'video' : 'image'} for computers.`; return; }
+        const max = vid ? st.maxVideoMB * 1048576 : 10 * 1048576;
+        for (const file of [d, m]) if (file && file.size > max) { msg.textContent = `${file.name} is over ${vid ? st.maxVideoMB : 10} MB.`; return; }
+        const fd = new FormData();
+        fd.append('type', type);
+        btn.disabled = true;
+        try {
+          for (const [file, key, pkey] of [[d, 'media', 'poster'], [m, 'mobileMedia', 'mobilePoster']]) {
+            if (!file) continue;
+            fd.append(key, file);
+            if (vid) {
+              msg.textContent = `Checking ${file.name}…`;
+              const info = await videoInfo(file);
+              if (info.poster) fd.append(pkey, info.poster, 'cover.jpg');
+              fd.append(`${key}Width`, info.width); fd.append(`${key}Height`, info.height);
+            }
+          }
+          for (const [k, id] of [['title', '#hs-title'], ['subtitle', '#hs-sub'], ['link', '#hs-link'], ['alt', '#hs-alt']]) fd.append(k, $(id, f).value.trim());
+          if ($('#hs-rm', f)?.checked) fd.append('removeMobile', 'true');
+          const big = (d?.size || 0) + (m?.size || 0) > 512 * 1024;
+          prog.hidden = !big; msg.textContent = big ? 'Uploading…' : 'Saving…';
+          st = await uploadForm(isEdit ? `/hero/slides/${encodeURIComponent(s.id)}` : '/hero/slides', fd, (p) => {
+            prog.firstElementChild.style.width = `${Math.round(p * 100)}%`;
+            msg.textContent = p < 1 ? `Uploading… ${Math.round(p * 100)}%` : 'Processing…';
+          });
+          editing = null;
+          toast(isEdit ? 'Slide saved' : st.mode === 'slides' ? 'Slide added' : 'Slide added — choose “My slides” at the top to show it');
+          render();
+        } catch (err) { msg.textContent = err.message; btn.disabled = false; prog.hidden = true; }
+      };
+    };
+    paint();
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const prevHtml = (m, type) => (type === 'video'
+    ? `<video src="${esc(m.src)}" ${m.poster ? `poster="${esc(m.poster)}"` : ''} muted playsinline loop autoplay></video><small>Current</small>`
+    : `<img src="${esc(m.src)}" alt=""><small>Current</small>`);
+
+  const wire = () => {
+    $$('[name=hmode]').forEach((r) => r.addEventListener('change', async () => {
+      try { st = await api('/hero/mode', { method: 'PUT', body: { mode: r.value } }); toast(st.mode === 'slides' ? 'Your slides are now on the home page' : 'The built-in video is back on the home page'); }
+      catch (err) { toast(err.message, true); }
+      render();
+    }));
+    $('#hs-new')?.addEventListener('click', () => { editing = {}; render(); });
+    $$('[data-edit]').forEach((b) => b.addEventListener('click', () => { editing = st.slides.find((x) => x.id === b.dataset.edit) || null; render(); }));
+    $$('[data-del]').forEach((b) => b.addEventListener('click', async () => {
+      const last = st.slides.length === 1 && st.mode === 'slides';
+      if (!confirm(last ? 'Remove the last slide? The built-in video will show again.' : 'Remove this slide?')) return;
+      try { st = await api(`/hero/slides/${encodeURIComponent(b.dataset.del)}`, { method: 'DELETE' }); toast('Slide removed'); if (editing?.id === b.dataset.del) editing = null; render(); }
+      catch (err) { toast(err.message, true); }
+    }));
+    const move = async (i, j) => {
+      const ids = st.slides.map((x) => x.id); [ids[i], ids[j]] = [ids[j], ids[i]];
+      try { st = await api('/hero/order', { method: 'PUT', body: { ids } }); render(); } catch (err) { toast(err.message, true); }
+    };
+    $$('[data-up]').forEach((b) => b.addEventListener('click', () => move(+b.dataset.up, +b.dataset.up - 1)));
+    $$('[data-down]').forEach((b) => b.addEventListener('click', () => move(+b.dataset.down, +b.dataset.down + 1)));
+  };
+  render();
+}
+
 function salePriceOf(original, percent, roundTo) {
   const step = roundTo * 100;
   const price = Math.round((original * (100 - percent)) / 100 / step) * step;

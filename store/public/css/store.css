@@ -1094,3 +1094,27 @@ main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp
 /* Home rows: "View all" sits close under the cards */
 .grid.one-row + .load-more, .row-scroll + .load-more { margin-top: clamp(4px, 1vw, 14px); }
 .best-section .row-head { margin-bottom: 18px; }
+
+/* ---------- Homepage hero: the owner's own image / video slides (Admin → Homepage hero) ---------- */
+.hero.hero-custom { background: #111; }
+.hero.hero-custom::before { display: none; }
+.hero-custom .hero-slide { display: flex; align-items: center; }
+.hero-custom .hero-slide picture { position: absolute; inset: 0; }
+.hero-custom .hero-slide img, .hero-custom .hero-slide video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; opacity: 1; }
+.hero-custom .hero-slide:not(.has-copy)::after { display: none; }
+.hero-custom .hero-copy h2 { color: #fff; font-size: clamp(32px, 5.5vw, 72px); margin: 0 0 10px; font-weight: 700; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; line-height: 1.05; }
+.hero-custom .hero-copy p { color: #fff; }
+.hero-hit { position: absolute; inset: 0; z-index: 1; }
+.hero-hit:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+.hero-custom .hero-dots { bottom: clamp(16px, 2vw, 28px); }
+.hero-custom .hero-dots button { width: 9px; height: 9px; box-shadow: 0 0 4px rgba(0, 0, 0, .35); }
+.hero-custom .hero-dots button[aria-current="true"] { background: #fff; }
+.hero-custom .hero-ctrl[hidden] { display: none; }
+@media (max-width: 900px) {
+  /* Without phone versions the slides keep their wide shape and the header sits above them. */
+  .hero.hero-custom:not(.tall) { aspect-ratio: 16 / 9; height: auto; min-height: 0; }
+  .hero-overlay .hero.hero-custom { background: #111; }
+  .hero-overlay .hero-custom .hero-slide video { object-position: 50% 50%; }
+  .hero-custom .hero-copy { padding-bottom: 0; }
+  .hero-custom .hero-dots { bottom: 22px; }
+}

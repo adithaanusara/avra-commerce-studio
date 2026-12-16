@@ -359,3 +359,82 @@ test('sale tool: % discount from the original price, remove restores it, admin o
   assert.equal(r.changed, 1);
   assert.deepEqual(row(), { price: 495000, compare_price: null });
 });
+
+test('homepage hero: image + video slides, file checks, order, home page swaps out the built-in video', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { default: sharp } = await import('sharp');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const box = (type, body) => { const b = Buffer.alloc(8 + body.length); b.writeUInt32BE(8 + body.length); b.write(type, 4, 'latin1'); body.copy(b, 8); return b; };
+  // Minimal MP4: ftyp + a sample description naming the codec (all the server reads).
+  const mp4 = (codec, brand = 'isom') => Buffer.concat([box('ftyp', Buffer.from(`${brand}\0\0\0\0isomavc1`, 'latin1')), box('stsd', Buffer.concat([Buffer.alloc(8), box(codec, Buffer.alloc(32))])), box('mdat', Buffer.alloc(256))]);
+  const png = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#a33' } }).png().toBuffer();
+  const poster = await sharp({ create: { width: 640, height: 360, channels: 3, background: '#333' } }).jpeg().toBuffer();
+  const send = (pathName, fields, files, headers = h) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    for (const [k, [buf, name]] of Object.entries(files)) fd.append(k, new Blob([buf]), name);
+    return req(`/api/admin${pathName}`, { method: 'POST', headers, body: fd });
+  };
+
+  assert.equal((await req('/api/admin/hero')).status, 401);
+  assert.equal((await send('/hero/slides', { type: 'image' }, { media: [png, 'a.png'] }, { cookie: h.cookie })).status, 403, 'missing CSRF token');
+  // slides mode needs a slide first
+  assert.equal((await req('/api/admin/hero/mode', { method: 'PUT', headers: h, json: { mode: 'slides' } })).status, 400);
+
+  let r = await send('/hero/slides', { type: 'image', title: 'New <b>season</b>', link: '/shop.html' }, { media: [png, 'a.png'] });
+  assert.equal(r.status, 200);
+  let st = await r.json();
+  assert.equal(st.slides.length, 1);
+  const img = st.slides[0];
+  assert.match(img.desktop.src, /^\/uploads\/[\w-]+\.webp$/);
+
+  // video checks: HEVC, MKV, fake files and outside links are refused
+  for (const [buf, re] of [[mp4('hvc1'), /HEVC/], [Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from('....matroska........')]), /MKV/], [Buffer.from('<html>not a video</html>'), /MP4/]]) {
+    r = await send('/hero/slides', { type: 'video' }, { media: [buf, 'x.mp4'] });
+    assert.equal(r.status, 400); assert.match((await r.json()).error, re);
+  }
+  r = await send('/hero/slides', { type: 'video', link: '//evil.example' }, { media: [mp4('avc1'), 'v.mp4'] });
+  assert.equal(r.status, 400);
+  r = await send('/hero/slides', { type: 'video', mediaWidth: '1920', mediaHeight: '1080' }, { media: [mp4('avc1'), 'v.mp4'], poster: [poster, 'cover.jpg'], mobileMedia: [mp4('avc1'), 'p.mp4'] });
+  assert.equal(r.status, 200);
+  st = await r.json();
+  const vid = st.slides[1];
+  assert.equal(vid.type, 'video');
+  assert.match(vid.desktop.src, /\.mp4$/); assert.match(vid.desktop.poster, /\.webp$/); assert.equal(vid.desktop.width, 1920);
+  assert.ok(vid.mobile?.src);
+  const v = await req(vid.desktop.src, { headers: { range: 'bytes=0-15' } });
+  assert.equal(v.status, 206, 'videos stream in parts');
+  assert.equal(v.headers.get('content-type'), 'video/mp4');
+
+  // reorder, then show the slides on the home page
+  assert.equal((await req('/api/admin/hero/order', { method: 'PUT', headers: h, json: { ids: [img.id] } })).status, 400);
+  st = await (await req('/api/admin/hero/order', { method: 'PUT', headers: h, json: { ids: [vid.id, img.id] } })).json();
+  assert.deepEqual(st.slides.map((x) => x.id), [vid.id, img.id]);
+  assert.equal((await req('/api/admin/hero/mode', { method: 'PUT', headers: h, json: { mode: 'slides' } })).status, 200);
+  const cfg = await (await req('/api/config')).json();
+  assert.equal(cfg.hero.length, 2);
+  assert.equal(cfg.hero[1].title, 'New <b>season</b>', 'sent as data; the page escapes it');
+  assert.equal(cfg.hero[0].id, undefined);
+  let home = await (await req('/')).text();
+  assert.doesNotMatch(home, /hero-video"|\/media\/hero-1080/);
+  assert.match(home, /class="hero hero-video hero-custom" id="hero"/);
+  assert.match(home, new RegExp(`rel="preload" as="image" href="${vid.desktop.poster}"`));
+
+  // edit keeps files that weren't replaced; a new type needs a new file
+  r = await send(`/hero/slides/${img.id}`, { type: 'video' }, {});
+  assert.equal(r.status, 400);
+  st = await (await send(`/hero/slides/${img.id}`, { type: 'image', title: 'Renamed' }, {})).json();
+  assert.equal(st.slides[1].desktop.src, img.desktop.src);
+  assert.equal(st.slides[1].title, 'Renamed');
+  assert.equal((await send('/hero/slides/nope', { type: 'image' }, {})).status, 404);
+
+  // removing a slide deletes its files; removing the last one brings the video back
+  assert.equal((await req(`/api/admin/hero/slides/${vid.id}`, { method: 'DELETE', headers: h })).status, 200);
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal((await req(vid.desktop.src)).status, 404);
+  st = await (await req(`/api/admin/hero/slides/${img.id}`, { method: 'DELETE', headers: h })).json();
+  assert.equal(st.mode, 'video');
+  home = await (await req('/')).text();
+  assert.match(home, /<video id="hero-video"/);
+});

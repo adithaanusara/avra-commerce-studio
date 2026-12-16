@@ -10,8 +10,9 @@ import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/imag
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
 import { listCustomers, createResetLink } from '../lib/customers.js';
+import { MAX_SLIDES, MAX_VIDEO_BYTES, saveHeroVideo, saveHeroImage, saveHeroPoster, heroSlides, heroFiles, deleteHeroFiles } from '../lib/hero.js';
 import { POLICIES, PLACEHOLDERS, MAX_POLICY_CHARS, getPolicy, savePolicy, resetPolicy, renderPolicy } from '../lib/policies.js';
-import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone } from '../lib/util.js';
+import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone, randomToken } from '../lib/util.js';
 
 export const router = Router();
 
@@ -23,6 +24,7 @@ const upload = multer({
   limits: { fileSize: 10 * 1024 * 1024, files: 20, fields: 40, fieldSize: 64 * 1024 },
 });
 const bulkUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 60 } });
+const heroUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_VIDEO_BYTES, files: 4, fields: 20, fieldSize: 8 * 1024 } });
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
 
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many login attempts. Try again later.' } });
@@ -592,17 +594,91 @@ router.delete('/policies/:key', (req, res) => {
   res.json(getPolicy(key));
 });
 
-router.post('/settings/hero', upload.single('image'), async (req, res) => {
-  const s = getSettings();
-  const hero = Array.isArray(s.hero) ? s.hero : [];
-  if (hero.length >= 5) throw bad('Up to 5 banner slides.');
-  if (!req.file) throw bad('Choose an image.');
-  const img = await saveProductImage(req.file.buffer);
+/* ---------- Homepage hero: built-in video, or the owner's own image / video slides ---------- */
+const heroState = () => { const s = getSettings(); return { mode: s.heroMode === 'images' ? 'slides' : 'video', slides: heroSlides(s), maxSlides: MAX_SLIDES, maxVideoMB: MAX_VIDEO_BYTES / 1048576 }; };
+const heroFields = [{ name: 'media', maxCount: 1 }, { name: 'mobileMedia', maxCount: 1 }, { name: 'poster', maxCount: 1 }, { name: 'mobilePoster', maxCount: 1 }];
+const dim = (v) => { const n = Number.parseInt(v, 10); return Number.isInteger(n) && n > 0 && n <= 10000 ? n : 0; };
+
+router.get('/hero', (req, res) => res.json(heroState()));
+
+router.put('/hero/mode', (req, res) => {
+  const mode = req.body?.mode;
+  if (mode !== 'video' && mode !== 'slides') throw bad('Choose what to show.');
+  if (mode === 'slides' && !heroSlides(getSettings()).length) throw bad('Add at least one slide first.');
+  saveSettings({ heroMode: mode === 'slides' ? 'images' : 'video' });
+  console.log(`[admin] ${req.admin.username} set the homepage hero to ${mode}`);
+  res.json(heroState());
+});
+
+// Add (no :id) or edit a slide. Files left out are kept; a new type needs a new main file.
+router.post(['/hero/slides', '/hero/slides/:id'], heroUpload.fields(heroFields), async (req, res) => {
+  const slides = heroSlides(getSettings());
+  const idx = req.params.id ? slides.findIndex((x) => x.id === req.params.id) : -1;
+  if (req.params.id && idx === -1) throw new HttpError(404, 'That slide no longer exists.');
+  if (!req.params.id && slides.length >= MAX_SLIDES) throw bad(`Up to ${MAX_SLIDES} slides.`);
+  const old = idx >= 0 ? slides[idx] : null;
+  const type = req.body.type === 'video' ? 'video' : req.body.type === 'image' ? 'image' : null;
+  if (!type) throw bad('Choose image or video.');
+  const f = (k) => req.files?.[k]?.[0];
+  const sameType = old?.type === type;
+  if (!f('media') && !sameType) throw bad(type === 'video' ? 'Choose the video.' : 'Choose the image.');
   const link = str(req.body.link, { max: 200 });
-  if (link && !sitePath(link)) throw bad('Banner link must be a site path like /shop.html');
-  hero.push({ src: img.src, thumb: img.thumb, tryon: img.tryon, title: str(req.body.title, { max: 80 }), subtitle: str(req.body.subtitle, { max: 140 }), link });
-  saveSettings({ hero });
-  res.json(getSettings());
+  if (link && !sitePath(link)) throw bad('Link must be a site path like /shop.html');
+  const slide = {
+    id: old?.id && !old.id.startsWith('old') ? old.id : randomToken(6), type,
+    desktop: sameType ? old.desktop : null, mobile: sameType ? old.mobile : null,
+    title: str(req.body.title, { max: 80, name: 'Title' }), subtitle: str(req.body.subtitle, { max: 140, name: 'Subtitle' }),
+    link, alt: str(req.body.alt, { max: 160, name: 'Description' }),
+  };
+  const made = [];
+  try {
+    const save = async (fileKey, posterKey, phone) => {
+      const file = f(fileKey);
+      if (!file) return null;
+      if (type === 'image') { const im = await saveHeroImage(file.buffer, phone); made.push(im.src); return im; }
+      const src = saveHeroVideo(file.buffer); made.push(src);
+      const pf = f(posterKey);
+      const poster = pf ? await saveHeroPoster(pf.buffer) : ''; if (poster) made.push(poster);
+      return { src, poster, width: dim(req.body[`${fileKey}Width`]), height: dim(req.body[`${fileKey}Height`]) };
+    };
+    const d = await save('media', 'poster', false);
+    const m = await save('mobileMedia', 'mobilePoster', true);
+    if (d) slide.desktop = d;
+    if (m) slide.mobile = m;
+    else if (req.body.removeMobile === 'true') slide.mobile = null;
+  } catch (e) { deleteHeroFiles(made); throw e; }
+  // Uploads take a while: place the slide in the list as it is now, not as it was when the request started.
+  const next = heroSlides(getSettings());
+  const at = old ? next.findIndex((x) => x.id === old.id) : -1;
+  if ((old && at === -1) || (!old && next.length >= MAX_SLIDES)) { deleteHeroFiles(made); throw bad('The slides changed meanwhile. Reload the page and try again.'); }
+  if (old) next[at] = slide; else next.push(slide);
+  saveSettings({ hero: next.map(({ legacy, ...x }) => x) });
+  if (old) { const keep = new Set(heroFiles(slide)); deleteHeroFiles(heroFiles(old).filter((p) => !keep.has(p))); }
+  console.log(`[admin] ${req.admin.username} ${old ? 'updated' : 'added'} a homepage ${type} slide`);
+  res.json(heroState());
+});
+
+router.delete('/hero/slides/:id', (req, res) => {
+  const slides = heroSlides(getSettings());
+  const old = slides.find((x) => x.id === req.params.id);
+  if (!old) throw new HttpError(404, 'That slide no longer exists.');
+  const next = slides.filter((x) => x !== old);
+  const patch = { hero: next.map(({ legacy, ...x }) => x) };
+  if (!next.length) patch.heroMode = 'video'; // nothing left to show: back to the built-in video
+  saveSettings(patch);
+  deleteHeroFiles(heroFiles(old));
+  console.log(`[admin] ${req.admin.username} removed a homepage slide`);
+  res.json(heroState());
+});
+
+router.put('/hero/order', (req, res) => {
+  const slides = heroSlides(getSettings());
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || ids.length !== slides.length || new Set(ids).size !== ids.length) throw bad('Reload the page and try again.');
+  const byId = new Map(slides.map((x) => [x.id, x]));
+  if (!ids.every((id) => byId.has(id))) throw bad('Reload the page and try again.');
+  saveSettings({ hero: ids.map((id) => byId.get(id)).map(({ legacy, ...x }) => x) });
+  res.json(heroState());
 });
 
 // Full-width homepage banner. Send `image` (desktop) and/or `mobileImage`; omitted files are kept.
@@ -750,15 +826,6 @@ router.delete('/settings/looks/:index', (req, res) => {
   const [removed] = looks.splice(int(req.params.index, { min: 0, max: MAX_LOOKS - 1 }), 1);
   if (removed?.image?.src) deleteImageFiles([{ src: removed.image.src }]);
   saveSettings({ looks });
-  res.json(getSettings());
-});
-
-router.delete('/settings/hero/:index', (req, res) => {
-  const s = getSettings();
-  const i = int(req.params.index, { min: 0, max: 10 });
-  const [removed] = s.hero.splice(i, 1);
-  if (removed) deleteImageFiles([removed]);
-  saveSettings({ hero: s.hero });
   res.json(getSettings());
 });
 

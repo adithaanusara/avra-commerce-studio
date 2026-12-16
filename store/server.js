@@ -9,6 +9,7 @@ import { HttpError } from './lib/util.js';
 import { getProductBySlug, publicProduct } from './lib/products.js';
 import { getSettings } from './lib/db.js';
 import { POLICIES, getPolicy, renderPolicy, prettyDate } from './lib/policies.js';
+import { publicHero } from './lib/hero.js';
 import { router as publicApi } from './routes/public.js';
 import { router as adminApi } from './routes/admin.js';
 import { router as paymentsApi } from './routes/payments.js';
@@ -41,7 +42,7 @@ const csp = (extra = {}) => ({
     imgSrc: ["'self'", 'data:', 'blob:'],
     connectSrc: ["'self'", ...(extra.connect || [])],
     workerSrc: ["'self'", ...(extra.worker || [])],
-    mediaSrc: ["'self'"],
+    mediaSrc: ["'self'", ...(extra.media || [])],
     objectSrc: ["'none'"],
     baseUri: ["'self'"],
     frameAncestors: ["'none'"],
@@ -63,9 +64,10 @@ const studioHelmet = helmet({
   strictTransportSecurity: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
-// Admin: WebAssembly for the in-browser automatic garment cut-out (onnxruntime-web).
+// Admin: WebAssembly for the in-browser automatic garment cut-out (onnxruntime-web);
+// blob: media to preview a chosen hero video (and grab its cover frame) before it's uploaded.
 const adminHelmet = helmet({
-  contentSecurityPolicy: csp({ script: ["'wasm-unsafe-eval'"] }),
+  contentSecurityPolicy: csp({ script: ["'wasm-unsafe-eval'"], media: ['blob:'] }),
   crossOriginEmbedderPolicy: false,
   strictTransportSecurity: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
@@ -170,6 +172,27 @@ for (const key of Object.keys(POLICIES)) {
   });
 }
 
+/* ---------- Home page: when the owner's own hero slides are on, drop the built-in video (and its preloads)
+   so it isn't downloaded or flashed before the slides appear; the first slide's picture is preloaded instead. ---------- */
+let homeTpl = null;
+app.get(['/', '/index', '/index.html'], (req, res, next) => {
+  const s = getSettings();
+  const slides = s.heroMode === 'images' ? publicHero(s) : [];
+  if (!slides.length) return next();
+  if (!homeTpl || !config.production) homeTpl = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
+  // Phones held upright use the phone versions only when every slide has one (see home.js).
+  const pick = (m) => (slides[0].type === 'image' ? m?.src : m?.poster) || '';
+  const tall = slides.every((x) => x.mobile), PHONE = '(max-width: 900px) and (orientation: portrait)';
+  const preload = (href, media) => (href ? `<link rel="preload" as="image" href="${esc(href)}" fetchpriority="high"${media ? ` media="${media}"` : ''}>` : '');
+  const preloads = tall ? preload(pick(slides[0].desktop), `not all and ${PHONE}`) + preload(pick(slides[0].mobile), PHONE) : preload(pick(slides[0].desktop));
+  const html = homeTpl
+    .replace(/<link rel="preload" as="image" href="\/media\/[^"]*"[^>]*>/g, '')
+    .replace(/<video id="hero-video"[\s\S]*?<\/video>/, '')
+    .replace('class="hero hero-video" id="hero"', 'class="hero hero-video hero-custom" id="hero"')
+    .replace('</head>', () => `${preloads}</head>`);
+  res.set('Cache-Control', 'no-cache').type('html').send(html);
+});
+
 /* ---------- Static storefront ---------- */
 app.use(express.static(PUBLIC, {
   extensions: ['html'], index: 'index.html',
@@ -187,7 +210,7 @@ app.use((req, res) => res.status(404).sendFile(path.join(PUBLIC, '404.html')));
 app.use((err, req, res, next) => {
   let status = err.status || err.statusCode || 500;
   let message = err instanceof HttpError ? err.message : 'Something went wrong. Please try again.';
-  if (err.code === 'LIMIT_FILE_SIZE') { status = 400; message = 'File is too large (max 10 MB).'; }
+  if (err.code === 'LIMIT_FILE_SIZE') { status = 400; message = req.path.includes('/hero/') ? 'File is too large (videos up to 40 MB, images up to 10 MB).' : 'File is too large (max 10 MB).'; }
   else if (err.code?.startsWith?.('LIMIT_')) { status = 400; message = 'Upload rejected: too many files or fields.'; }
   else if (err.type === 'entity.too.large') { status = 413; message = 'Request too large.'; }
   else if (err.type === 'entity.parse.failed') { status = 400; message = 'Invalid request.'; }
