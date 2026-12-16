@@ -46,6 +46,15 @@ export function publicProduct(p) {
   };
 }
 
+/**
+ * Clothes-only picture for the sale rail and the "drop into bag" animation:
+ * the cut-out made in Settings → Looks if there is one, else the automatic 3D cut-out made when the product was saved.
+ */
+export function railCutout(p, cutouts) {
+  const c = cutouts?.[p.id]?.src ? cutouts[p.id] : p.tryOnCut;
+  return c?.src ? { src: c.src, width: c.width, height: c.height } : null;
+}
+
 const BASE = `SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p LEFT JOIN categories c ON c.id = p.category_id`;
 
 export function listProducts({ category, q, sort, page = 1, limit = 24, featured, sale, admin = false, ids } = {}) {

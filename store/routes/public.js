@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
-import { listProducts, getProductBySlug, publicProduct } from '../lib/products.js';
+import { listProducts, getProductBySlug, publicProduct, railCutout } from '../lib/products.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
 import { HttpError, safeEqual, str } from '../lib/util.js';
 import * as customers from '../lib/customers.js';
@@ -59,7 +59,7 @@ router.get('/looks', (req, res) => {
     l.image = im ? { src: im.src, cutout: false } : null;
   }
   const cut = getSettings().cutouts || {};
-  for (const l of looks) l.products = l.products.map((p) => (cut[p.id]?.src ? { ...p, cutout: { src: cut[p.id].src, width: cut[p.id].width, height: cut[p.id].height } } : p));
+  for (const l of looks) l.products = l.products.map((p) => { const c = railCutout(p, cut); return c ? { ...p, cutout: c } : p; });
   res.json({ looks });
 });
 
@@ -91,8 +91,8 @@ router.get('/products/:slug', (req, res) => {
     ORDER BY RANDOM() LIMIT 4`).all(p.id, p.category_id);
   const product = publicProduct(p);
   // Garment cut-out (when the shop has one) so "Add to bag" can drop just the clothes into the bag.
-  const c = (getSettings().cutouts || {})[p.id];
-  if (c?.src) product.cutout = { src: c.src, width: c.width, height: c.height };
+  const c = railCutout(product, getSettings().cutouts);
+  if (c) product.cutout = c;
   res.json({ product, related: related.map(publicProduct) });
 });
 

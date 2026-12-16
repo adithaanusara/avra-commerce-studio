@@ -158,7 +158,8 @@ router.delete('/categories/:id', (req, res) => {
 
 /* ---------------- Products ---------------- */
 function adminProduct(p) {
-  return { ...publicProduct(p), stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []) };
+  const pub = publicProduct(p);
+  return { ...pub, stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []), railCut: (getSettings().cutouts || {})[p.id] || null };
 }
 
 router.get('/products', (req, res) => {

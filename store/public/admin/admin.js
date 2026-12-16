@@ -292,6 +292,20 @@ async function makeTryOnCuts(prod, say, force = false) {
   return prod;
 }
 
+// Sale items hang on the homepage rail as clothes only. The 3D cut-out already serves; if a sale item has
+// none (e.g. type "Other"), cut the clothes out of its first photo now, so nothing has to be done by hand.
+async function ensureRailCut(prod, say) {
+  if (!prod?.comparePrice || prod.railCut || prod.tryOnCut || !prod.images?.[0]?.src) return prod;
+  try {
+    const { autoCutout } = await import('/admin/cutout.js');
+    const blob = await autoCutout(prod.images[0].src, ({ stage, pct }) => say(`Sale rail cut-out: ${stage} · ${Math.round(pct * 100)}%`));
+    const fd = new FormData(); fd.append('image', blob, 'cutout.webp');
+    await api(`/settings/cutouts/${prod.id}`, { method: 'POST', form: fd });
+    saleCache = null;
+    return { ...prod, railCut: true };
+  } catch (e) { toast(`Sale rail cut-out: ${e.message}`, true); return prod; }
+}
+
 async function productForm(idArg) {
   const isNew = idArg === 'new';
   const [p, cats] = await Promise.all([isNew ? null : api(`/products/${idArg}`), getCats(true)]);
@@ -514,6 +528,7 @@ async function productForm(idArg) {
       } else if (sgRemove) saved = await api(`/products/${saved.id}/size-guide`, { method: 'DELETE' });
       toast('Saved');
       saved = await makeTryOnCuts(saved, (msg) => { btn.textContent = msg; }) || saved;
+      saved = await ensureRailCut(saved, (msg) => { btn.textContent = msg; });
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
     } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }
   });
@@ -628,7 +643,7 @@ async function wireLooks(s) {
       ${items.length ? `<div class="look-pick">${items.map((p) => `<label class="pick${picked.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${picked.has(p.id) ? 'checked' : ''}>
         <img src="${esc(thumbOf(p))}" alt=""><span>${esc(p.name)}</span><small>${money(p.price)} <s>${money(p.comparePrice)}</s>${p.active ? '' : ' · hidden'}</small></label>`).join('')}</div>`
         : '<p class="notice">No products are on sale. Edit a product and set a “Compare at” price higher than its price.</p>'}
-      <div class="look-cuts-wrap"><h4>Garment cut-outs</h4><p class="hint">Just the clothes, hanging on the rail. Press <b>Auto cut-out</b> to use the product photo, or upload any photo — the background and the model are removed automatically (the first time downloads the AI, about 220 MB). A ready-made transparent PNG/WebP is saved as it is. Saved straight away and reused in every look.</p><div id="look-cuts" class="look-cuts"></div></div>
+      <div class="look-cuts-wrap"><h4>Garment cut-outs</h4><p class="hint">Just the clothes, hanging on the rail (and dropping into the bag on <b>Add</b>). They are made <b>automatically</b> from the product photo when the product or this look is saved. Not happy with one? Press <b>Auto cut-out</b> to redo it, or upload another photo — the background and the model are removed automatically. A ready-made transparent PNG/WebP is saved as it is.</p><div id="look-cuts" class="look-cuts"></div></div>
       <div class="tools"><button type="button" class="btn" id="look-save">Save look</button><button type="button" class="btn outline" id="look-cancel">Cancel</button></div>`;
     ed.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     const count = () => ed.querySelectorAll('.pick input:checked').length;
@@ -639,8 +654,8 @@ async function wireLooks(s) {
       $('#look-cuts').innerHTML = ids.length ? ids.map((id) => {
         const p = itemById.get(id), c = cuts[id];
         return `<div class="cut-tile" data-cut="${id}">
-          <div class="cut-prev">${c ? `<img src="${esc(c.src)}" alt="">` : '<span>No cut-out<br>(photo is used)</span>'}</div>
-          <b>${esc(p?.name || `#${id}`)}</b>
+          <div class="cut-prev">${c ? `<img src="${esc(c.src)}" alt="">` : p?.tryOnCut ? `<img src="${esc(p.tryOnCut.src)}" alt="">` : '<span>No cut-out yet<br>(made when you save)</span>'}</div>
+          <b>${esc(p?.name || `#${id}`)}</b>${!c && p?.tryOnCut ? '<small class="hint">Automatic, from the product photo</small>' : ''}
           ${p?.images?.[0]?.src ? `<button type="button" class="btn small" data-cut-auto="${id}">Auto cut-out</button>` : ''}
           <label class="btn small outline">${c ? 'Replace' : 'Upload photo'}<input type="file" accept="image/png,image/webp,image/jpeg" hidden data-cut-file="${id}"></label>
           ${c ? `<button type="button" class="btn small danger" data-cut-del="${id}">Delete</button>` : ''}
@@ -696,6 +711,21 @@ async function wireLooks(s) {
     }));
     $('#look-cancel').onclick = () => { ed.hidden = true; ed.innerHTML = ''; };
     $('#look-save').onclick = async (e) => {
+      // Items with no clothes-only picture yet: cut them out of their product photo first.
+      const missing = [...ed.querySelectorAll('.pick input:checked')].map((c) => +c.value)
+        .filter((id) => !cuts[id] && !itemById.get(id)?.tryOnCut && itemById.get(id)?.images?.[0]?.src);
+      if (missing.length) {
+        const sb = e.currentTarget; sb.disabled = true;
+        const { autoCutout } = await import('/admin/cutout.js');
+        for (const [k, id] of missing.entries()) {
+          try {
+            const blob = await autoCutout(itemById.get(id).images[0].src, ({ stage, pct }) => { sb.textContent = `Cut-out ${k + 1}/${missing.length}: ${stage} · ${Math.round(pct * 100)}%`; });
+            const fd = new FormData(); fd.append('image', blob, 'cutout.webp');
+            cuts = (await api(`/settings/cutouts/${id}`, { method: 'POST', form: fd })).cutouts || {}; s.cutouts = cuts;
+          } catch (err) { toast(`${itemById.get(id).name}: ${err.message}`, true); }
+        }
+        sb.disabled = false; sb.textContent = 'Save look';
+      }
       const checked = new Set([...ed.querySelectorAll('.pick input:checked')].map((c) => +c.value));
       const ids = [...order.filter((id) => checked.has(id)), ...[...checked].filter((id) => !order.includes(id))];
       if (!ids.length) return toast('Choose at least one sale item', true);
