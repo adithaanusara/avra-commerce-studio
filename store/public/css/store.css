@@ -753,7 +753,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
   .grid.one-row > :nth-child(n+4) { display: flex; }
 }
 /* Shop by category: tall photo tiles; hover zooms the photo, lifts the name and shows "Shop now" */
-.cat-section { padding-top: 0; margin-top: calc(-1 * clamp(24px, 3.6vw, 46px)); padding-bottom: 10px; }
+.cat-section { padding-top: 0; margin-top: calc(-1 * clamp(8px, 2vw, 30px)); padding-bottom: 10px; }
 .cat-section + .promo-banner { margin-top: 0; margin-bottom: clamp(8px, 1.5vw, 20px); }
 .cat-section ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
 .cat-head { margin-bottom: clamp(16px, 2vw, 26px); padding-bottom: 14px; border-bottom: 1px solid var(--line); }
@@ -785,7 +785,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 }
 @media (prefers-reduced-motion: reduce) { .cat-tile img, .cat-name, .cat-cta, .cat-cta::after { transition: none; } }
 /* Best sellers: a single row that scrolls sideways */
-.best-section { padding-top: 0; margin-top: calc(-1 * clamp(24px, 3.6vw, 46px)); }
+.best-section { padding-top: 0; margin-top: calc(-1 * clamp(8px, 2vw, 30px)); }
 .row-head { display: flex; align-items: center; justify-content: center; position: relative; }
 .row-nav { position: absolute; right: 0; display: flex; gap: 8px; }
 .row-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; cursor: pointer; transition: background .2s, border-color .2s; }
@@ -1093,3 +1093,4 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1, .cat-head 
 main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp(28px, 3vw, 40px); }
 /* Home rows: "View all" sits close under the cards */
 .grid.one-row + .load-more, .row-scroll + .load-more { margin-top: clamp(4px, 1vw, 14px); }
+.best-section .row-head { margin-bottom: 18px; }
