@@ -127,12 +127,12 @@ export function productCard(p, cfg) {
   const photos = first ? p.images.filter((im) => !im.color || im.color === first) : p.images;
   const img = photos[0], alt = photos[1], n = photos.length;
   const off = p.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
-  return `<article class="card${!p.inStock && !p.customizable ? ' is-out' : ''}">
+  return `<article class="card${!p.inStock ? ' is-out' : ''}">
     <div class="card-fig">
       <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}"${n > 1 ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
         ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
         ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
-        ${!p.inStock && !p.customizable ? '<span class="sold-tag">Sold out</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
+        ${!p.inStock ? '<span class="sold-tag">Sold out</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
         ${n > 1 ? `<span class="card-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''}
       </a>
     </div>
