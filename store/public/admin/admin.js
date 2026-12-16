@@ -65,6 +65,7 @@ async function route() {
     else if (page === 'settings') await settings();
     else if (page === 'account') await accountView();
     else if (page === 'policies') await policiesView(arg);
+    else if (page === 'sale') await saleView();
     else await dashboard();
   } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -332,6 +333,8 @@ async function productForm(idArg) {
         <div class="grid3"><label>Price (Rs.) *<input name="price" type="number" min="1" step="0.01" required value="${p ? p.price / 100 : ''}"></label>
           <label>Original price (Rs.)<input name="comparePrice" type="number" min="0" step="0.01" value="${p?.comparePrice ? p.comparePrice / 100 : ''}" placeholder="for sale items"></label>
           <label>Stock (ready-made)<input name="stock" type="number" min="0" value="${p?.stock ?? 0}"></label></div>
+        <div class="pf-sale"><label>Sale %<input id="pf-pct" type="number" min="1" max="90" step="1" inputmode="numeric" placeholder="e.g. 20" value="${p?.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : ''}"></label>
+          <span class="hint">Type a % to fill the sale price from the original price (rounded to Rs. 10). <button type="button" class="link" id="pf-nosale">Remove sale</button></span></div>
         <div><label>Ready-made sizes</label><div class="sizes-pick">${SIZES.map((s) => `<label><input type="checkbox" name="size" value="${s}" ${(p ? p.sizes.includes(s) : ['S', 'M', 'L', 'XL'].includes(s)) ? 'checked' : ''}> ${s}</label>`).join('')}</div>
           <label class="extra-sizes">Other sizes <span class="hint">(optional, separated by commas, e.g. 3XL, 8, 10, 12)</span><input name="extraSizes" maxlength="160" value="${esc((p?.sizes || []).filter((x) => !SIZES.includes(x)).join(', '))}"></label></div>
       </div>
@@ -496,6 +499,24 @@ async function productForm(idArg) {
     try { await api(`/products/${p.id}`, { method: 'DELETE' }); toast('Deleted'); location.hash = '#/products'; }
     catch (e) { toast(e.message, true); }
   });
+
+  // Sale %: keeps the original price in "Original price" and works the sale price out from it.
+  {
+    const pf = $('#pform');
+    const original = () => { const pr = Number(pf.price.value) || 0, cp = Number(pf.comparePrice.value) || 0; return Math.round((cp > pr ? cp : pr) * 100); };
+    $('#pf-pct').addEventListener('input', (e) => {
+      const P = Number(e.target.value), orig = original();
+      if (!Number.isInteger(P) || P < 1 || P > 90 || !orig) return;
+      const np = salePriceOf(orig, P, 10);
+      if (np) { pf.comparePrice.value = orig / 100; pf.price.value = np / 100; }
+    });
+    $('#pf-nosale').addEventListener('click', () => {
+      const pr = Number(pf.price.value) || 0, cp = Number(pf.comparePrice.value) || 0;
+      if (cp > pr) pf.price.value = cp;
+      pf.comparePrice.value = ''; $('#pf-pct').value = '';
+      toast('Sale removed — press Save to keep it.');
+    });
+  }
 
   $('#pform').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -981,6 +1002,114 @@ async function accountView() {
     render();
   }
   render();
+}
+
+/* ---------------- Sale: discount many products by % ---------------- */
+// Same maths as the server (routes/admin.js salePrice) so the preview matches what gets saved.
+function salePriceOf(original, percent, roundTo) {
+  const step = roundTo * 100;
+  const price = Math.round((original * (100 - percent)) / 100 / step) * step;
+  return price >= 100 && price < original ? price : null;
+}
+const rs = (c) => 'Rs. ' + (c / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+async function saleView() {
+  const cats = await getCats(true);
+  const st = { category: '', q: '', show: 'all', percent: '', roundTo: 10, rows: [], picked: new Set() };
+  view.innerHTML = `<div class="head"><div><h1>Sale</h1><p class="sub">Choose clothes, set a discount %, and apply. The old price shows crossed out on the website and the item joins the Sale Edit.</p></div></div>
+  <div class="card sale-filters">
+    <div class="tools">
+      <select id="sf-cat" aria-label="Category"><option value="">All categories</option>${cats.map((c) => `<option value="${esc(c.slug)}">${esc(c.name)} (${c.count})</option>`).join('')}</select>
+      <input id="sf-q" type="search" placeholder="Search name or SKU" maxlength="80">
+      <div class="seg" role="tablist" aria-label="Show">${[['all', 'All'], ['on', 'On sale'], ['off', 'Not on sale']].map(([k, l]) => `<button type="button" role="tab" data-show="${k}" aria-selected="${k === 'all'}">${l}</button>`).join('')}</div>
+    </div>
+  </div>
+  <div class="sale-bar card">
+    <div class="sale-pct">
+      <label>Discount %<input id="sf-pct" type="number" min="1" max="90" step="1" inputmode="numeric" placeholder="e.g. 20"></label>
+      <div class="sale-quick">${[10, 15, 20, 25, 30, 40, 50].map((n) => `<button type="button" class="pol-chip" data-pct="${n}">${n}%</button>`).join('')}</div>
+      <label>Round price to<select id="sf-round"><option value="1">Rs. 1</option><option value="10" selected>Rs. 10</option><option value="50">Rs. 50</option><option value="100">Rs. 100</option></select></label>
+    </div>
+    <div class="sale-acts">
+      <span class="sale-count" id="sf-count">0 selected</span>
+      <button class="btn" id="sf-apply" type="button" disabled>Apply sale</button>
+      <button class="btn outline" id="sf-remove" type="button" disabled>Remove sale</button>
+    </div>
+    <p class="hint" id="sf-status"></p>
+  </div>
+  <div id="sf-list"><p class="empty">Loading…</p></div>`;
+  const pct = () => { const n = Number($('#sf-pct').value); return Number.isInteger(n) && n >= 1 && n <= 90 ? n : 0; };
+  const visible = () => st.rows.filter((p) => st.show === 'all' || (st.show === 'on' ? p.comparePrice : !p.comparePrice));
+  const renderList = () => {
+    const rows = visible(), P = pct();
+    const allOn = rows.length && rows.every((p) => st.picked.has(p.id));
+    $('#sf-list').innerHTML = rows.length ? `<div class="table-wrap"><table class="sale-table"><thead><tr>
+      <th><input type="checkbox" id="sf-all" aria-label="Select all shown" ${allOn ? 'checked' : ''}></th><th></th><th>Product</th><th>Price now</th><th>Original</th><th>New price</th></tr></thead><tbody>
+      ${rows.map((p) => {
+        const orig = p.comparePrice || p.price, off = p.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
+        const np = st.picked.has(p.id) && P ? salePriceOf(orig, P, st.roundTo) : null;
+        return `<tr class="${st.picked.has(p.id) ? 'picked' : ''}" data-id="${p.id}">
+        <td><input type="checkbox" data-pick="${p.id}" ${st.picked.has(p.id) ? 'checked' : ''} aria-label="Select ${esc(p.name)}"></td>
+        <td>${p.thumb ? `<img class="thumb" src="${esc(p.thumb)}" alt="" loading="lazy">` : '<div class="thumb"></div>'}</td>
+        <td><strong>${esc(p.name)}</strong>${p.active ? '' : ' <span class="rt">Hidden</span>'}<br><small>${esc(p.sku || '—')} · ${esc(p.category || 'No category')}</small></td>
+        <td>${rs(p.price)}${off ? ` <span class="rt sale">${off}% off</span>` : ''}</td>
+        <td>${p.comparePrice ? `<s>${rs(p.comparePrice)}</s>` : '<span class="muted">—</span>'}</td>
+        <td>${np ? `<b>${rs(np)}</b> <span class="muted">(${P}% off ${rs(orig)})</span>` : st.picked.has(p.id) && P ? '<span class="warn">too small</span>' : '<span class="muted">—</span>'}</td></tr>`;
+      }).join('')}</tbody></table></div>` : '<p class="empty">No products here.</p>';
+    $('#sf-all')?.addEventListener('change', (e) => { rows.forEach((p) => (e.target.checked ? st.picked.add(p.id) : st.picked.delete(p.id))); renderList(); });
+    $$('[data-pick]').forEach((c) => c.addEventListener('change', () => { const id = +c.dataset.pick; c.checked ? st.picked.add(id) : st.picked.delete(id); renderList(); }));
+    bar();
+  };
+  const bar = () => {
+    const n = st.picked.size, P = pct(), onSale = st.rows.filter((p) => st.picked.has(p.id) && p.comparePrice).length;
+    $('#sf-count').textContent = `${n} selected`;
+    $('#sf-apply').disabled = !n || !P;
+    $('#sf-apply').textContent = P && n ? `Apply ${P}% to ${n} item${n > 1 ? 's' : ''}` : 'Apply sale';
+    $('#sf-remove').disabled = !onSale;
+    $('#sf-remove').textContent = onSale ? `Remove sale from ${onSale}` : 'Remove sale';
+  };
+  const load = async () => {
+    $('#sf-list').innerHTML = '<p class="empty">Loading…</p>';
+    const r = await api(`/sale/products?category=${encodeURIComponent(st.category)}&q=${encodeURIComponent(st.q)}`);
+    st.rows = r.products;
+    const ids = new Set(st.rows.map((p) => p.id));
+    for (const id of [...st.picked]) if (!ids.has(id)) st.picked.delete(id);
+    renderList();
+  };
+  $('#sf-cat').addEventListener('change', (e) => { st.category = e.target.value; st.picked.clear(); load(); });
+  let qt = 0;
+  $('#sf-q').addEventListener('input', (e) => { clearTimeout(qt); qt = setTimeout(() => { st.q = e.target.value.trim(); load(); }, 300); });
+  $$('[data-show]').forEach((b) => b.addEventListener('click', () => { st.show = b.dataset.show; $$('[data-show]').forEach((x) => x.setAttribute('aria-selected', String(x === b))); renderList(); }));
+  $('#sf-pct').addEventListener('input', renderList);
+  $$('[data-pct]').forEach((b) => b.addEventListener('click', () => { $('#sf-pct').value = b.dataset.pct; renderList(); }));
+  $('#sf-round').addEventListener('change', (e) => { st.roundTo = Number(e.target.value); renderList(); });
+  const status = (t) => { $('#sf-status').textContent = t; };
+  $('#sf-apply').addEventListener('click', async () => {
+    const P = pct(), ids = [...st.picked];
+    if (!P || !ids.length) return;
+    if (!confirm(`Put ${ids.length} item${ids.length > 1 ? 's' : ''} on ${P}% sale? Prices change on the website straight away.`)) return;
+    $('#sf-apply').disabled = true;
+    try {
+      const r = await api('/sale/apply', { method: 'POST', body: { ids, percent: P, roundTo: st.roundTo } });
+      toast(`${r.changed} item${r.changed === 1 ? '' : 's'} now on ${P}% sale${r.skipped ? ` · ${r.skipped} skipped (price too small)` : ''}.`);
+      saleCache = null; st.picked.clear();
+      await load();
+      // Clothes-only pictures for the homepage sale rail (made in this browser, one by one).
+      const need = r.products.filter((p) => !p.railCut && !p.tryOnCut && p.images?.[0]?.src);
+      for (let i = 0; i < need.length; i++) await ensureRailCut(need[i], (t) => status(`Item ${i + 1}/${need.length} — ${t}`));
+      status(need.length ? 'Sale rail pictures ready.' : '');
+    } catch (e) { toast(e.message, true); bar(); }
+  });
+  $('#sf-remove').addEventListener('click', async () => {
+    const ids = st.rows.filter((p) => st.picked.has(p.id) && p.comparePrice).map((p) => p.id);
+    if (!ids.length) return;
+    if (!confirm(`Take ${ids.length} item${ids.length > 1 ? 's' : ''} off sale? The original price comes back.`)) return;
+    try {
+      const r = await api('/sale/remove', { method: 'POST', body: { ids } });
+      toast(`${r.changed} item${r.changed === 1 ? '' : 's'} back to full price.`);
+      saleCache = null; st.picked.clear(); await load();
+    } catch (e) { toast(e.message, true); }
+  });
+  await load();
 }
 
 /* ---------------- Policies (Terms, Privacy, Refund, Delivery) ---------------- */

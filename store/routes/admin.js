@@ -169,6 +169,56 @@ router.get('/products', (req, res) => {
   res.json({ total: r.total, page: r.page, pages: r.pages, products: r.rows.map(adminProduct) });
 });
 
+/* Sale tool: put many products on sale at once by percentage, or take them off sale.
+   The original price is kept in compare_price, so a second discount is worked out from the
+   original price (not stacked), and "Remove sale" puts the original price back. */
+router.get('/sale/products', (req, res) => {
+  const r = listProducts({ admin: true, q: str(req.query.q, { max: 80 }) || undefined, category: str(req.query.category, { max: 80 }) || undefined, sort: 'name', limit: 2000 });
+  res.json({ total: r.total, products: r.rows.map((p) => ({
+    id: p.id, name: p.name, sku: p.sku || '', active: !!p.active, category: p.category_name || '',
+    price: p.price, comparePrice: p.compare_price > p.price ? p.compare_price : null,
+    thumb: json(p.images, [])[0]?.thumb || '',
+  })) });
+});
+const saleIds = (v) => {
+  if (!Array.isArray(v) || !v.length) throw bad('Choose at least one product.');
+  if (v.length > 2000) throw bad('Too many products at once (max 2000).');
+  return [...new Set(v.map((x) => int(x, { min: 1, name: 'Product' })))];
+};
+function salePrice(original, percent, roundTo) {
+  const step = roundTo * 100; // rupees -> cents
+  const price = Math.round((original * (100 - percent)) / 100 / step) * step;
+  return price >= 100 && price < original ? price : null;
+}
+router.post('/sale/apply', (req, res) => {
+  const ids = saleIds(req.body?.ids);
+  const percent = int(req.body?.percent, { min: 1, max: 90, name: 'Discount %' });
+  const roundTo = [1, 10, 50, 100].includes(Number(req.body?.roundTo)) ? Number(req.body.roundTo) : 10;
+  const get = db.prepare('SELECT id, price, compare_price FROM products WHERE id = ?');
+  const upd = db.prepare(`UPDATE products SET price = ?, compare_price = ?, updated_at = datetime('now') WHERE id = ?`);
+  const changed = [], skipped = [];
+  tx(() => {
+    for (const id of ids) {
+      const p = get.get(id);
+      if (!p) continue;
+      const original = p.compare_price > p.price ? p.compare_price : p.price;
+      const price = salePrice(original, percent, roundTo);
+      if (price == null) { skipped.push(id); continue; }
+      upd.run(price, original, id); changed.push(id);
+    }
+  });
+  console.log(`[admin] ${req.admin.username} put ${changed.length} product(s) on ${percent}% sale`);
+  res.json({ changed: changed.length, skipped: skipped.length, products: changed.map((id) => adminProduct(getProductById(id))) });
+});
+router.post('/sale/remove', (req, res) => {
+  const ids = saleIds(req.body?.ids);
+  const upd = db.prepare(`UPDATE products SET price = compare_price, compare_price = NULL, updated_at = datetime('now') WHERE id = ? AND compare_price > price`);
+  let changed = 0;
+  tx(() => { for (const id of ids) changed += Number(upd.run(id).changes); });
+  console.log(`[admin] ${req.admin.username} took ${changed} product(s) off sale`);
+  res.json({ changed });
+});
+
 router.get('/products/:id', (req, res) => {
   const p = getProductById(int(req.params.id, { min: 1 }));
   if (!p) throw new HttpError(404, 'Product not found.');

@@ -335,3 +335,27 @@ test('policies: admin text is rendered safely and only admins can change it', as
   assert.equal((await req('/api/admin/policies/terms', { method: 'DELETE', headers: h })).status, 200);
   assert.match(await (await req('/terms.html')).text(), /1\. Orders/);
 });
+
+test('sale tool: % discount from the original price, remove restores it, admin only', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const row = () => ({ ...db.prepare("SELECT price, compare_price FROM products WHERE sku = 'T1'").get() });
+  const id = db.prepare("SELECT id FROM products WHERE sku = 'T1'").get().id;
+  db.prepare('UPDATE products SET price = 495000, compare_price = NULL WHERE id = ?').run(id);
+  assert.equal((await req('/api/admin/sale/apply', { method: 'POST', json: { ids: [id], percent: 20 } })).status, 401);
+  assert.equal((await req('/api/admin/sale/apply', { method: 'POST', headers: { cookie: h.cookie }, json: { ids: [id], percent: 20 } })).status, 403, 'missing CSRF token');
+  assert.equal((await req('/api/admin/sale/apply', { method: 'POST', headers: h, json: { ids: [id], percent: 95 } })).status, 400);
+  assert.equal((await req('/api/admin/sale/apply', { method: 'POST', headers: h, json: { ids: [], percent: 20 } })).status, 400);
+  let r = await (await req('/api/admin/sale/apply', { method: 'POST', headers: h, json: { ids: [id], percent: 20, roundTo: 10 } })).json();
+  assert.equal(r.changed, 1);
+  assert.deepEqual(row(), { price: 396000, compare_price: 495000 }); // 4950 * 0.8 = 3960
+  // a new % is worked out from the original price, not stacked on the sale price
+  await req('/api/admin/sale/apply', { method: 'POST', headers: h, json: { ids: [id], percent: 30, roundTo: 100 } });
+  assert.deepEqual(row(), { price: 350000, compare_price: 495000 }); // 4950 * 0.7 = 3465 -> 3500
+  const listed = await (await req('/api/products?sale=1')).json();
+  assert.ok(listed.products.some((p) => p.id === id), 'shows in the public sale list');
+  r = await (await req('/api/admin/sale/remove', { method: 'POST', headers: h, json: { ids: [id] } })).json();
+  assert.equal(r.changed, 1);
+  assert.deepEqual(row(), { price: 495000, compare_price: null });
+});
