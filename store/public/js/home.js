@@ -127,8 +127,6 @@ if (banner?.src) {
     addEventListener('resize', onScroll, { passive: true });
   }
 }
-if (cfg.freeShippingOver) $('#usp-ship').textContent = `Free delivery over Rs. ${Number(cfg.freeShippingOver).toLocaleString('en-US')}`;
-if (cfg.exchangeDays) $('#usp-exchange').textContent = `Exchange within ${cfg.exchangeDays} days`;
 
 // Sale Edit countdown (set in Admin → Settings). Hidden once the time is up.
 {
