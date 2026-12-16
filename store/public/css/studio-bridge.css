@@ -137,3 +137,7 @@ html:has(body.tt-bridged) { background: #fff; }
 .tt-bridged .toast { background: var(--tt-ink); }
 @media (max-width: 520px) { .tt-badge { display: none; } }
 .tt-bridged .tt-flow input:focus-visible, .tt-bridged .tt-side input:focus-visible { outline: none; }
+.tt-field.guess .tt-in { border-color: #d9a400; background: #fffbea; }
+.tt-field.guess b::after { content: ' · estimate, please check'; color: #8a6a00; font-weight: 500; font-size: 12px; }
+.tt-small.warn { color: #8a6a00; }
+.tt-bridged .tt-flow label:has(input:focus-visible), .tt-bridged .tt-side label:has(input:focus-visible) { outline: none; }

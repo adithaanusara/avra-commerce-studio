@@ -47,6 +47,18 @@ function setBody(id, value) {
   fire(el, 'change');
 }
 
+// Typical proportions for a woman of a given height (cm), used when a size can't be read from the photos
+// or isn't typed: the avatar is still made and dressed, and those boxes are marked "please check".
+const RATIO = { chest: 0.56, waist: 0.45, hips: 0.6, shoulders: 0.235, arm: 0.335, inseam: 0.45 };
+const guessed = new Set();
+function fillGaps() {
+  const h = readBody().height;
+  const gaps = missing().filter((k) => RATIO[k]);
+  if (!(h >= 120) || !gaps.length) return [];
+  for (const k of gaps) { setBody(k, Math.round(h * RATIO[k])); guessed.add(k); }
+  return gaps;
+}
+
 function clampInto(input, v) {
   const lo = Number(input.min), hi = Number(input.max);
   let n = Math.round(v);
@@ -256,7 +268,7 @@ function buildFlow() {
     <h2>Your avatar is ready</h2>
     ${product ? `<div class="tt-fit">${product.images[0]?.thumb ? `<img src="${esc(product.images[0].thumb)}" alt="">` : ''}<div><strong>${name}</strong><p id="tt-fit-status" role="status">Putting it on your avatar…</p></div></div>` : ''}
     <h3>Your measurements</h3>
-    <p class="tt-small" id="tt-side-msg">Change any number — your avatar updates.</p>
+    <p class="tt-small" id="tt-side-msg">Change any number — your avatar and the dress update.</p>
     <div class="tt-fields tt-compact">${FIELDS.map((f) => `
       <label class="tt-field"><span><b>${f.label}</b></span>
         <span class="tt-in"><input type="number" data-s="${f.id}" inputmode="decimal" min="${f.min}" max="${f.max}" step="0.5"><i>cm</i></span></label>`).join('')}
@@ -320,9 +332,11 @@ function wirePhotos(flow) {
       return !go.disabled && !/Analyzing/.test($('#analyze span')?.textContent || '');
     }, 180000, 400);
     if (!done || status?.classList.contains('error')) { stage('start'); return msg(m, status?.textContent || 'Something went wrong. Try clearer photos.'); }
+    guessed.clear();
+    const gaps = fillGaps().filter((k) => FIELDS.some((f) => f.id === k));
     stage('avatar');
-    const need = missing();
-    if (need.length) msg($('#tt-side-msg'), 'We couldn’t read some sizes from your photos. Please fill the marked boxes.');
+    if (gaps.length) msg($('#tt-side-msg'), 'Some sizes were hard to read from your photos, so we estimated them. Please check the marked ones.');
+    else msg($('#tt-side-msg'), 'Change any number — your avatar and the dress update.', false);
   });
 }
 
@@ -344,8 +358,11 @@ function wireManual(flow) {
     $('#manual-button').click();
     await wait(100);
     // Sizes not asked for are estimated from height (typical proportions); the customer can change them later.
-    const est = { shoulders: v.shoulders || Math.round(v.height * 0.235), arm: Math.round(v.height * 0.335), inseam: Math.round(v.height * 0.45) };
+    const est = { shoulders: v.shoulders || Math.round(v.height * RATIO.shoulders), arm: Math.round(v.height * RATIO.arm), inseam: Math.round(v.height * RATIO.inseam) };
+    guessed.clear();
+    if (!v.shoulders) guessed.add('shoulders');
     for (const [k, n] of Object.entries({ ...v, ...est })) setBody(k, n);
+    msg($('#tt-side-msg'), 'Change any number — your avatar and the dress update.', false);
     await wait(300);
     if ($('#confirm') && !$('#confirm').disabled) $('#confirm').click();
     stage('avatar');
@@ -359,6 +376,7 @@ function syncSide() {
     if (!el || el === document.activeElement) continue;
     el.value = b[f.id] != null ? Math.round(b[f.id] * 2) / 2 : '';
     el.closest('.tt-field').classList.toggle('need', need.has(f.id));
+    el.closest('.tt-field').classList.toggle('guess', guessed.has(f.id) && !need.has(f.id));
   }
 }
 
@@ -367,9 +385,10 @@ function wireSide(side) {
     el.addEventListener('change', () => {
       const f = FIELDS.find((x) => x.id === el.dataset.s), n = +el.value;
       if (!(n >= f.min && n <= f.max)) { msg($('#tt-side-msg'), `${f.label}: enter a number between ${f.min} and ${f.max} cm.`); syncSide(); return; }
-      msg($('#tt-side-msg'), 'Change any number — your avatar updates.', false);
       setBody(f.id, n);
-      el.closest('.tt-field').classList.remove('need');
+      guessed.delete(f.id);
+      el.closest('.tt-field').classList.remove('need', 'guess');
+      if (!$$('.tt-side .tt-field.guess, .tt-side .tt-field.need').length) msg($('#tt-side-msg'), 'Change any number — your avatar and the dress update.', false);
     });
   }
   setInterval(() => { if (document.body.dataset.ttStage === 'avatar') syncSide(); }, 1500);
@@ -434,7 +453,7 @@ function autoFit(canFit) {
     if (sig === fitted || Date.now() - since < 1000) return;
     running = true;
     try {
-      if (fillGarment(product)) return;
+      if (fillGarment(product)) { card(`Fill your bust, waist and hips to see the ${kind} on your avatar.`, true); return; }
       await wait(150);
       if (apply.disabled) return;
       const before = status?.textContent;
