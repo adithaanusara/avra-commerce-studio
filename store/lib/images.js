@@ -45,6 +45,18 @@ export async function saveBannerImage(buf, { maxWidth = 2400, minWidth = 1000 } 
   return { src: `/uploads/${id}.webp`, width: info.width, height: info.height };
 }
 
+/** Women-menu picture: cropped to 4:5 around the most interesting part (the model), WebP. */
+export async function saveMenuImage(buf) {
+  if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
+  fs.mkdirSync(config.uploadDir, { recursive: true });
+  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const meta = await img.metadata();
+  if (!meta.width || meta.width < 400 || meta.height < 400) throw bad('Menu pictures must be at least 400×500 pixels.');
+  const id = randomToken(12);
+  await img.resize({ width: 900, height: 1125, fit: 'cover', position: 'attention' }).webp({ quality: 85 }).toFile(path.join(config.uploadDir, `${id}.webp`));
+  return `/uploads/${id}.webp`;
+}
+
 export function deleteImageFiles(images) {
   for (const im of images || []) {
     for (const p of [im.src, im.thumb, im.tryon]) {

@@ -125,6 +125,8 @@ export const DEFAULT_SETTINGS = {
   cutouts: {},
   // Admin-edited shop policies: {terms|privacy|refund|shipping-returns: {text, updatedAt}}. Missing = built-in text (lib/policies.js).
   policies: {},
+  // Women menu picture tiles (3 slots). null = built-in picture; {src?, label, link} = owner's changes.
+  menuTiles: [null, null, null],
 };
 
 export function getSettings() {

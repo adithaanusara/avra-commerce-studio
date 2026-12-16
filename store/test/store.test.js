@@ -438,3 +438,36 @@ test('homepage hero: image + video slides, file checks, order, home page swaps o
   home = await (await req('/')).text();
   assert.match(home, /<video id="hero-video"/);
 });
+
+test('women menu pictures: admin can change picture, label and link per slot, and reset', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { default: sharp } = await import('sharp');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const jpg = await sharp({ create: { width: 900, height: 1125, channels: 3, background: '#468' } }).jpeg().toBuffer();
+  const post = (slot, fields, file, headers = h) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    if (file) fd.append('image', new Blob([file]), 'a.jpg');
+    return req(`/api/admin/settings/menu-tiles/${slot}`, { method: 'POST', headers, body: fd });
+  };
+  assert.equal((await post(0, { label: 'x' }, null, {})).status, 401);
+  assert.equal((await post(0, { label: 'x' }, null, { cookie: h.cookie })).status, 403);
+  assert.equal((await post(3, { label: 'x' })).status, 400);
+  assert.equal((await post(0, { link: 'https://evil.example' })).status, 400);
+  assert.equal((await post(0, {}, Buffer.from('<svg/>'))).status, 400);
+  let s = await (await post(1, { label: 'Co-ord sets', link: '/shop.html?category=co-ord-sets' }, jpg)).json();
+  assert.match(s.menuTiles[1].src, /^\/uploads\/[\w-]+\.webp$/);
+  const meta = await sharp(Buffer.from(await (await req(s.menuTiles[1].src)).arrayBuffer())).metadata();
+  assert.deepEqual([meta.width, meta.height], [900, 1125]);
+  // label-only change keeps the picture
+  const src = s.menuTiles[1].src;
+  s = await (await post(1, { label: 'Sets' })).json();
+  assert.equal(s.menuTiles[1].src, src);
+  const cfg = await (await req('/api/config')).json();
+  assert.equal(cfg.menuTiles[1].label, 'Sets'); assert.equal(cfg.menuTiles[0], null);
+  s = await (await req('/api/admin/settings/menu-tiles/1', { method: 'DELETE', headers: h })).json();
+  assert.equal(s.menuTiles[1], null);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await req(src)).status, 404, 'old picture deleted');
+});

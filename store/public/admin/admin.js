@@ -636,6 +636,49 @@ async function customersView(q = '') {
 /* ---------------- Settings ---------------- */
 /* ---------- Sale lookbook editor (inside Settings) ---------- */
 let saleCache = null;
+/* Women menu pictures (Settings). Defaults match the storefront's built-in tiles (public/js/common.js). */
+const MENU_TILE_DEFAULTS = [
+  { src: '/img/menu/new-arrivals.webp?v=2', label: 'New arrivals', link: '/shop.html?sort=newest' },
+  { src: '/img/menu/tops.webp?v=2', label: 'Tops & blouses', link: '/shop.html?category=tops-blouses' },
+  { src: '/img/menu/dresses.webp?v=2', label: 'Dresses', link: '/shop.html?category=dresses' },
+];
+function wireMenuTiles(s) {
+  const grid = $('#mt-grid'); if (!grid) return;
+  let tiles = [0, 1, 2].map((i) => (Array.isArray(s.menuTiles) && s.menuTiles[i]) || null);
+  const paint = () => {
+    grid.innerHTML = MENU_TILE_DEFAULTS.map((d, i) => {
+      const t = tiles[i] || {};
+      return `<div class="mt-slot" data-slot="${i}">
+        <div class="mt-ph"><img src="${esc(t.src || d.src)}" alt=""></div>
+        <div class="mt-head"><b>Picture ${i + 1}</b>${tiles[i] ? '<span class="rt ok">Changed</span>' : '<span class="rt">Original</span>'}</div>
+        <label>New picture<input type="file" class="mt-file" accept="image/jpeg,image/png,image/webp"></label>
+        <label>Label<input class="mt-label" maxlength="40" value="${esc(t.label || '')}" placeholder="${esc(d.label)}"></label>
+        <label>Link<input class="mt-link" maxlength="200" value="${esc(t.link || '')}" placeholder="${esc(d.link)}"></label>
+        <div class="tools"><button type="button" class="btn small mt-save">Save</button>${tiles[i] ? '<button type="button" class="btn small outline mt-reset">Reset</button>' : ''}</div>
+      </div>`;
+    }).join('');
+    $$('.mt-slot', grid).forEach((el) => {
+      const i = +el.dataset.slot;
+      $('.mt-file', el).addEventListener('change', (e) => { const f = e.target.files[0]; if (f) $('.mt-ph img', el).src = URL.createObjectURL(f); });
+      $('.mt-save', el).addEventListener('click', async (e) => {
+        const f = $('.mt-file', el).files[0];
+        if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+        const fd = new FormData(); if (f) fd.append('image', f);
+        fd.append('label', $('.mt-label', el).value.trim()); fd.append('link', $('.mt-link', el).value.trim());
+        e.target.disabled = true; e.target.textContent = f ? 'Uploading…' : 'Saving…';
+        try { const r = await api(`/settings/menu-tiles/${i}`, { method: 'POST', form: fd }); tiles = r.menuTiles; toast(`Picture ${i + 1} saved`); paint(); }
+        catch (err) { toast(err.message, true); e.target.disabled = false; e.target.textContent = 'Save'; }
+      });
+      $('.mt-reset', el)?.addEventListener('click', async () => {
+        if (!confirm(`Bring back the original picture ${i + 1}?`)) return;
+        try { const r = await api(`/settings/menu-tiles/${i}`, { method: 'DELETE' }); tiles = r.menuTiles; toast(`Picture ${i + 1} reset`); paint(); }
+        catch (err) { toast(err.message, true); }
+      });
+    });
+  };
+  paint();
+}
+
 async function wireLooks(s) {
   const looks = Array.isArray(s.looks) ? s.looks : [];
   const list = $('#looks-list'), ed = $('#look-editor');
@@ -826,6 +869,10 @@ async function settings() {
       <button class="btn">Save settings</button>
     </div>
     <div>
+      <div class="card stack" id="menu-tiles-card"><h2>Menu pictures (Women menu)</h2>
+        <p class="hint">The 3 pictures in the <b>Women</b> menu (and the phone menu). Upload a <b>portrait photo, 4:5 — e.g. 900 × 1125 px</b> (JPG, PNG or WebP, under 10 MB); it’s cropped to fit around the model. Leave a box empty to keep what’s there. <b>Reset</b> brings back the original picture.</p>
+        <div class="mt-grid" id="mt-grid"></div>
+      </div>
       <div class="card stack"><h2>Homepage top video / slides</h2>
         <p class="hint">Change the big picture at the top of the home page — the built-in video, or your own images and videos.</p>
         <div><a class="btn outline" href="#/hero">Open Homepage hero</a></div>
@@ -934,6 +981,7 @@ async function settings() {
     if (!confirm('Remove the homepage banner?')) return;
     try { await api('/settings/banner', { method: 'DELETE' }); toast('Banner removed'); settings(); } catch (err) { toast(err.message, true); }
   });
+  wireMenuTiles(s);
   wireLooks(s);
 }
 

@@ -6,7 +6,7 @@ import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { listProducts, getProductById, publicProduct, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
-import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
+import { saveProductImage, saveBannerImage, saveMenuImage, deleteImageFiles } from '../lib/images.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
 import { listCustomers, createResetLink } from '../lib/customers.js';
@@ -706,6 +706,33 @@ router.post('/settings/banner', upload.fields([{ name: 'image', maxCount: 1 }, {
   }
   saveSettings({ banner: next });
   deleteImageFiles(dropped);
+  res.json(getSettings());
+});
+
+// Women menu pictures: 3 slots. Picture, label and link each fall back to the built-in one when left out.
+const menuSlot = (v) => int(v, { min: 0, max: 2, name: 'Picture' });
+const menuTiles = () => { const t = getSettings().menuTiles; return [0, 1, 2].map((i) => (Array.isArray(t) && t[i]) || null); };
+router.post('/settings/menu-tiles/:slot', upload.single('image'), async (req, res) => {
+  const i = menuSlot(req.params.slot);
+  const link = str(req.body.link, { max: 200 });
+  if (link && !sitePath(link)) throw bad('Link must be a site path like /shop.html');
+  const label = str(req.body.label, { max: 40, name: 'Label' });
+  const tiles = menuTiles();
+  const old = tiles[i];
+  const src = req.file ? await saveMenuImage(req.file.buffer) : old?.src || '';
+  tiles[i] = src || label || link ? { src, label, link } : null;
+  saveSettings({ menuTiles: tiles });
+  if (req.file && old?.src) deleteImageFiles([{ src: old.src }]);
+  console.log(`[admin] ${req.admin.username} updated menu picture ${i + 1}`);
+  res.json(getSettings());
+});
+router.delete('/settings/menu-tiles/:slot', (req, res) => {
+  const i = menuSlot(req.params.slot);
+  const tiles = menuTiles();
+  if (tiles[i]?.src) deleteImageFiles([{ src: tiles[i].src }]);
+  tiles[i] = null;
+  saveSettings({ menuTiles: tiles });
+  console.log(`[admin] ${req.admin.username} reset menu picture ${i + 1}`);
   res.json(getSettings());
 });
 

@@ -308,12 +308,17 @@ async function renderLayout() {
   const brand = esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''));
   const catUrl = (slug) => `/shop.html?category=${encodeURIComponent(slug)}`;
   const hasCat = (slug) => cats.some((c) => c.slug === slug && c.count > 0);
-  // Mega menu picture tiles (photos from the brand video); fall back to Shop All if a category is empty.
+  // Mega menu picture tiles: built-in photos (fall back to Shop All if a category is empty);
+  // Admin → Settings → Menu pictures can change each one's picture, label and link.
   const tiles = [
     ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp?v=2', 'New arrivals', 'Red butterfly V-back tee dress'],
     [hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp?v=2', 'Tops & blouses', 'Two-tone folk embroidered shirt'],
     [hasCat('dresses') ? catUrl('dresses') : '/shop.html', '/img/menu/dresses.webp?v=2', 'Dresses', 'Lilac butterfly tiered dress'],
-  ];
+  ].map(([href, img, label, alt], i) => {
+    const t = Array.isArray(cfg.menuTiles) ? cfg.menuTiles[i] : null;
+    if (!t) return [href, img, label, alt];
+    return [/^\/(?![/\\])/.test(t.link || '') ? t.link : href, t.src || img, t.label || label, t.src ? (t.label || label) : alt];
+  });
   const womenMenu = `
     <div class="wrap mega-inner">
       <div class="mega-col"><h3>Featured</h3>
@@ -326,7 +331,7 @@ async function renderLayout() {
         ${navCats.map((c) => `<a href="${catUrl(c.slug)}">${esc(c.name)}</a>`).join('')}
       </div>
       <div class="mega-tiles">
-        ${tiles.map(([href, img, label, alt]) => `<a class="mega-tile" href="${href}"><span class="mega-ph"><img src="${img}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"></span><span class="mega-label">${esc(label)}</span></a>`).join('')}
+        ${tiles.map(([href, img, label, alt]) => `<a class="mega-tile" href="${esc(href)}"><span class="mega-ph"><img src="${esc(img)}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"></span><span class="mega-label">${esc(label)}</span></a>`).join('')}
       </div>
     </div>`;
   const isActive = (h) => (here === h ? 'active' : '');
@@ -368,7 +373,7 @@ async function renderLayout() {
         <div class="mn-group">
           <button type="button" class="mn-row mn-toggle" aria-expanded="false" aria-controls="mn-women">Women ${icon('chevron')}</button>
           <div class="mn-sub" id="mn-women" hidden>
-            <div class="mn-tiles">${tiles.map(([href, img, label, alt]) => `<a class="mn-tile" href="${href}"><img src="${img}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"><span>${esc(label)}</span></a>`).join('')}</div>
+            <div class="mn-tiles">${tiles.map(([href, img, label, alt]) => `<a class="mn-tile" href="${esc(href)}"><img src="${esc(img)}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"><span>${esc(label)}</span></a>`).join('')}</div>
             <a class="mn-all" href="/shop.html">View all Women</a>
             <h3>Featured</h3>
             <a href="/shop.html?sort=newest">New Arrivals</a>
