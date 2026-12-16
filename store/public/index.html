@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=e295e316">
+<link rel="stylesheet" href="/css/store.css?v=69aae81e">
 <link rel="preload" as="image" href="/media/hero-poster.webp?v=10" fetchpriority="high" media="not all and (max-width: 900px) and (orientation: portrait)"><link rel="preload" as="image" href="/media/mobile-poster.webp?v=2" fetchpriority="high" media="(max-width: 900px) and (orientation: portrait)">
 </head>
 <body>
@@ -52,6 +52,30 @@
     <div class="section-head"><h2>New arrivals</h2></div>
     <div class="grid one-row" id="new-grid"></div>
     <div class="load-more"><a class="btn-pill" href="/shop.html?sort=newest"><svg class="pill-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span>View all</span><span class="pill-dot" aria-hidden="true"></span></a></div>
+  </div>
+</section>
+
+<section class="section cat-section" aria-labelledby="cat-title">
+  <div class="wrap">
+    <div class="cat-head"><h2 id="cat-title">Shop by category</h2></div>
+    <div class="cat-grid" id="cat-grid">
+      <a class="cat-tile" href="/shop.html?category=dresses" data-cat="dresses">
+        <img src="/img/categories/cat-dresses.webp" alt="" loading="lazy" decoding="async" width="800" height="1200">
+        <span class="cat-name">Dresses</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+      <a class="cat-tile" href="/shop.html?category=tops-blouses" data-cat="tops-blouses">
+        <img src="/img/categories/cat-tops-blouses.webp" alt="" loading="lazy" decoding="async" width="800" height="1200">
+        <span class="cat-name">Tops &amp; Blouses</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+      <a class="cat-tile" href="/shop.html?category=party-dresses" data-cat="party-dresses">
+        <img src="/img/categories/cat-party-dresses.webp" alt="" loading="lazy" decoding="async" width="800" height="1200">
+        <span class="cat-name">Party Dresses</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+      <a class="cat-tile" href="/shop.html?category=co-ord-sets" data-cat="co-ord-sets">
+        <img src="/img/categories/cat-co-ord-sets.webp" alt="" loading="lazy" decoding="async" width="800" height="1200">
+        <span class="cat-name">Co-ord Sets</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+      </a>
+    </div>
   </div>
 </section>
 
@@ -122,6 +146,6 @@
 </section>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/home.js?v=dec04c36"></script>
+<script type="module" src="/js/home.js?v=5a5720db"></script>
 </body>
 </html>

@@ -152,6 +152,18 @@ initLookbook();
 const latest = await api('/home/new').catch(() => ({ products: [] }));
 $('#new-grid').innerHTML = latest.products.length ? latest.products.map((p) => productCard(p, cfg)).join('') : '<p class="empty">New styles are coming soon.</p>';
 
+// Shop by category: a tile without its photo in /img/categories/ shows a photo from that category instead.
+$$('#cat-grid .cat-tile').forEach((tile) => {
+  const img = $('img', tile);
+  const fallback = async () => {
+    img.onerror = null;
+    const r = await api(`/products?category=${encodeURIComponent(tile.dataset.cat)}&limit=1`).catch(() => null);
+    const any = r?.products?.[0] || (await api('/products?limit=1').catch(() => null))?.products?.[0];
+    if (any?.images?.[0]?.src) img.src = any.images[0].src; else tile.classList.add('no-img');
+  };
+  if (img.complete && !img.naturalWidth) fallback(); else img.onerror = fallback;
+});
+
 // Best sellers: one row that scrolls sideways (arrows on desktop, swipe on phones).
 api('/home/best').then(({ products }) => {
   if (!products?.length) return;
