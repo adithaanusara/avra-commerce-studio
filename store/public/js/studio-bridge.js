@@ -79,6 +79,7 @@ async function garmentOnWhite(src, flare = false) {
   await img.decode();
   const W = img.naturalWidth, H = img.naturalHeight;
   const pad = Math.round(Math.max(W, H) * 0.06);
+  const pic = withoutWatermark(img);
   const rows = flare ? garmentRows(img) : null;
   // The studio fades the top-centre of the picture (so a photographed neckline isn't painted on the chest).
   // A flared dress gets a short strip of its own top colour above it, so a bodice print stays below that fade.
@@ -92,13 +93,63 @@ async function garmentOnWhite(src, flare = false) {
     const row = (sy, dy, v) => {
       if (!(R[sy] > L[sy])) return;
       const dw = Math.min(1, Math.max((R[sy] - L[sy]) / maxW, 0.8 + 0.2 * v)) * maxW;
-      g.drawImage(img, L[sy] + 1, sy, Math.max(1, R[sy] - L[sy] - 2), 1, pad + cx - dw / 2, pad + dy, dw, 1);
+      g.drawImage(pic, L[sy] + 1, sy, Math.max(1, R[sy] - L[sy] - 2), 1, pad + cx - dw / 2, pad + dy, dw, 1);
     };
     const src = Math.min(bottom, top + Math.round((bottom - top) * 0.02));
     for (let d = 0; d < ext; d++) row(src, top + d, 0);
     for (let y = top; y <= bottom; y++) row(y, y + ext, (y - top) / Math.max(1, bottom - top));
-  } else g.drawImage(img, pad, pad);
+  } else g.drawImage(pic, pad, pad);
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('cut-out'))), 'image/jpeg', 0.92));
+}
+
+// Product photos carry a thin white "TUUTOO CLOTHING" line across the whole picture. On the 3D dress it
+// would look like a printed stripe, so rows where small white marks run right across the garment are
+// repainted from the fabric just above and below them. A real design (embroidery, a print) covers only
+// part of the width, and a white or striped fabric is mostly white, so neither is touched.
+function withoutWatermark(img) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const im = g.getImageData(0, 0, W, H), a = im.data, BINS = 12;
+  const marked = new Uint8Array(H);
+  for (let y = 0; y < H; y++) {
+    let l = -1, r = -1;
+    for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3] > 128) { if (l < 0) l = x; r = x; }
+    if (r - l < W * 0.3) continue;
+    // Light lettering over the fabric: much brighter than the row's typical colour (on red it shows pink).
+    const sums = [];
+    for (let x = l; x <= r; x += 2) { const k = (y * W + x) * 4; if (a[k + 3] > 128) sums.push(a[k] + a[k + 1] + a[k + 2]); }
+    sums.sort((p, q) => p - q);
+    const typical = sums[sums.length >> 1] ?? 0;
+    const bins = new Uint8Array(BINS); let bright = 0, n = 0, runs = 0, was = false;
+    for (let x = l; x <= r; x++) {
+      const k = (y * W + x) * 4; if (a[k + 3] <= 128) { was = false; continue; } n++;
+      const on = a[k] + a[k + 1] + a[k + 2] > Math.min(typical + 100, 690);
+      if (on) { bright++; bins[Math.min(BINS - 1, Math.floor((x - l) / (r - l + 1) * BINS))] = 1; if (!was) runs++; }
+      was = on;
+    }
+    // Lettering: many separate small white marks spread across most of the width.
+    if (n && bright / n > 0.004 && bright / n < 0.65 && runs >= 10 && bins.reduce((t, v) => t + v, 0) >= 7) marked[y] = 1;
+  }
+  // Bands of marked rows (a few rows of margin each side), at most ~4% of the height each.
+  let changed = false;
+  for (let y = 0; y < H; y++) {
+    if (!marked[y]) continue;
+    let e = y; while (e + 1 < H && (marked[e + 1] || marked[e + 2] || marked[e + 3])) e++;
+    const m = Math.max(2, Math.round(H * 0.004)), top = Math.max(0, y - m), bot = Math.min(H - 1, e + m);
+    if (bot - top < H * 0.04) {
+      for (let x = 0; x < W; x++) for (let yy = top + 1; yy < bot; yy++) {
+        const k = (yy * W + x) * 4; if (a[k + 3] <= 128) continue;
+        const ka = (top * W + x) * 4, kb = (bot * W + x) * 4, t = (yy - top) / (bot - top);
+        const A = a[ka + 3] > 128 ? ka : kb, B = a[kb + 3] > 128 ? kb : ka;
+        for (let ch = 0; ch < 3; ch++) a[k + ch] = a[A + ch] * (1 - t) + a[B + ch] * t;
+      }
+      changed = true;
+    }
+    y = e;
+  }
+  if (changed) g.putImageData(im, 0, 0);
+  return c;
 }
 
 // Left/right edge of the garment on each row (smoothed), or null when the garment isn't strongly flared.
@@ -129,11 +180,150 @@ function garmentRows(img) {
   return { L: sL, R: sR, top, bottom, maxW };
 }
 
+// The studio wraps the picture straight onto its 3D template: across the full width from one sleeve tip to
+// the other, and from the template's top to its hem *as the template was modelled*. It then stretches the
+// template to the dress length (a sleeved dress template is modelled hip-length, so its last tenth becomes
+// the whole skirt). A photo used as-is therefore ends up squeezed and shifted: a pocket shrinks to a smear,
+// back embroidery lands on a sleeve. So we read the template, fit it like the studio does for this dress
+// length, and lay the photo out to match: every photo row goes to the height it really ends up at, the
+// photo's body over the template's body, and the photo's sleeve edges over the sleeves.
+const STUDIO_V = 'preview23';
+const LAYOUT = { size: 1620, frame: 90 };            // frame = 5% of the picture on each side
+const templateCache = {};
+function templatePart(category, style) {
+  const name = style?.startsWith('tee-') ? 'tee' : style?.startsWith('sleeved-') ? 'sleeved' : style;
+  const key = category + ':' + name;
+  return templateCache[key] ||= (async () => {
+    const kind = category === 'dress' ? 'dresses' : 'shirts', root = '/studio/assets/garments/';
+    const [{ decodeHuman }, fits, m, bin] = await Promise.all([
+      import(`/studio/human-shape.js?v=${STUDIO_V}`),
+      category === 'dress' ? import(`/studio/dress-fit.js?v=${STUDIO_V}`) : import(`/studio/garment-fit.js?v=${STUDIO_V}`),
+      fetch(root + kind + '.json').then((r) => r.json()),
+      fetch(root + kind + '.bin').then((r) => r.arrayBuffer()),
+    ]);
+    const asset = decodeHuman(m, bin), part = asset.parts.find((x) => x.name === name);
+    if (!part) throw new Error('template');
+    return { asset, part, fit: category === 'dress' ? fits.fitDress : fits.fitShirt };
+  })();
+}
+
+// For each of BINS bands of the template's texture height (0 = hem … 1 = top): how wide the body is (as a
+// share of the texture width) and where that band sits on the fitted garment (0 = top … 1 = hem).
+async function templateLayout(product, category, style) {
+  const { asset, part, fit } = await templatePart(category, style);
+  const b = readBody(), h = b.height >= 120 ? b.height : 160;
+  const body = { height: h, chest: b.chest || h * 0.56, waist: b.waist || h * 0.45, hips: b.hips || h * 0.6, shoulders: b.shoulders || h * 0.235, arm: b.arm || h * 0.335, inseam: b.inseam || h * 0.45 };
+  const g = { chest: body.chest + 12, waist: body.waist + 12, hips: body.hips + 12, hem: body.hips + 30, shoulders: body.shoulders, length: product.garmentLength || (category === 'dress' ? 100 : 65), sleeve: product.sleeveLength ?? 20 };
+  const ok = fit(asset, part, body, g, 'female', null);
+  if (!ok?.canApply || !part.position) throw new Error('template fit');
+  const rest = part.female, ref = part.reference.female, pos = part.position, BINS = 64;
+  let half = 0, top = -Infinity, hem = Infinity;
+  for (let i = 0; i < part.count; i++) { half = Math.max(half, Math.abs(rest[i * 3])); top = Math.max(top, pos[i * 3 + 1]); hem = Math.min(hem, pos[i * 3 + 1]); }
+  const width = new Float32Array(BINS), at = new Float32Array(BINS), n = new Float32Array(BINS);
+  for (let i = 0; i < part.count; i++) {
+    let torso = 0; for (let q = 0; q < 4; q++) if (part.regions[i * 4 + q] === 0) torso += part.weights[i * 4 + q];
+    if (torso < 0.5) continue;
+    const v = (rest[i * 3 + 1] - ref.hem) / (ref.top - ref.hem), k = Math.round(Math.min(1, Math.max(0, v)) * (BINS - 1));
+    width[k] = Math.max(width[k], Math.abs(rest[i * 3]));
+    at[k] += (top - pos[i * 3 + 1]) / (top - hem); n[k]++;
+  }
+  for (let k = 0; k < BINS; k++) if (n[k]) at[k] /= n[k];
+  const fill = (arr, has) => { for (let k = 0; k < BINS; k++) if (!has(k)) { let l = k, r = k; while (l > 0 && !has(l)) l--; while (r < BINS - 1 && !has(r)) r++; arr[k] = has(l) && has(r) ? (arr[l] + arr[r]) / 2 : has(l) ? arr[l] : arr[r]; } };
+  const hasW = width.map((w) => w > 0), hasA = n.map((c) => c > 0);
+  fill(width, (k) => hasW[k]); fill(at, (k) => hasA[k]);
+  // Heights must run from hem (1) up to top (0) without folding back.
+  at[0] = 1; at[BINS - 1] = 0;
+  for (let k = 1; k < BINS; k++) at[k] = Math.min(at[k], at[k - 1]);
+  return { width: Array.from(width, (w) => Math.min(0.5, w / (2 * half))), at: Array.from(at) };
+}
+
+async function garmentOnTemplate(src, product, category, style) {
+  const lay = await templateLayout(product, category, style);
+  const img = new Image(); img.src = src; await img.decode();
+  const pic = withoutWatermark(img);
+  const rows = garmentEdges(img); if (!rows) throw new Error('cut-out');
+  // The layout fills an inner square; a white frame round it lets the studio find the garment's outline
+  // (and so take the fabric colour from the garment alone). The crop is then set to exactly the square.
+  const { L, R, top, bottom } = rows, S = LAYOUT.size, F = LAYOUT.frame, c = document.createElement('canvas');
+  c.width = c.height = S + 2 * F;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.translate(F, F);
+  const span = bottom - top, B = lay.width.length;
+  // Sleeve colour per photo row: the median of the garment's outer 12% on that side (so the edge of a print
+  // or embroidery isn't smeared down the sleeve).
+  const px = pic.getContext('2d').getImageData(0, 0, pic.width, pic.height).data, colours = new Map();
+  const sleeve = (y, side) => {
+    const key = y * 2 + side; if (colours.has(key)) return colours.get(key);
+    const ch = [[], [], []], w = (R[y] - L[y]) * 0.12, from = side ? R[y] - w : L[y];
+    for (let yy = Math.max(top, y - 3); yy <= Math.min(bottom, y + 3); yy++)
+      for (let x = Math.round(from); x < from + w; x++) { const k = (yy * pic.width + x) * 4; if (px[k + 3] > 128) for (let c = 0; c < 3; c++) ch[c].push(px[k + c]); }
+    let med = ch.map((a) => (a.sort((p, q) => p - q), a[a.length >> 1] ?? 0));
+    if (!ch[0].length || Math.hypot(...med.map((v, i) => v - fabric[i])) > 60) med = fabric;
+    const out = `rgb(${med.join(',')})`; colours.set(key, out); return out;
+  };
+  // The garment's overall colour (median of its middle), used where a sleeve edge is unusual (hair, a print).
+  const fabric = (() => {
+    const ch = [[], [], []];
+    for (let y = top + Math.round(span * 0.2); y < bottom - span * 0.1; y += 3) {
+      if (!(R[y] > L[y])) continue;
+      for (let x = Math.round(L[y] + (R[y] - L[y]) * 0.25); x < L[y] + (R[y] - L[y]) * 0.75; x += 3) { const k = (y * pic.width + x) * 4; if (px[k + 3] > 128) for (let c = 0; c < 3; c++) ch[c].push(px[k + c]); }
+    }
+    return ch.map((a) => (a.sort((p, q) => p - q), a[a.length >> 1] ?? 128));
+  })();
+  const lerp = (arr, x) => { const lo = Math.floor(x), hi = Math.min(B - 1, lo + 1); return arr[lo] + (arr[hi] - arr[lo]) * (x - lo); };
+  for (let r = 0; r < S; r++) {
+    const bin = (1 - (r + 0.5) / S) * (B - 1);                   // texture row → template band
+    let sy = Math.min(bottom, Math.round(top + lerp(lay.at, bin) * span));
+    while (sy > top && !(R[sy] > L[sy])) sy--;
+    if (!(R[sy] > L[sy])) continue;
+    const w = lerp(lay.width, bin), x0 = (0.5 - w) * S, x1 = (0.5 + w) * S, l = L[sy], gw = R[sy] - L[sy];
+    g.drawImage(pic, l, sy, gw, 1, x0, r, x1 - x0, 1);
+    if (x0 > 0.5) {                                              // sleeves: plain fabric colour of that side
+      g.fillStyle = sleeve(sy, 0); g.fillRect(0, r, x0 + 1, 1);
+      g.fillStyle = sleeve(sy, 1); g.fillRect(x1 - 1, r, S - x1 + 1, 1);
+    }
+  }
+  // The studio treats colour touching the picture's border (starting from the corners) as background and
+  // flattens it. Tiny white corners tell it the background is white, so the fabric itself is left alone.
+  g.fillStyle = '#fff';
+  for (const [x, y] of [[0, 0], [S - 6, 0], [0, S - 6], [S - 6, S - 6]]) g.fillRect(x, y, 6, 6);
+  return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error('cut-out'))), 'image/png'));
+}
+
+// Left/right edge of the garment on every row (smoothed), from the cut-out's transparency.
+function garmentEdges(img) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(img, 0, 0);
+  const a = g.getImageData(0, 0, W, H).data, L = new Float32Array(H).fill(NaN), R = new Float32Array(H).fill(NaN);
+  let top = -1, bottom = -1;
+  for (let y = 0; y < H; y++) {
+    let l = -1, r = -1;
+    for (let x = 0; x < W; x++) if (a[(y * W + x) * 4 + 3] > 128) { if (l < 0) l = x; r = x; }
+    if (l >= 0 && r - l > W * 0.05) { L[y] = l; R[y] = r + 1; if (top < 0) top = y; bottom = y; }
+  }
+  if (top < 0 || bottom - top < H * 0.3) return null;
+  const k = Math.max(2, Math.round((bottom - top) * 0.015)), sL = new Float32Array(H).fill(NaN), sR = new Float32Array(H).fill(NaN);
+  for (let y = top; y <= bottom; y++) {
+    let n = 0, sl = 0, sr = 0;
+    for (let j = Math.max(top, y - k); j <= Math.min(bottom, y + k); j++) if (R[j] > L[j]) { sl += L[j]; sr += R[j]; n++; }
+    if (n) { sL[y] = sl / n; sR[y] = sr / n; }
+  }
+  return { L: sL, R: sR, top, bottom };
+}
+
 // Best garment picture for each side: the admin's garment-only 3D cut-out, else (dresses only) the
 // Shop-the-look cut-out, else the plain photo. Shirts never use the look cut-out: it can include a skirt.
 async function garmentBlob(product, side) {
   const cut = side === 'front' ? product.tryOnCut || (product.garmentType !== 'shirt' ? product.cutout : null) : product.tryOnBackCut;
-  if (cut?.src) { const b = await garmentOnWhite(cut.src, product.garmentType !== 'shirt').catch(() => null); if (b) return { blob: b, cut: true }; }
+  if (cut?.src) {
+    const category = product.garmentType === 'shirt' ? 'shirt' : 'dress';
+    let b = await garmentOnTemplate(cut.src, product, category, chosenStyle(product)).catch((e) => { console.warn('3D layout', e); return null; });
+    if (b) return { blob: b, cut: true, laid: true };
+    b = await garmentOnWhite(cut.src, product.garmentType !== 'shirt').catch(() => null);
+    if (b) return { blob: b, cut: true };
+  }
   const src = side === 'front' ? product.tryOnImage : product.tryOnBack;
   if (!src) return null;
   const blob = await fetch(src).then((r) => (r.ok ? r.blob() : null)).catch(() => null);
@@ -146,7 +336,7 @@ async function putPhoto(product, side) {
   if (!got) return null;
   const source = $(`#garment-${side}-source`);
   if (source) { source.value = got.cut ? 'flat' : 'model'; fire(source, 'input', 'change'); }
-  const file = new File([got.blob], `${product.slug}-${side}.jpg`, { type: got.blob.type || 'image/jpeg' });
+  const file = new File([got.blob], `${product.slug}-${side}.${got.blob.type === 'image/png' ? 'png' : 'jpg'}`, { type: got.blob.type || 'image/jpeg' });
   for (let attempt = 0; attempt < 6; attempt++) {
     // The studio disables the clothing inputs while it processes the previous photo.
     await until(() => !input.disabled, 30000, 300);
@@ -161,7 +351,7 @@ async function putPhoto(product, side) {
   return null;
 }
 
-let usingCut = false;
+let usingCut = false, laidOut = {};
 async function loadProductPhoto(product) {
   if (!product.tryOnImage || product.garmentType === 'other') return false;
   const category = $('#garment-category');
@@ -170,8 +360,10 @@ async function loadProductPhoto(product) {
   fire(category, 'input', 'change');
   const front = await putPhoto(product, 'front');
   if (!front) return false;
-  usingCut = front.cut;
-  if (product.tryOnBack || product.tryOnBackCut) await putPhoto(product, 'back');
+  const back = (product.tryOnBack || product.tryOnBackCut) ? await putPhoto(product, 'back') : null;
+  // Full-fabric mode only when every photo given is a garment-only cut-out (a model photo needs artwork mode).
+  usingCut = front.cut && (!back || back.cut);
+  laidOut = { front: !!front.laid, back: !!back?.laid };
   return true;
 }
 
@@ -180,13 +372,42 @@ function setSelect(sel, value) {
   if (el && value && el.value !== value && [...el.options].some((o) => o.value === value)) { el.value = value; fire(el, 'input', 'change'); }
 }
 
+// No template chosen in the admin: a dress with sleeves gets a sleeved template matching its sleeve
+// length (the studio would otherwise fall back to a sleeveless frock and drop the sleeves' design).
+// Decided once per product, before the photos are laid out for that template.
+let styleFor = null;
+function chosenStyle(product) {
+  if (styleFor) return styleFor;
+  const sl = product.sleeveLength, dress = product.garmentType !== 'shirt';
+  if (product.garmentStyle) styleFor = product.garmentStyle;
+  else if (!dress) styleFor = 'crew';
+  else if (!(sl > 5)) styleFor = 'shift';
+  else styleFor = (/shirt|collar|button/i.test(product.name || '') ? 'sleeved-' : 'tee-') + (sl < 30 ? 'short' : sl < 45 ? 'three-quarter' : 'long');
+  return styleFor;
+}
+
 function fillGarment(product) {
   const b = readBody();
   if (!b.chest || !b.waist || !b.hips) return 'missing';
   // Template shape chosen in the admin (collar, sleeves). A garment-only cut-out is used as the whole fabric
   // (all colours, prints and tiers).
-  setSelect('#garment-style', product.garmentStyle);
-  if (usingCut) setSelect('#garment-texture-mode', 'photo');
+  setSelect('#garment-style', chosenStyle(product));
+  // The studio's automatic detection may decide a cut-out (with a bit of hair or a hand left in it) is
+  // "worn by a model" and switch to artwork mode, which keeps only the buttons and drops pockets,
+  // embroidery and prints. Our cut-outs are the garment alone, so say so, and use the whole fabric photo.
+  if (usingCut) {
+    for (const side of ['front', 'back']) if (!$(`#garment-${side}-frame`)?.hidden) setSelect(`#garment-${side}-source`, 'flat');
+    setSelect('#garment-texture-mode', 'photo');
+    // A laid-out picture already is the template's texture: use all of it.
+    for (const side of ['front', 'back']) {
+      if (!laidOut[side] || $(`#garment-${side}-frame`)?.hidden) continue;
+      const edge = LAYOUT.frame / (LAYOUT.size + 2 * LAYOUT.frame) * 100;
+      for (const [k, v] of [['left', edge], ['right', 100 - edge], ['top', edge], ['bottom', 100 - edge]]) {
+        const el = $(`#garment-${side}-${k}`);
+        if (el && Math.abs(+el.value - v) > 0.01) { el.value = v; fire(el, 'input', 'change'); }
+      }
+    }
+  }
   const ease = { chest: b.chest + 8, waist: b.waist + 8, hips: b.hips + 8, hem: b.hips + 30, shoulders: b.shoulders || 38, length: product.garmentLength || 100, sleeve: product.sleeveLength ?? 20 };
   for (const [k, v] of Object.entries(ease)) {
     const input = document.getElementById(`garment-${k}`);
