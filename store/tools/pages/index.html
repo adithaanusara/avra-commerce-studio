@@ -40,6 +40,16 @@
   </div>
 </section>
 
+<section class="section best-section" id="best-section" hidden aria-labelledby="best-title">
+  <div class="wrap">
+    <div class="section-head row-head"><h2 id="best-title">Best sellers</h2>
+      <div class="row-nav"><button type="button" class="row-btn" data-row-step="-1" aria-label="Scroll back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" class="row-btn" data-row-step="1" aria-label="Scroll forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+    </div>
+    <div class="grid row-scroll" id="best-grid"></div>
+    <div class="load-more"><a class="btn-pill" href="/shop.html?sort=best"><svg class="pill-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span>View all</span><span class="pill-dot" aria-hidden="true"></span></a></div>
+  </div>
+</section>
+
 <section class="section cat-section" aria-labelledby="cat-title">
   <div class="wrap">
     <div class="cat-head"><h2 id="cat-title">Shop by category</h2></div>
@@ -64,30 +74,12 @@
   </div>
 </section>
 
-<section class="section best-section" id="best-section" hidden aria-labelledby="best-title">
-  <div class="wrap">
-    <div class="section-head row-head"><h2 id="best-title">Best sellers</h2>
-      <div class="row-nav"><button type="button" class="row-btn" data-row-step="-1" aria-label="Scroll back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" class="row-btn" data-row-step="1" aria-label="Scroll forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
-    </div>
-    <div class="grid row-scroll" id="best-grid"></div>
-    <div class="load-more"><a class="btn-pill" href="/shop.html?sort=best"><svg class="pill-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span>View all</span><span class="pill-dot" aria-hidden="true"></span></a></div>
-  </div>
-</section>
-
-<section class="lookbook lookbook-head" id="lookbook-head" hidden>
-  <div class="wrap">
-    <div class="lk-head">
-      <div><h2 id="lk-title">Shop the look</h2></div>
-    </div>
-  </div>
-</section>
-
 <section class="promo-banner" id="promo-banner" hidden aria-label="Featured collection"></section>
 
-<section class="section lookbook" id="lookbook" hidden aria-labelledby="lk-title">
+<section class="section lookbook" id="lookbook" hidden aria-labelledby="lk-sale-title">
   <div class="wrap">
     <div class="lk-sub">
-      <div><h3 class="lk-title">The Sale Edit</h3><p class="lk-when">Limited time only</p></div>
+      <div><h3 class="lk-title" id="lk-sale-title">The Sale Edit</h3><p class="lk-when">Limited time only</p></div>
       <div class="lk-countdown" id="lk-countdown" role="timer" aria-live="off" hidden>
         <span class="cd-label">Sale ends in</span>
         <div class="cd-units">
