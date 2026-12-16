@@ -59,6 +59,25 @@ function fillGaps() {
   return gaps;
 }
 
+// The studio measures bust, waist and hips from the body outline in the photos. When the arms rest against
+// the body (or a loose top hangs out) they are counted as body, so these come out far too big, while the
+// shoulder width (from the shoulder joints) stays right. Sizes far beyond what fits that shoulder width and
+// height are brought back to the most a body that size usually measures, and marked "please check".
+const MAX_FOR = { chest: [3.1, 0.66], waist: [2.8, 0.58], hips: [3.5, 0.75] };
+function checkPhotoSizes() {
+  const b = readBody(), h = b.height;
+  if (!(h >= 120)) return [];
+  const sh = b.shoulders >= 28 && b.shoulders <= 60 ? b.shoulders : h * RATIO.shoulders, fixed = [];
+  for (const [k, [perShoulder, perHeight]] of Object.entries(MAX_FOR)) {
+    const cap = Math.round(Math.max(sh * perShoulder, h * perHeight));
+    if (b[k] > cap) { setBody(k, b[k] = cap); guessed.add(k); fixed.push(k); }
+  }
+  // A waist read bigger than both bust and hips usually means a loose top or dress was measured.
+  const top = Math.max(b.chest || 0, b.hips || 0);
+  if (top && b.waist > top) { setBody('waist', Math.round(top * 0.9)); guessed.add('waist'); if (!fixed.includes('waist')) fixed.push('waist'); }
+  return fixed;
+}
+
 function clampInto(input, v) {
   const lo = Number(input.min), hi = Number(input.max);
   let n = Math.round(v);
@@ -441,7 +460,7 @@ function buildFlow() {
     <h1>Create your 3D avatar</h1>
     <p class="tt-lead">${product ? `See how the <b>${name}</b> looks on you — made to your measurements.` : 'Made from your real measurements.'}</p>
     <div class="tt-card">
-      <div class="tt-step"><span class="tt-num">1</span><div><h2>Add 2 photos of yourself</h2><p>Head to toe · fitted clothes · plain wall</p></div><span class="tt-badge">Most accurate</span></div>
+      <div class="tt-step"><span class="tt-num">1</span><div><h2>Add 2 photos of yourself</h2><p>Head to toe · fitted clothes · arms a little away from your body</p></div><span class="tt-badge">Most accurate</span></div>
       <div class="tt-shots">
         ${[['front', 'Front', ICON_FRONT], ['side', 'Side', ICON_SIDE]].map(([v, label, svg]) => `
         <label class="tt-shot" data-view="${v}">
@@ -555,8 +574,10 @@ function wirePhotos(flow) {
     if (!done || status?.classList.contains('error')) { stage('start'); return msg(m, status?.textContent || 'Something went wrong. Try clearer photos.'); }
     guessed.clear();
     const gaps = fillGaps().filter((k) => FIELDS.some((f) => f.id === k));
+    const big = checkPhotoSizes();
     stage('avatar');
-    if (gaps.length) msg($('#tt-side-msg'), 'Some sizes were hard to read from your photos, so we estimated them. Please check the marked ones.');
+    if (big.length && !gaps.length) msg($('#tt-side-msg'), 'Some sizes looked too big in your photos (arms close to the body?), so we adjusted them. Please check the marked ones.');
+    else if (gaps.length || big.length) msg($('#tt-side-msg'), 'Some sizes were hard to read from your photos, so we estimated them. Please check the marked ones.');
     else msg($('#tt-side-msg'), 'Change any number — your avatar and the dress update.', false);
   });
 }
