@@ -129,6 +129,24 @@ if (banner?.src) {
 if (cfg.freeShippingOver) $('#usp-ship').textContent = `Free delivery over Rs. ${Number(cfg.freeShippingOver).toLocaleString('en-US')}`;
 if (cfg.exchangeDays) $('#usp-exchange').textContent = `Exchange within ${cfg.exchangeDays} days`;
 
+// Sale Edit countdown (set in Admin → Settings). Hidden once the time is up.
+{
+  const box = $('#lk-countdown'), end = Date.parse(cfg.saleEndsAt || '');
+  if (box && end > Date.now()) {
+    const el = Object.fromEntries(['d', 'h', 'm', 's'].map((k) => [k, box.querySelector(`[data-cd="${k}"]`)]));
+    const two = (x) => String(x).padStart(2, '0');
+    let timer = 0;
+    const tick = () => {
+      const ms = end - Date.now();
+      if (ms <= 0) { clearInterval(timer); box.hidden = true; return; }
+      const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60, s = Math.floor(ms / 1e3) % 60;
+      el.d.textContent = two(d); el.h.textContent = two(h); el.m.textContent = two(m); el.s.textContent = two(s);
+      box.setAttribute('aria-label', `Sale ends in ${d} days ${h} hours ${m} minutes`);
+    };
+    tick(); box.hidden = false;
+    timer = setInterval(tick, 1000);
+  }
+}
 initLookbook();
 const latest = await api('/products?sort=newest&limit=8').catch(() => ({ products: [] }));
 $('#new-grid').innerHTML = latest.products.length ? latest.products.map((p) => productCard(p, cfg)).join('') : '<p class="empty">New styles are coming soon.</p>';

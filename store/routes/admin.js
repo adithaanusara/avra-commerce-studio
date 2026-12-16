@@ -469,6 +469,11 @@ router.put('/settings', (req, res) => {
     if (!['black', 'red', 'yellow', 'white', 'custom'].includes(b.announcementColor)) throw bad('Choose a colour for the announcement bar.');
     patch.announcementColor = b.announcementColor;
   }
+  if ('saleEndsAt' in b) {
+    const v = String(b.saleEndsAt || '').trim();
+    if (v && !(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}:00+05:30`)))) throw bad('Choose the date and time the sale ends.');
+    patch.saleEndsAt = v;
+  }
   for (const k of ['announcementBg', 'announcementText']) if (k in b) {
     if (!/^#[0-9a-f]{6}$/i.test(String(b[k]))) throw bad('Custom colours must look like #1a2b3c.');
     patch[k] = String(b[k]).toLowerCase();

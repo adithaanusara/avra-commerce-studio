@@ -764,6 +764,12 @@ async function settings() {
   <form id="sform" class="form-grid">
     <div>
       <div class="card stack"><h2>Store</h2>${f('storeName', 'Store name')}${f('tagline', 'Tagline')}</div>
+      <div class="card stack"><h2>Sale countdown</h2>
+        <p class="hint">A live timer under <b>The Sale Edit</b> on the homepage (days, hours, minutes, seconds). Set when the sale ends, in Sri Lanka time. It disappears by itself when the time is up. Clear the date to hide it.</p>
+        <div class="sale-end"><label>Sale ends<input type="datetime-local" name="saleEndsAt" id="sale-end" value="${esc(s.saleEndsAt || '')}"></label>
+          <button type="button" class="btn small outline" id="sale-end-clear">Clear</button></div>
+        <p class="hint" id="sale-end-left"></p>
+      </div>
       <div class="card stack"><h2>Announcement bar</h2>
         <p class="hint">The strip that scrolls across the top of every page. Pick its colour, then add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
         <div class="ann-colors" role="radiogroup" aria-label="Bar colour"><span>Colour</span>
@@ -874,6 +880,17 @@ async function settings() {
   });
   annRender(); annColor();
 
+  const saleLeft = () => {
+    const v = $('#sale-end').value, out = $('#sale-end-left');
+    if (!v) { out.textContent = 'No countdown is shown.'; return; }
+    const ms = Date.parse(`${v}:00+05:30`) - Date.now();
+    if (!(ms > 0)) { out.textContent = 'This time has passed, so the countdown is hidden.'; return; }
+    const d = Math.floor(ms / 864e5), h = Math.floor(ms / 36e5) % 24, m = Math.floor(ms / 6e4) % 60;
+    out.textContent = `Ends in ${d} day${d === 1 ? '' : 's'}, ${h} hr${h === 1 ? '' : 's'}, ${m} min. Press Save settings to apply.`;
+  };
+  $('#sale-end').addEventListener('input', saleLeft);
+  $('#sale-end-clear').addEventListener('click', () => { $('#sale-end').value = ''; saleLeft(); });
+  saleLeft();
   $('#sform').addEventListener('submit', async (e) => {
     e.preventDefault();
     annSync();

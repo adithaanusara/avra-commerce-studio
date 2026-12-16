@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=2857302e">
+<link rel="stylesheet" href="/css/store.css?v=bfe8e5b9">
 <link rel="preload" as="image" href="/media/hero-poster.webp?v=10" fetchpriority="high" media="not all and (max-width: 900px) and (orientation: portrait)"><link rel="preload" as="image" href="/media/mobile-poster.webp?v=2" fetchpriority="high" media="(max-width: 900px) and (orientation: portrait)">
 </head>
 <body>
@@ -67,7 +67,18 @@
 
 <section class="section lookbook" id="lookbook" hidden aria-labelledby="lk-title">
   <div class="wrap">
-    <div class="lk-sub"><h3 class="lk-title">The Sale Edit</h3><p class="lk-when">Limited time only</p></div>
+    <div class="lk-sub">
+      <div><h3 class="lk-title">The Sale Edit</h3><p class="lk-when">Limited time only</p></div>
+      <div class="lk-countdown" id="lk-countdown" role="timer" aria-live="off" hidden>
+        <span class="cd-label">Sale ends in</span>
+        <div class="cd-units">
+          <span class="cd-unit"><b data-cd="d">00</b><small>Days</small></span><i aria-hidden="true">:</i>
+          <span class="cd-unit"><b data-cd="h">00</b><small>Hours</small></span><i aria-hidden="true">:</i>
+          <span class="cd-unit"><b data-cd="m">00</b><small>Mins</small></span><i aria-hidden="true">:</i>
+          <span class="cd-unit"><b data-cd="s">00</b><small>Secs</small></span>
+        </div>
+      </div>
+    </div>
     <div class="lk">
       <div class="lk-stage" id="lk-stage">
         <div class="lk-models" id="lk-models"></div>
@@ -101,6 +112,6 @@
 </section>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/home.js?v=6cf7f3ea"></script>
+<script type="module" src="/js/home.js?v=4cf64331"></script>
 </body>
 </html>

@@ -114,6 +114,7 @@ export const DEFAULT_SETTINGS = {
   tiktok: '',
   exchangeDays: 7,
   hero: [],                  // [{src, title, subtitle, link}]
+  saleEndsAt: '2026-12-31T23:59', // Sale Edit countdown end, Sri Lanka time ('' = no countdown)
   heroMode: 'video',         // 'video' (public/media/hero-*) or 'images' (hero slides above)
   heroLink: '/shop.html',    // where the video banner's button goes
   // Full-width image banner under New arrivals: {src, width, height, mobileSrc?, mobileWidth?, mobileHeight?, link, alt}

@@ -52,7 +52,18 @@
 
 <section class="section lookbook" id="lookbook" hidden aria-labelledby="lk-title">
   <div class="wrap">
-    <div class="lk-sub"><h3 class="lk-title">The Sale Edit</h3><p class="lk-when">Limited time only</p></div>
+    <div class="lk-sub">
+      <div><h3 class="lk-title">The Sale Edit</h3><p class="lk-when">Limited time only</p></div>
+      <div class="lk-countdown" id="lk-countdown" role="timer" aria-live="off" hidden>
+        <span class="cd-label">Sale ends in</span>
+        <div class="cd-units">
+          <span class="cd-unit"><b data-cd="d">00</b><small>Days</small></span><i aria-hidden="true">:</i>
+          <span class="cd-unit"><b data-cd="h">00</b><small>Hours</small></span><i aria-hidden="true">:</i>
+          <span class="cd-unit"><b data-cd="m">00</b><small>Mins</small></span><i aria-hidden="true">:</i>
+          <span class="cd-unit"><b data-cd="s">00</b><small>Secs</small></span>
+        </div>
+      </div>
+    </div>
     <div class="lk">
       <div class="lk-stage" id="lk-stage">
         <div class="lk-models" id="lk-models"></div>

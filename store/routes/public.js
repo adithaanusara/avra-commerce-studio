@@ -33,6 +33,7 @@ router.get('/config', (req, res) => {
     contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address, legalName: s.legalName || '', businessReg: s.businessReg || '',
     whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',
     facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: s.hero,
+    saleEndsAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s.saleEndsAt || '') ? `${s.saleEndsAt}:00+05:30` : '',
     heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,
     paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,
     districts: DISTRICTS, measurementRanges: MEASUREMENT_RANGES,
