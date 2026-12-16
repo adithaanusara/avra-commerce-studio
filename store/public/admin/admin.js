@@ -64,6 +64,7 @@ async function route() {
     else if (page === 'customers') await customersView();
     else if (page === 'settings') await settings();
     else if (page === 'account') await accountView();
+    else if (page === 'policies') await policiesView(arg);
     else await dashboard();
   } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -980,6 +981,106 @@ async function accountView() {
     render();
   }
   render();
+}
+
+/* ---------------- Policies (Terms, Privacy, Refund, Delivery) ---------------- */
+let policyDirty = false;
+window.addEventListener('beforeunload', (e) => { if (policyDirty && location.hash.startsWith('#/policies')) { e.preventDefault(); e.returnValue = ''; } });
+async function policiesView(arg) {
+  const data = await api('/policies');
+  const list = data.policies;
+  let cur = list.find((p) => p.key === arg) || list[0];
+  policyDirty = false;
+  const prettyDay = (ymd) => new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  view.innerHTML = `<div class="head"><div><h1>Policies</h1><p class="sub">Edit the Terms, Privacy, Refund and Delivery pages. Changes go live as soon as you save.</p></div></div>
+  <div class="seg pol-tabs" role="tablist">${list.map((p) => `<button type="button" role="tab" data-pol="${esc(p.key)}">${esc(p.title)}</button>`).join('')}</div>
+  <div class="pol-wrap">
+    <div class="card stack pol-edit">
+      <div class="pol-bar"><h2 id="pol-title"></h2><span class="pol-meta" id="pol-meta"></span></div>
+      <textarea id="pol-text" spellcheck="true" maxlength="${data.maxChars}" aria-label="Policy text"></textarea>
+      <div class="pol-count hint" id="pol-count"></div>
+      <div class="pol-actions">
+        <button class="btn" id="pol-save" type="button">Save</button>
+        <a class="btn outline" id="pol-view" target="_blank" rel="noopener">View page ↗</a>
+        <button class="btn outline" id="pol-reset" type="button">Reset to default</button>
+      </div>
+    </div>
+    <div class="pol-side">
+      <div class="card pol-help">
+        <h2>How to write</h2>
+        <table class="pol-syntax">
+          <tr><td><code>## Delivery</code></td><td>Heading</td></tr>
+          <tr><td><code>- Free delivery</code></td><td>Bullet point</td></tr>
+          <tr><td>Empty line</td><td>New paragraph</td></tr>
+          <tr><td><code>**word**</code></td><td><b>Bold</b></td></tr>
+          <tr><td><code>[Refund policy](/refund.html)</code></td><td>Link</td></tr>
+        </table>
+        <p class="hint">These fill in automatically from Settings. Click one to insert it:</p>
+        <div class="pol-chips">${data.placeholders.map((h) => `<button type="button" class="pol-chip" data-ph="{${esc(h.key)}}" title="${esc(h.label)}">{${esc(h.key)}}</button>`).join('')}</div>
+        <p class="hint">Lines with <code>{legalName}</code> or <code>{businessReg}</code> stay hidden until you fill them in Settings.</p>
+      </div>
+      <div class="card pol-prev-card"><h2>Preview</h2><article class="pol-preview" id="pol-preview"></article></div>
+    </div>
+  </div>`;
+  const ta = $('#pol-text');
+  const meta = () => {
+    $('#pol-meta').textContent = `${cur.isDefault ? 'Original text' : 'Edited'} · Last updated ${prettyDay(cur.updatedAt)}${policyDirty ? ' · Unsaved changes' : ''}`;
+    $('#pol-meta').classList.toggle('dirty', policyDirty);
+    $('#pol-count').textContent = `${ta.value.length.toLocaleString('en-US')} / ${data.maxChars.toLocaleString('en-US')} characters`;
+    $('#pol-reset').disabled = cur.isDefault && !policyDirty;
+  };
+  let pt = 0, seq = 0;
+  const preview = () => {
+    clearTimeout(pt);
+    pt = setTimeout(async () => {
+      const n = ++seq;
+      if (!ta.value.trim()) { $('#pol-preview').innerHTML = '<p class="hint">Nothing to show.</p>'; return; }
+      try {
+        // Server output: every character escaped, only h2/p/ul/li/strong/a/br produced.
+        const r = await api('/policies/preview', { method: 'POST', body: { text: ta.value } });
+        if (n === seq) $('#pol-preview').innerHTML = r.html;
+      } catch (e) { if (n === seq) $('#pol-preview').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    }, 350);
+  };
+  const show = (p) => {
+    cur = p; policyDirty = false;
+    $$('[data-pol]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.pol === p.key)));
+    $('#pol-title').textContent = p.title;
+    $('#pol-view').href = p.page;
+    ta.value = p.text;
+    history.replaceState(null, '', `#/policies/${p.key}`);
+    meta(); preview();
+  };
+  $$('[data-pol]').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.pol === cur.key) return;
+    if (policyDirty && !confirm('You have unsaved changes. Leave without saving?')) return;
+    show(list.find((p) => p.key === b.dataset.pol));
+  }));
+  ta.addEventListener('input', () => { policyDirty = true; meta(); preview(); });
+  $$('[data-ph]').forEach((b) => b.addEventListener('click', () => {
+    const a = ta.selectionStart, z = ta.selectionEnd;
+    ta.setRangeText(b.dataset.ph, a, z, 'end'); ta.focus();
+    ta.dispatchEvent(new Event('input'));
+  }));
+  $('#pol-save').addEventListener('click', async () => {
+    if (!ta.value.trim()) return toast('The policy can’t be empty.', true);
+    const btn = $('#pol-save'); btn.disabled = true; btn.textContent = 'Saving…';
+    try {
+      const saved = await api(`/policies/${cur.key}`, { method: 'PUT', body: { text: ta.value } });
+      list[list.findIndex((p) => p.key === saved.key)] = saved;
+      show(saved); toast(`${saved.title} saved — live on the website now.`);
+    } catch (e) { toast(e.message, true); }
+    btn.disabled = false; btn.textContent = 'Save';
+  });
+  $('#pol-reset').addEventListener('click', async () => {
+    if (!confirm(`Bring back the original ${cur.title} text? Your edits to this page will be lost.`)) return;
+    try {
+      const saved = await api(`/policies/${cur.key}`, { method: 'DELETE' });
+      list[list.findIndex((p) => p.key === saved.key)] = saved;
+      show(saved); toast(`${saved.title} reset to the original text.`);
+    } catch (e) { toast(e.message, true); }
+  });
+  show(cur);
 }
 
 /* ---------------- Boot ---------------- */

@@ -284,3 +284,54 @@ test('customer accounts: sign up, sign in, CSRF, orders saved to the account, gu
   assert.equal((await req('/api/account/reset', { method: 'POST', json: { token, password: 'again12345' } })).status, 400);
   assert.equal((await req('/api/account/login', { method: 'POST', json: { email: 'shopper@example.com', password: 'newpass4567' } })).status, 200);
 });
+
+test('policies: admin text is rendered safely and only admins can change it', async () => {
+  const { renderPolicy } = await import('../lib/policies.js');
+  const s = { contactPhone: '+94 77 000 0000', contactEmail: '', legalName: '', businessReg: '', exchangeDays: 7, shippingFee: 400, freeShippingOver: 10000, address: 'Colombo' };
+  const html = renderPolicy([
+    '## Hi <script>alert(1)</script>',
+    '- **bold** <img src=x onerror=alert(1)>',
+    '- [ok](/refund.html) [bad](javascript:alert(1)) [ext](//evil.example) [bs](/\\evil.example) [web](https://example.com)',
+    '',
+    'Call {phone} · {email} · fee Rs. {freeShippingOver} · {unknown} $& $1',
+    'Operated by {legalName}',
+  ].join('\n'), s);
+  assert.doesNotMatch(html, /<script|<img|href="javascript|href="\/\/|href="\/\\/i);
+  assert.equal((html.match(/<a /g) || []).length, 2, "only the safe links become links");
+  assert.match(html, /<h2>Hi &lt;script&gt;/);
+  assert.match(html, /<strong>bold<\/strong>/);
+  assert.match(html, /<a href="\/refund.html">ok<\/a>/);
+  assert.match(html, /<a href="https:\/\/example.com" target="_blank" rel="noopener noreferrer">web<\/a>/);
+  assert.match(html, /Call \+94 77 000 0000 · — · fee Rs. 10,000 · \{unknown\} \$&amp; \$1/);
+  assert.doesNotMatch(html, /Operated by/, 'line with an empty legal name is hidden');
+
+  // public page shows the default text with today's settings
+  let page = await (await req('/terms.html')).text();
+  assert.match(page, /1\. Orders/);
+  assert.match(page, /Last updated: 5 December 2026/);
+  assert.doesNotMatch(page, /<!--policy/);
+
+  // not signed in: cannot read or change
+  assert.equal((await req('/api/admin/policies')).status, 401);
+  assert.equal((await req('/api/admin/policies/terms', { method: 'PUT', json: { text: 'x' } })).status, 401);
+
+  // sign in directly (the login endpoint's rate limit is already used up by the tests above)
+  const { login } = await import('../lib/auth.js');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const cookie = `tt_admin=${token}`;
+  const h = { cookie, 'x-csrf-token': csrf };
+  assert.equal((await req('/api/admin/policies/terms', { method: 'PUT', headers: { cookie }, json: { text: 'x' } })).status, 403, 'missing CSRF token');
+  assert.equal((await req('/api/admin/policies/nope', { method: 'PUT', headers: h, json: { text: 'x' } })).status, 404);
+  assert.equal((await req('/api/admin/policies/__proto__', { method: 'PUT', headers: h, json: { text: 'x' } })).status, 404);
+  assert.equal((await req('/api/admin/policies/terms', { method: 'PUT', headers: h, json: { text: '   ' } })).status, 400);
+  assert.equal((await req('/api/admin/policies/terms', { method: 'PUT', headers: h, json: { text: 'a'.repeat(40001) } })).status, 400);
+  assert.equal((await req('/api/admin/policies/terms', { method: 'PUT', headers: h, json: { text: '## New terms\nHello <b>there</b> $&' } })).status, 200);
+  page = await (await req('/terms')).text();
+  assert.match(page, /<h2>New terms<\/h2>\n<p>Hello &lt;b&gt;there&lt;\/b&gt; \$&amp;<\/p>/);
+  assert.doesNotMatch(page, /1\. Orders/);
+  const list = await (await req('/api/admin/policies', { headers: { cookie } })).json();
+  assert.equal(list.policies.find((p) => p.key === 'terms').isDefault, false);
+  // reset brings back the original
+  assert.equal((await req('/api/admin/policies/terms', { method: 'DELETE', headers: h })).status, 200);
+  assert.match(await (await req('/terms.html')).text(), /1\. Orders/);
+});

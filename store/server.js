@@ -8,6 +8,7 @@ import { config, ROOT } from './lib/config.js';
 import { HttpError } from './lib/util.js';
 import { getProductBySlug, publicProduct } from './lib/products.js';
 import { getSettings } from './lib/db.js';
+import { POLICIES, getPolicy, renderPolicy, prettyDate } from './lib/policies.js';
 import { router as publicApi } from './routes/public.js';
 import { router as adminApi } from './routes/admin.js';
 import { router as paymentsApi } from './routes/payments.js';
@@ -153,6 +154,21 @@ app.get('/product/:slug', (req, res, next) => {
   // JSON-LD is data, not executed; CSP still blocks it from running as script.
   res.set('Cache-Control', 'no-cache').type('html').send(productTpl.replace(/<title>[^<]*<\/title>/, meta));
 });
+
+/* ---------- Shop policies (text edited in the admin panel, rendered safely here) ---------- */
+const policyTpl = new Map();
+for (const key of Object.keys(POLICIES)) {
+  app.get([`/${key}`, `/${key}.html`], (req, res) => {
+    if (!policyTpl.has(key) || !config.production) policyTpl.set(key, fs.readFileSync(path.join(PUBLIC, `${key}.html`), 'utf8'));
+    const s = getSettings();
+    const p = getPolicy(key, s);
+    // Replacer functions, so a "$&" typed in the policy text stays literal.
+    const html = policyTpl.get(key)
+      .replace('<!--policy-date-->', () => esc(prettyDate(p.updatedAt)))
+      .replace('<!--policy-->', () => renderPolicy(p.text, s));
+    res.set('Cache-Control', 'no-cache').type('html').send(html);
+  });
+}
 
 /* ---------- Static storefront ---------- */
 app.use(express.static(PUBLIC, {

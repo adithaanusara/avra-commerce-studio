@@ -123,6 +123,8 @@ export const DEFAULT_SETTINGS = {
   looks: [],
   // Garment cut-outs (transparent) used by the lookbook rail and bag animation: {productId: {src,width,height}}
   cutouts: {},
+  // Admin-edited shop policies: {terms|privacy|refund|shipping-returns: {text, updatedAt}}. Missing = built-in text (lib/policies.js).
+  policies: {},
 };
 
 export function getSettings() {

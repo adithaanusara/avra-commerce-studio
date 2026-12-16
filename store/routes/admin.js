@@ -10,6 +10,7 @@ import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/imag
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
 import { listCustomers, createResetLink } from '../lib/customers.js';
+import { POLICIES, PLACEHOLDERS, MAX_POLICY_CHARS, getPolicy, savePolicy, resetPolicy, renderPolicy } from '../lib/policies.js';
 import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone } from '../lib/util.js';
 
 export const router = Router();
@@ -509,6 +510,36 @@ router.put('/settings', (req, res) => {
   if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });
   saveSettings(patch);
   res.json(getSettings());
+});
+
+/* Shop policies: plain text in a small safe format (see lib/policies.js); rendered with every character escaped. */
+const policyKey = (k) => { if (!Object.hasOwn(POLICIES, k)) throw new HttpError(404, 'Not found.'); return k; };
+const policyText = (v) => {
+  if (typeof v !== 'string') throw bad('Policy text is missing.');
+  const t = str(v, { max: MAX_POLICY_CHARS, name: 'Policy text' });
+  if (!t) throw bad('Policy text can’t be empty. Use “Reset to default” to bring back the original.');
+  return t;
+};
+router.get('/policies', (req, res) => {
+  const s = getSettings();
+  res.json({
+    policies: Object.keys(POLICIES).map((k) => getPolicy(k, s)),
+    placeholders: Object.entries(PLACEHOLDERS).map(([k, [label]]) => ({ key: k, label })),
+    maxChars: MAX_POLICY_CHARS,
+  });
+});
+router.post('/policies/preview', (req, res) => res.json({ html: renderPolicy(policyText(req.body?.text)) }));
+router.put('/policies/:key', (req, res) => {
+  const key = policyKey(req.params.key);
+  savePolicy(key, policyText(req.body?.text));
+  console.log(`[admin] ${req.admin.username} updated policy "${key}"`);
+  res.json(getPolicy(key));
+});
+router.delete('/policies/:key', (req, res) => {
+  const key = policyKey(req.params.key);
+  resetPolicy(key);
+  console.log(`[admin] ${req.admin.username} reset policy "${key}" to default`);
+  res.json(getPolicy(key));
 });
 
 router.post('/settings/hero', upload.single('image'), async (req, res) => {
