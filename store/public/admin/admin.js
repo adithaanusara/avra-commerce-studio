@@ -256,7 +256,7 @@ async function products(page = 1, q = '', category = '') {
     ${r.products.length ? `<div class="table-wrap"><table><thead><tr><th></th><th>Product</th><th>Price (Rs.)</th><th>Stock</th><th>Visible</th><th>3D try-on</th><th></th></tr></thead><tbody>
       ${r.products.map((p) => `<tr data-id="${p.id}">
         <td>${p.images[0] ? `<img class="thumb" src="${esc(p.images[0].thumb)}" alt="">` : '<div class="thumb"></div>'}</td>
-        <td><a href="#/products/${p.id}"><strong>${esc(p.name)}</strong></a><br><small>${esc(p.sku || '—')} · ${esc(p.category?.name || 'No category')}</small></td>
+        <td><a href="#/products/${p.id}"><strong>${esc(p.name)}</strong></a><br><small>${esc(p.sku || '—')} · ${esc(p.category?.name || 'No category')}</small>${p.showNew || p.showBest || p.comparePrice ? `<div class="row-tags">${p.showNew ? '<span class="rt new">New arrivals</span>' : ''}${p.showBest ? '<span class="rt best">Best seller</span>' : ''}${p.comparePrice ? '<span class="rt sale">Sale</span>' : ''}</div>` : ''}</td>
         <td><input class="inline" data-f="price" type="number" step="0.01" min="1" value="${p.price / 100}"></td>
         <td><input class="inline" data-f="stock" type="number" min="0" value="${p.stock}"></td>
         <td><input type="checkbox" data-f="active" ${p.active ? 'checked' : ''} aria-label="Visible"></td>
@@ -358,6 +358,12 @@ async function productForm(idArg) {
         <p class="hint">A measurement chart for <b>this design only</b> (photo or image of its sizes). Shoppers see it when they tap <b>Size guide</b> on the product page. No image? The standard size chart is shown. JPG, PNG or WebP, at least 300px wide, up to 10 MB.</p>
         <div class="sg-box" id="sg-box"></div>
         <input type="file" id="sg-file" accept="image/jpeg,image/png,image/webp" hidden>
+      </div>
+      <div class="card stack"><h2>Show on homepage</h2>
+        <p class="hint">Tick where this product appears on the homepage. If nothing is ticked for a row, the shop fills it by itself (newest items / most sold).</p>
+        <label class="check"><input type="checkbox" name="showNew" ${p?.showNew ? 'checked' : ''}> New arrivals</label>
+        <label class="check"><input type="checkbox" name="showBest" ${p?.showBest ? 'checked' : ''}> Best sellers</label>
+        <p class="hint"><b>Sale:</b> shown in the sale automatically when <b>Original price</b> is higher than the price. <b>Category:</b> choose it at the top of this page.</p>
       </div>
       <div class="card stack"><h2>Visibility</h2>
         <label class="check"><input type="checkbox" name="active" ${p ? (p.active ? 'checked' : '') : 'checked'}> Visible in store</label>
@@ -497,7 +503,7 @@ async function productForm(idArg) {
     const fd = new FormData();
     for (const k of ['name', 'sku', 'categoryId', 'description', 'price', 'comparePrice', 'stock', 'garmentType', 'garmentStyle', 'garmentLength', 'sleeveLength']) fd.append(k, f[k].value);
     fd.append('sizes', [...$$('[name=size]:checked', f).map((c) => c.value), ...f.extraSizes.value.split(',').map((x) => x.trim()).filter(Boolean)].join(','));
-    for (const k of ['customizable', 'active', 'featured']) fd.append(k, f[k].checked ? 'true' : 'false');
+    for (const k of ['customizable', 'active', 'featured', 'showNew', 'showBest']) fd.append(k, f[k].checked ? 'true' : 'false');
     // Colours: with more than one colour, every colour needs a unique name and at least one photo.
     const used = groups.filter((g) => g.items.length || g.color);
     if (used.length > 1) {

@@ -4,7 +4,7 @@ import { json } from './util.js';
 // 3D fitting-room extras: back photo, template style, and garment-only cut-outs made in the admin.
 {
   const have = new Set(db.prepare('PRAGMA table_info(products)').all().map((c) => c.name));
-  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT'], ['size_guide', 'TEXT']]) {
+  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT'], ['size_guide', 'TEXT'], ['show_new', 'INTEGER NOT NULL DEFAULT 0'], ['show_best', 'INTEGER NOT NULL DEFAULT 0']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE products ADD COLUMN ${col} ${type}`);
   }
 }
@@ -43,6 +43,7 @@ export function publicProduct(p) {
     sizeGuide: cutInfo(p.size_guide),
     garmentType: p.garment_type, garmentLength: p.garment_length, sleeveLength: p.sleeve_length,
     customizable: !!p.customizable, featured: !!p.featured, createdAt: p.created_at,
+    showNew: !!p.show_new, showBest: !!p.show_best,
   };
 }
 
@@ -82,3 +83,30 @@ export function listProducts({ category, q, sort, page = 1, limit = 24, featured
 export const getProductBySlug = (slug, admin = false) =>
   db.prepare(`${BASE} WHERE p.slug = ? ${admin ? '' : 'AND p.active = 1'}`).get(String(slug));
 export const getProductById = (id) => db.prepare(`${BASE} WHERE p.id = ?`).get(Number(id));
+
+/** Product ids by units sold in paid, not-cancelled orders over the last `days` days, best first. */
+export function topSellerIds(days = 90) {
+  const rows = db.prepare(`SELECT items FROM orders WHERE payment_status = 'paid' AND status != 'cancelled' AND created_at >= datetime('now', ?)`).all(`-${days} days`);
+  const sold = new Map();
+  for (const r of rows) for (const it of json(r.items, [])) if (it.productId) sold.set(it.productId, (sold.get(it.productId) || 0) + (Number(it.qty) || 0));
+  return [...sold.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+}
+
+/**
+ * Homepage rows. Products ticked for the row in the admin are shown; if none are ticked, the shop
+ * fills it automatically: "new" = newest products, "best" = most sold (then featured, then newest).
+ */
+export function homeRow(kind, limit = 8) {
+  const col = kind === 'best' ? 'show_best' : 'show_new';
+  const picked = db.prepare(`${BASE} WHERE p.active = 1 AND p.${col} = 1 ORDER BY p.created_at DESC, p.id DESC`).all();
+  const rank = kind === 'best' ? topSellerIds() : [];
+  const byRank = (list) => (rank.length ? [...list].sort((a, b) => ((rank.indexOf(a.id) + 1 || 1e9) - (rank.indexOf(b.id) + 1 || 1e9))) : list);
+  if (picked.length) return byRank(picked).slice(0, limit);
+  if (kind !== 'best') return listProducts({ sort: 'newest', limit }).rows;
+  const out = [];
+  const add = (p) => { if (p && p.active && out.length < limit && !out.some((x) => x.id === p.id)) out.push(p); };
+  for (const id of rank) add(getProductById(id));
+  for (const p of listProducts({ featured: true, sort: 'newest', limit }).rows) add(p);
+  for (const p of listProducts({ sort: 'newest', limit: limit * 2 }).rows) add(p);
+  return out;
+}

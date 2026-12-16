@@ -212,6 +212,13 @@ function parseProductFields(b) {
   };
 }
 
+/** Homepage rows ticked on the product form ("New arrivals", "Best sellers"); keys left out stay as they are. */
+function saveHomeRows(id, b) {
+  for (const [key, col] of [['showNew', 'show_new'], ['showBest', 'show_best']]) {
+    if (key in b) db.prepare(`UPDATE products SET ${col} = ? WHERE id = ?`).run(b[key] === 'true' || b[key] === true ? 1 : 0, Number(id));
+  }
+}
+
 function skuTaken(sku, exceptId = 0) {
   return sku && db.prepare('SELECT 1 FROM products WHERE sku = ? AND id != ?').get(sku, exceptId);
 }
@@ -283,6 +290,7 @@ router.post('/products', upload.array('images', 20), async (req, res) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
     f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock,
     JSON.stringify(images), chooseTryOn(images, req.body.tryOnIndex), chooseBack(images, req.body.tryOnBackIndex), f.garment_type, f.garment_style, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active);
+  saveHomeRows(r.lastInsertRowid, req.body);
   res.status(201).json(adminProduct(getProductById(r.lastInsertRowid)));
 });
 
@@ -302,6 +310,7 @@ router.put('/products/:id', upload.array('images', 20), async (req, res) => {
     f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, JSON.stringify(images),
     front, back, cuts.try_on_cut, cuts.try_on_back_cut, f.garment_type, f.garment_style, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, id);
   deleteImageFiles(removed);
+  saveHomeRows(id, req.body);
   res.json(adminProduct(getProductById(id)));
 });
 

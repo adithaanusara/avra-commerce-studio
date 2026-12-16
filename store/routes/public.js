@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
-import { listProducts, getProductBySlug, publicProduct, railCutout } from '../lib/products.js';
+import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow } from '../lib/products.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
 import { HttpError, safeEqual, str } from '../lib/util.js';
 import * as customers from '../lib/customers.js';
@@ -69,6 +69,12 @@ router.get('/categories', (req, res) => {
     LEFT JOIN products p ON p.category_id = c.id AND p.active = 1 GROUP BY c.id ORDER BY c.sort, c.name`).all();
   res.set('Cache-Control', 'public, max-age=60');
   res.json(rows);
+});
+
+// Homepage rows: /api/home/new and /api/home/best (what is ticked in the admin, else automatic).
+router.get('/home/:kind', (req, res) => {
+  const kind = req.params.kind === 'best' ? 'best' : 'new';
+  res.json({ products: homeRow(kind, 8).map(publicProduct) });
 });
 
 router.get('/products', (req, res) => {

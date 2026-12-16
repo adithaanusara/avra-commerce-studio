@@ -3,6 +3,7 @@ import { initLookbook } from './lookbook.js';
 
 $('#new-grid').innerHTML = skeletonCards(8);
 
+
 /* ---------- Hero video: starts immediately, before settings load ---------- */
 const video = $('#hero-video');
 let observer;
@@ -148,5 +149,23 @@ if (cfg.exchangeDays) $('#usp-exchange').textContent = `Exchange within ${cfg.ex
   }
 }
 initLookbook();
-const latest = await api('/products?sort=newest&limit=8').catch(() => ({ products: [] }));
+const latest = await api('/home/new').catch(() => ({ products: [] }));
 $('#new-grid').innerHTML = latest.products.length ? latest.products.map((p) => productCard(p, cfg)).join('') : '<p class="empty">New styles are coming soon.</p>';
+
+// Best sellers: one row that scrolls sideways (arrows on desktop, swipe on phones).
+api('/home/best').then(({ products }) => {
+  if (!products?.length) return;
+  const sec = $('#best-section'), row = $('#best-grid');
+  row.innerHTML = products.map((p) => productCard(p, cfg)).join('');
+  sec.hidden = false;
+  const btns = $$('[data-row-step]', sec);
+  const sync = () => {
+    const max = row.scrollWidth - row.clientWidth - 2;
+    btns[0].disabled = row.scrollLeft <= 2; btns[1].disabled = row.scrollLeft >= max;
+    sec.classList.toggle('no-scroll', max <= 0);
+  };
+  btns.forEach((b) => b.addEventListener('click', () => row.scrollBy({ left: +b.dataset.rowStep * row.clientWidth * 0.9, behavior: 'smooth' })));
+  row.addEventListener('scroll', sync, { passive: true });
+  addEventListener('resize', sync, { passive: true });
+  sync();
+}).catch(() => {});

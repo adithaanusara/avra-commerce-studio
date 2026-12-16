@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=109ab2f2">
+<link rel="stylesheet" href="/css/store.css?v=a010a229">
 <link rel="preload" as="image" href="/media/hero-poster.webp?v=10" fetchpriority="high" media="not all and (max-width: 900px) and (orientation: portrait)"><link rel="preload" as="image" href="/media/mobile-poster.webp?v=2" fetchpriority="high" media="(max-width: 900px) and (orientation: portrait)">
 </head>
 <body>
@@ -52,6 +52,15 @@
     <div class="section-head"><h2>New arrivals</h2></div>
     <div class="grid" id="new-grid"></div>
     <div class="load-more"><a class="btn-pill" href="/shop.html?sort=newest"><svg class="pill-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span>View all</span><span class="pill-dot" aria-hidden="true"></span></a></div>
+  </div>
+</section>
+
+<section class="section best-section" id="best-section" hidden aria-labelledby="best-title">
+  <div class="wrap">
+    <div class="section-head row-head"><h2 id="best-title">Best sellers</h2>
+      <div class="row-nav"><button type="button" class="row-btn" data-row-step="-1" aria-label="Scroll back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><button type="button" class="row-btn" data-row-step="1" aria-label="Scroll forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></div>
+    </div>
+    <div class="grid row-scroll" id="best-grid"></div>
   </div>
 </section>
 
@@ -112,6 +121,6 @@
 </section>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/home.js?v=4cf64331"></script>
+<script type="module" src="/js/home.js?v=dec04c36"></script>
 </body>
 </html>

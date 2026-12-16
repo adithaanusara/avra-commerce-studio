@@ -304,3 +304,8 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 /* Sale countdown setting */
 .sale-end { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .sale-end label { flex: 1; min-width: 200px; }
+
+/* Homepage row tags in the product list */
+.row-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.rt { font-size: 10px; font-weight: 600; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; background: var(--line-2); color: var(--ink-2); }
+.rt.new { background: #e7f0fb; color: #1f4e8c; } .rt.best { background: var(--brand-soft); color: #7a5a00; } .rt.sale { background: #fdeaea; color: #b3261e; }
