@@ -756,7 +756,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .cat-section { padding-top: 0; margin-top: calc(-1 * clamp(8px, 2vw, 30px)); padding-bottom: 10px; }
 .cat-section + .promo-banner { margin-top: 0; margin-bottom: clamp(8px, 1.5vw, 20px); }
 .cat-section ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
-.cat-head { margin-bottom: clamp(16px, 2vw, 26px); padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.cat-head { margin-bottom: clamp(16px, 2vw, 26px); }
 .cat-head h2 { margin: 0; text-transform: uppercase; font-size: clamp(24px, 3vw, 34px); letter-spacing: .04em; font-weight: 600; }
 .cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .cat-tile { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; background: #e9e7e4; color: #fff; text-decoration: none; isolation: isolate; }
