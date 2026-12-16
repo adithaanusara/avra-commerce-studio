@@ -222,7 +222,8 @@ export async function initLookbook() {
     lk.after(roomEl); // phones: the scroll room sits right under the pinned block
     let pinTop = 0, lkH = 0;
     const desk = matchMedia('(min-width: 901px)');
-    let mode = '', extra = 0, last = 0, ticking = false, lw = 0, lh = 0;
+    let mode = '', extra = 0, last = 0, ticking = false, lw = 0, lh = 0, lockUntil = 0, lockTimer = 0;
+    const TURN_MS = 1000; // matches the .lk-model transition
     const header = () => document.querySelector('header.site-header')?.offsetHeight || 0;
     const layout = (force) => {
       // Phones fire resize when the address bar slides; ignore small height-only changes.
@@ -249,7 +250,8 @@ export async function initLookbook() {
         } else root.classList.remove('pin-m');
       }
       if (!mode) return;
-      extra = Math.round(innerHeight * (mode === 'pin' ? 0.55 : 0.45) * steps);
+      // Plenty of scroll per look, so one normal scroll turns one look.
+      extra = Math.round(innerHeight * (mode === 'pin' ? 0.85 : 0.7) * steps);
       root.style.setProperty('--pin-extra', `${extra}px`);
       root.classList.add(mode);
       update();
@@ -263,7 +265,19 @@ export async function initLookbook() {
         : pinTop + lkH - roomEl.getBoundingClientRect().top;
       const p = Math.min(1, Math.max(0, travelled / extra));
       const k = Math.min(steps, Math.floor(p * steps + 0.25));
-      if (k !== last) { const d = k - last; last = k; go(cur + d); }
+      if (k === last) return;
+      // One look at a time: a fast scroll never jumps two looks at once. The next turn waits until
+      // this one has finished, then follows the scroll position if it is still further on.
+      const now = performance.now();
+      if (now < lockUntil) {
+        clearTimeout(lockTimer);
+        lockTimer = setTimeout(update, lockUntil - now + 20);
+        return;
+      }
+      const d = Math.sign(k - last);
+      last += d; go(cur + d);
+      lockUntil = now + TURN_MS;
+      if (last !== k) { clearTimeout(lockTimer); lockTimer = setTimeout(update, TURN_MS + 20); }
     };
     addEventListener('scroll', () => { if (mode && !ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
     addEventListener('resize', () => layout(false), { passive: true });
