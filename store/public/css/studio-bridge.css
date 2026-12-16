@@ -1,43 +1,139 @@
-/* Shop branding over the studio's own palette */
-:root { --purple: #0b0b0b; }
-.prototype-pill { display: none !important; }
-.wordmark { letter-spacing: .2em !important; font-family: 'Jost', system-ui, sans-serif !important; font-weight: 700 !important; text-transform: uppercase; }
+/* Tuutoo 3D fitting room: the shop's own simple flow over the Avra studio (see js/studio-bridge.js).
+   The studio's controls stay in the page but are hidden; only the 3D view is reused. */
+:root { --purple: #0b0b0b; --tt-ink: #0b0b0b; --tt-muted: #6b6b6b; --tt-line: #e4e4e4; --tt-soft: #f6f6f4; --tt-yellow: #f5c32c; --tt-red: #b3261e; }
+body.tt-bridged { background: #fff; color: var(--tt-ink); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; }
 
-/* Shop bar injected above the 3D studio */
-.tt-bridge { position: sticky; top: 0; z-index: 1000; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px clamp(12px, 3vw, 28px); background: #0b0b0b; color: #fff; font: 400 14px/1.4 'Jost', 'DM Sans', system-ui, sans-serif; box-shadow: 0 4px 18px rgba(0, 0, 0, .18); }
-.tt-bridge img { width: 40px; height: 52px; object-fit: cover; border-radius: 3px; }
-.tt-back { color: #f4ece6; text-decoration: none; font-size: 18px; padding: 4px 8px; border-radius: 4px; }
-.tt-back:hover { background: rgba(255, 255, 255, .1); }
-.tt-title { font-weight: 700; font-size: 18px; letter-spacing: .06em; }
-.tt-info { display: flex; flex-direction: column; min-width: 0; }
-.tt-info strong { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
-.tt-info span { font-size: 12px; color: #cdbfb5; }
-.tt-kicker { font-size: 10px !important; letter-spacing: .2em; text-transform: uppercase; color: #f5c32c !important; }
-.tt-steps { display: flex; gap: 14px; flex: 1; justify-content: center; font-size: 12px; color: #cdbfb5; flex-wrap: wrap; }
-.tt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.tt-btn { border: 1px solid #f5c32c; background: #f5c32c; color: #0b0b0b; padding: 10px 16px; border-radius: 4px; font: 500 12px/1 inherit; letter-spacing: .12em; text-transform: uppercase; cursor: pointer; }
-.tt-btn.ghost { background: transparent; color: #f4ece6; border-color: #8f776a; }
-.tt-btn:hover { filter: brightness(1.08); }
-.tt-note { flex-basis: 100%; margin: 0; font-size: 12px; color: #cdbfb5; }
-.tt-note.warn { color: #ffd2b8; }
-@media (max-width: 860px) { .tt-steps { display: none; } .tt-actions { width: 100%; } .tt-btn { flex: 1; } }
+/* ---------- Hide the studio's own chrome and long instructions ---------- */
+.tt-bridged .rail, .tt-bridged .topbar, .tt-bridged .intro, .tt-bridged .steps, .tt-bridged footer,
+.tt-bridged .photos-panel, .tt-bridged .measurements-panel, .tt-bridged .clothing-panel,
+.tt-bridged .tone-controls, .tt-bridged .viewer-top, .tt-bridged .orientation, .tt-bridged .measure-label,
+.tt-bridged #wireframe, .tt-bridged .garment-view-status, .tt-bridged .prototype-pill { display: none !important; }
+.tt-bridged .app { margin: 0; }
+.tt-bridged main { max-width: 1180px; margin: 0 auto; padding: 0 16px 48px; }
 
-/* Customizing a product: the shop's own photo dresses the avatar, so hide the manual clothing upload */
-.tt-product .clothing-panel > :not(.panel-heading):not(.tt-fitcard) { display: none !important; }
-.tt-product .clothing-panel .panel-heading .photo-count { display: none; }
-.tt-fitcard { display: flex; align-items: center; gap: 16px; margin-top: 12px; padding: 14px; border: 1px solid rgba(0, 0, 0, .08); border-radius: 12px; background: #fff; }
-.tt-fitcard img { width: 64px; height: 84px; object-fit: cover; border-radius: 6px; flex: none; }
-.tt-fitcard strong { display: block; font-size: 16px; }
-.tt-fitcard p { margin: 4px 0 0; color: #555; font-size: 14px; }
-.tt-fitcard p.warn { color: #b3261e; }
+/* ---------- Top bar ---------- */
+.tt-bridge { position: sticky; top: 0; z-index: 1000; display: flex; align-items: center; gap: 12px; padding: 10px clamp(12px, 3vw, 28px); background: #0b0b0b; color: #fff; font: 400 14px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+.tt-bridge img { width: 36px; height: 46px; object-fit: cover; border-radius: 3px; flex: none; }
+.tt-back { color: #fff; text-decoration: none; font-size: 20px; line-height: 1; padding: 8px 10px; border-radius: 6px; }
+.tt-back:hover { background: rgba(255, 255, 255, .12); }
+.tt-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.tt-info strong { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-info span { font-size: 12px; color: #c9c9c9; }
+.tt-info .tt-kicker { font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--tt-yellow); }
+.tt-logo { color: #fff; text-decoration: none; font-weight: 800; letter-spacing: .28em; font-size: 15px; }
+@media (max-width: 520px) { .tt-logo { display: none; } }
 
-/* Step 1 choice: photos or sizes */
-.tt-start { margin: 12px 0 16px; }
-.tt-start-q { margin: 0 0 10px; font-weight: 600; font-size: 15px; }
-.tt-start-opts { display: grid; gap: 10px; }
-.tt-opt { display: grid; gap: 4px; width: 100%; padding: 14px 16px; border: 1.5px solid rgba(0, 0, 0, .14); border-radius: 12px; background: #fff; text-align: left; font: inherit; cursor: pointer; }
-.tt-opt strong { font-size: 15px; }
-.tt-opt span { font-size: 13px; color: #666; line-height: 1.4; }
-.tt-opt.on { border-color: #0b0b0b; box-shadow: 0 0 0 1px #0b0b0b inset; }
-/* "Enter my sizes": hide the photo uploads so the measurements are the focus */
-.tt-sizes .photos-panel .upload-grid, .tt-sizes .photos-panel .upload-card, .tt-sizes #analyze, .tt-sizes .photos-panel .face-panel { display: none !important; }
+/* ---------- Stages: only one shows at a time ---------- */
+.tt-stage { display: none; max-width: 560px; margin: 0 auto; padding-top: clamp(22px, 4vw, 44px); }
+body[data-tt-stage="start"] .tt-stage[data-stage="start"],
+body[data-tt-stage="manual"] .tt-stage[data-stage="manual"],
+body[data-tt-stage="busy"] .tt-stage[data-stage="busy"] { display: block; }
+body:not([data-tt-stage="avatar"]) .studio-grid { display: none !important; } /* no avatar until it's made */
+body[data-tt-stage="avatar"] .tt-flow { display: none; }
+
+.tt-flow h1 { margin: 0 0 6px; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: clamp(26px, 4.5vw, 34px); font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: -.01em; line-height: 1.05; }
+.tt-lead { margin: 0 0 20px; color: var(--tt-muted); font-size: 15px; line-height: 1.5; }
+.tt-lead b { color: var(--tt-ink); font-weight: 600; }
+.tt-card { border: 1px solid var(--tt-line); border-radius: 16px; padding: clamp(16px, 3vw, 24px); background: #fff; }
+
+.tt-step { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+.tt-step + .tt-shots { margin-bottom: 22px; }
+.tt-step h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.tt-step p { margin: 2px 0 0; color: var(--tt-muted); font-size: 13px; }
+.tt-num { width: 28px; height: 28px; border-radius: 50%; background: var(--tt-ink); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; }
+.tt-badge { margin-left: auto; align-self: flex-start; font-size: 11px; font-weight: 700; letter-spacing: .04em; padding: 4px 9px; border-radius: 999px; background: #fff4cc; color: #6b5200; white-space: nowrap; }
+
+.tt-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tt-shot { position: relative; display: block; aspect-ratio: 3 / 4; border: 1.5px dashed #c8c8c8; border-radius: 12px; overflow: hidden; background: var(--tt-soft); cursor: pointer; transition: border-color .15s; }
+.tt-shot:hover, .tt-shot:focus-within { border-color: var(--tt-ink); }
+.tt-shot input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; z-index: 2; }
+.tt-shot-ph { position: absolute; inset: 0 0 36px; display: grid; place-items: center; align-content: center; gap: 8px; color: #9a9a9a; }
+.tt-shot-ph svg { height: 58%; fill: #d6d6d6; }
+.tt-shot-ph em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--tt-ink); }
+.tt-shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tt-shot b { position: absolute; left: 0; right: 0; bottom: 0; padding: 9px; text-align: center; font-size: 13px; background: #fff; border-top: 1px solid var(--tt-line); }
+.tt-shot.has { border-style: solid; border-color: var(--tt-ink); }
+.tt-shot.has b::after { content: ' ✓'; color: #1d7a3a; }
+
+.tt-height { display: flex; align-items: center; max-width: 220px; border: 1px solid #cfcfcf; border-radius: 10px; padding: 0 14px; margin-bottom: 22px; background: #fff; }
+.tt-height:focus-within, .tt-in:focus-within { border-color: var(--tt-ink); box-shadow: 0 0 0 1px var(--tt-ink); }
+.tt-height input { flex: 1; min-width: 0; height: 48px; border: 0; outline: 0; font-size: 17px; background: none; }
+.tt-height span, .tt-in i { color: var(--tt-muted); font-style: normal; font-size: 14px; }
+
+.tt-primary { display: block; width: 100%; min-height: 52px; border: 0; border-radius: 10px; background: var(--tt-ink); color: #fff; font-size: 15px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.tt-primary:hover { background: #2a2a2a; }
+.tt-primary:focus-visible, .tt-alt:focus-visible, .tt-back-link:focus-visible { outline: 3px solid var(--tt-yellow); outline-offset: 2px; }
+.tt-msg { margin: 10px 0 0; font-size: 14px; min-height: 0; }
+.tt-msg:empty { display: none; }
+.tt-msg.warn { color: var(--tt-red); }
+.tt-private { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 0; font-size: 12px; color: var(--tt-muted); }
+.tt-private svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+.tt-or { display: flex; align-items: center; gap: 12px; margin: 18px 0; color: var(--tt-muted); font-size: 13px; }
+.tt-or::before, .tt-or::after { content: ''; flex: 1; height: 1px; background: var(--tt-line); }
+.tt-alt { display: grid; gap: 3px; width: 100%; padding: 16px; border: 1.5px solid var(--tt-ink); border-radius: 12px; background: #fff; text-align: center; cursor: pointer; }
+.tt-alt b { font-size: 15px; }
+.tt-alt span { font-size: 13px; color: var(--tt-muted); }
+.tt-alt:hover { background: var(--tt-soft); }
+.tt-back-link { border: 0; background: none; padding: 8px 0; margin: 0 0 6px; font-size: 14px; font-weight: 600; color: var(--tt-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+.tt-fields { display: grid; gap: 14px; margin-bottom: 22px; }
+.tt-field { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.tt-field > span:first-child { display: grid; gap: 2px; }
+.tt-field b { font-size: 15px; }
+.tt-field small { font-size: 12px; color: var(--tt-muted); }
+.tt-in { display: flex; align-items: center; width: 118px; flex: none; border: 1px solid #cfcfcf; border-radius: 10px; padding: 0 12px; background: #fff; }
+.tt-in input { width: 100%; min-width: 0; height: 46px; border: 0; outline: 0; font-size: 16px; background: none; }
+.tt-field.need .tt-in { border-color: var(--tt-red); background: #fff6f5; }
+.tt-field.need b::after { content: ' · please fill'; color: var(--tt-red); font-weight: 500; font-size: 12px; }
+
+.tt-busy { text-align: center; padding-top: 80px; }
+.tt-busy h2 { margin: 18px 0 6px; font-size: 20px; }
+.tt-busy p { color: var(--tt-muted); margin: 0; min-height: 20px; }
+.tt-spin { width: 44px; height: 44px; margin: 0 auto; border-radius: 50%; border: 3px solid var(--tt-line); border-top-color: var(--tt-ink); animation: tt-spin .9s linear infinite; }
+@keyframes tt-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Avatar stage: the 3D view + a side panel ---------- */
+body[data-tt-stage="avatar"] .studio-grid { display: grid !important; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; margin-top: 20px; align-items: start; }
+body[data-tt-stage="avatar"] .viewer-panel { min-height: 0; border-radius: 16px; background: var(--tt-soft); }
+body[data-tt-stage="avatar"] #viewport { min-height: min(72vh, 680px); }
+.tt-bridged .viewer-bottom { justify-content: center; }
+.tt-bridged .viewer-instruction { font-size: 12px; }
+.tt-side { position: sticky; top: 84px; border: 1px solid var(--tt-line); border-radius: 16px; padding: 20px; background: #fff; }
+.tt-side h2 { margin: 0 0 14px; font-size: 20px; font-weight: 800; }
+.tt-side h3 { margin: 18px 0 2px; font-size: 15px; }
+.tt-small { margin: 0 0 12px; font-size: 13px; color: var(--tt-muted); }
+.tt-small.warn { color: var(--tt-red); }
+.tt-center { text-align: center; margin: 8px 0 0; }
+.tt-compact { gap: 10px; margin-bottom: 18px; }
+.tt-compact .tt-in input { height: 40px; font-size: 15px; }
+.tt-fit { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; background: var(--tt-soft); }
+.tt-fit img { width: 52px; height: 68px; object-fit: cover; border-radius: 6px; flex: none; }
+.tt-fit strong { display: block; font-size: 14px; }
+.tt-fit p { margin: 3px 0 0; font-size: 13px; color: var(--tt-muted); }
+.tt-fit p.warn { color: var(--tt-red); }
+.tt-side .tt-back-link { display: block; margin: 12px auto 0; }
+
+@media (max-width: 900px) {
+  body[data-tt-stage="avatar"] .studio-grid { grid-template-columns: 1fr; gap: 14px; margin-top: 12px; }
+  body[data-tt-stage="avatar"] #viewport { min-height: 62vh; }
+  .tt-side { position: static; }
+}
+@media (max-width: 650px) {
+  .tt-bridged main { padding: 0 12px 32px; }
+  body[data-tt-stage="avatar"] .viewer-panel { min-height: 0 !important; }
+  .tt-bridged .viewer-bottom { gap: 8px; }
+}
+
+/* ---------- 3D viewer in shop colours (the studio's purple → neutral) ---------- */
+html:has(body.tt-bridged) { background: #fff; }
+.tt-bridged #viewport { background: radial-gradient(120% 90% at 50% 30%, #fbfbfa 0%, #ecebe8 100%) !important; }
+.tt-bridged .viewer-panel, .tt-bridged .viewer-bottom { background: var(--tt-soft) !important; border-color: var(--tt-line) !important; }
+.tt-bridged .view-presets { background: #fff; border-color: var(--tt-line); }
+.tt-bridged .view-presets button { color: var(--tt-muted); }
+.tt-bridged .view-presets button.selected { background: var(--tt-ink) !important; color: #fff !important; }
+.tt-bridged .viewer-tools button, .tt-bridged .zoom-controls button { color: var(--tt-ink); border-color: var(--tt-line); background: #fff; }
+.tt-bridged .viewer-instruction { color: var(--tt-muted); }
+.tt-bridged .toast { background: var(--tt-ink); }
+@media (max-width: 520px) { .tt-badge { display: none; } }
+.tt-bridged .tt-flow input:focus-visible, .tt-bridged .tt-side input:focus-visible { outline: none; }
