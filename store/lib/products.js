@@ -73,6 +73,10 @@ export function listProducts({ category, q, sort, page = 1, limit = 24, featured
   const order = {
     'price-asc': 'p.price ASC', 'price-desc': 'p.price DESC', newest: 'p.created_at DESC, p.id DESC',
     name: 'p.name COLLATE NOCASE ASC', stock: 'p.stock ASC',
+    // Best selling: units sold in paid, not-cancelled orders over 90 days, then ticked "Best sellers", featured, newest.
+    best: `(SELECT COALESCE(SUM(json_extract(j.value, '$.qty')), 0) FROM orders o, json_each(o.items) j
+      WHERE o.payment_status = 'paid' AND o.status != 'cancelled' AND o.created_at >= datetime('now', '-90 days')
+        AND json_extract(j.value, '$.productId') = p.id) DESC, p.show_best DESC, p.featured DESC, p.created_at DESC, p.id DESC`,
   }[sort] || 'p.featured DESC, p.created_at DESC, p.id DESC';
   const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = db.prepare(`SELECT COUNT(*) AS n FROM products p LEFT JOIN categories c ON c.id = p.category_id ${w}`).get(...args).n;
