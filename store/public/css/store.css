@@ -733,8 +733,8 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .cd-unit b { display: grid; place-items: center; min-width: 42px; height: 40px; padding: 0 6px; background: var(--ink); color: #fff; font-size: 19px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: .02em; border-radius: 3px; }
 .cd-unit small { font-size: 8.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 @media (max-width: 600px) {
-  .lk-countdown { align-items: flex-start; width: 100%; flex-direction: row; align-items: center; justify-content: space-between; gap: 10px; top: 6px; }
-  .cd-label { font-size: 9.5px; letter-spacing: .14em; white-space: nowrap; }
+  .lk-countdown { margin-left: auto; gap: 5px; top: 2px; }
+  .cd-label { font-size: 9px; letter-spacing: .18em; white-space: nowrap; }
   .cd-units { gap: 4px; }
   .cd-units > i { font-size: 13px; line-height: 30px; }
   .cd-unit { gap: 4px; }
