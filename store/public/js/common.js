@@ -132,7 +132,7 @@ export function productCard(p, cfg) {
       <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}"${n > 1 ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
         ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
         ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
-        ${!p.inStock && !p.customizable ? '<span class="ribbon-out">Out of stock</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
+        ${!p.inStock && !p.customizable ? '<span class="sold-tag">Sold out</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
         ${n > 1 ? `<span class="card-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''}
       </a>
     </div>

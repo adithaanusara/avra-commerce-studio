@@ -77,6 +77,7 @@ function renderGallery() {
       ${imgs.map((im, i) => `<div class="slide"><img src="${esc(im.src)}" alt="${alt(i)}" ${i ? 'loading="lazy"' : 'fetchpriority="high"'} decoding="async" draggable="false"></div>`).join('')}
     </div>
     ${navBtns('g-nav')}
+    ${!p.inStock && !p.customizable ? '<span class="sold-tag">Sold out</span>' : ''}
     ${n > 1 ? '<span class="g-count" id="g-count" aria-live="polite"></span>' : ''}
     ${n ? `<button type="button" class="g-full" id="g-full" aria-label="View photos full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>` : ''}`;
   $('#thumbs').innerHTML = n > 1 ? imgs.map((im, i) => `<button type="button" aria-label="Show photo ${i + 1}"><img src="${esc(im.thumb)}" alt="" loading="lazy"></button>`).join('') : '';
