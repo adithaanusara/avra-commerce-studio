@@ -64,7 +64,7 @@ const openViewer = (start) => {
   requestAnimationFrame(() => lbSlider.go(Number.isInteger(start) && start >= 0 ? start : gallery.index, false));
 };
 lb.addEventListener('close', () => { document.documentElement.classList.toggle('lb-open', false); gallery?.go(lbSlider.index, false); });
-lb.addEventListener('click', (e) => { if (e.target.classList.contains('lb-slide')) lb.close(); });
+lb.addEventListener('click', (e) => { if (e.target.classList.contains('lb-slide') || e.target === lb) lb.close(); });
 
 function renderGallery() {
   galleryAbort?.abort();
@@ -98,12 +98,21 @@ function renderGallery() {
   $('#g-full')?.addEventListener('click', () => openViewer());
 
   /* Full-screen viewer for the same photos */
+  // The page stays visible (dimmed) behind; the photo sits in the middle and all photos are listed at the side.
   lb.innerHTML = `
-    <div class="lb-track">${imgs.map((im, i) => `<div class="lb-slide"><img src="${esc(im.src)}" alt="${alt(i)}" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
-    ${navBtns('lb-nav')}
-    <span class="lb-count"></span>
+    <div class="lb-stage">
+      <div class="lb-track">${imgs.map((im, i) => `<div class="lb-slide"><img src="${esc(im.src)}" alt="${alt(i)}" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
+      ${navBtns('lb-nav')}
+      <span class="lb-count"></span>
+    </div>
+    ${n > 1 ? `<aside class="lb-side" aria-label="All photos"><div class="lb-grid">${imgs.map((im, i) => `<button type="button" data-i="${i}" aria-label="Show photo ${i + 1}"><img src="${esc(im.thumb || im.src)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div></aside>` : ''}
     <button type="button" class="lb-close" aria-label="Close">${icon('x')}</button>`;
-  lbSlider = slider($('.lb-track', lb), (i) => { $('.lb-count', lb).textContent = n > 1 ? `${i + 1} / ${n}` : ''; }, signal);
+  lb.classList.toggle('lb-single', n <= 1);
+  lbSlider = slider($('.lb-track', lb), (i) => {
+    $('.lb-count', lb).textContent = n > 1 ? `${i + 1} / ${n}` : '';
+    $$('.lb-grid button', lb).forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); if (i === j && lb.open) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+  }, signal);
+  $$('.lb-grid button', lb).forEach((b) => b.addEventListener('click', () => lbSlider.go(+b.dataset.i)));
   $$('.lb-nav', lb).forEach((b) => b.addEventListener('click', () => lbSlider.step(+b.dataset.step)));
   $('.lb-close', lb).addEventListener('click', () => lb.close());
 }
