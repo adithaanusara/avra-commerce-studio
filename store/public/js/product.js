@@ -133,10 +133,10 @@ $('#info').innerHTML = `
   </div>` : ''}
   ${fabrics.length ? `<div class="opt-label"><span><strong>Fabric:</strong> <b id="fabric-name">As shown</b></span></div>
   <div class="fabrics" id="fabrics" role="group" aria-label="Fabric">
-    <button type="button" class="fab-btn" data-fabric="" aria-pressed="true" title="As shown in the photos"><span class="fab-sw fab-asis">${p.images[0] ? `<img src="${esc(p.images[0].thumb)}" alt="">` : ''}</span><span class="fab-nm">As shown</span></button>
-    ${fabrics.map((f) => `<button type="button" class="fab-btn" data-fabric="${esc(f.id)}" aria-pressed="false" title="${esc(f.name)}"><span class="fab-sw"><img src="${esc(f.thumb)}" alt="" loading="lazy" decoding="async"></span><span class="fab-nm">${esc(f.name)}</span></button>`).join('')}
+    <button type="button" class="fab-btn fab-asis" data-fabric="" aria-pressed="true" title="As shown in the photos" aria-label="As shown in the photos">${p.images[0] ? `<img src="${esc(p.images[0].thumb)}" alt="">` : ''}</button>
+    ${fabrics.map((f) => `<button type="button" class="fab-btn" data-fabric="${esc(f.id)}" aria-pressed="false" title="${esc(f.name)}" aria-label="${esc(f.name)}"><img src="${esc(f.thumb)}" alt="" loading="lazy" decoding="async"></button>`).join('')}
   </div>
-  <div class="fab-preview" id="fab-preview" hidden></div>` : ''}
+  <p class="fab-note" id="fab-preview" hidden></p>` : ''}
   <div class="opt-label"><span>Select size</span><button type="button" class="link-btn" id="open-chart">Size guide</button></div>
   <div class="sizes" id="sizes">
     ${p.sizes.map((s) => `<button type="button" class="size-btn" data-size="${esc(s)}" aria-pressed="false" ${soldOut ? 'disabled' : ''}>${esc(s)}</button>`).join('')}
@@ -201,8 +201,7 @@ $$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
   $('#fabric-name').textContent = f ? f.name : 'As shown';
   const pv = $('#fab-preview');
   pv.hidden = !f;
-  pv.innerHTML = f ? `<a href="${esc(f.src)}" target="_blank" rel="noopener" class="fab-big"><img src="${esc(f.src)}" alt="${esc(f.name)} fabric"></a>
-    <div><b>${esc(f.name)}</b><p>This design, sewn for you in this fabric. Made to order — ready in 7–14 working days.</p><a href="${esc(f.src)}" target="_blank" rel="noopener">See the fabric closer ↗</a></div>` : '';
+  pv.innerHTML = f ? `Made to order in this fabric · 7–14 working days · <a href="${esc(f.src)}" target="_blank" rel="noopener">See closer ↗</a>` : '';
   $('#colors')?.classList.toggle('dimmed', !!f);
   // Ready-made stock doesn't matter for a made-to-order fabric.
   $$('#sizes .size-btn:not(.custom-size)').forEach((x) => { x.disabled = soldOut && !f; });
