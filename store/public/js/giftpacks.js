@@ -17,8 +17,12 @@ if (slug) showPack(slug); else showList();
 async function showList() {
   const list = $('#gp-list');
   list.innerHTML = Array.from({ length: 3 }, () => '<div class="gp-card"><div class="gp-ph skeleton"></div><div class="skeleton skel-line"></div></div>').join('');
-  let packs = [];
-  try { ({ packs } = await api('/gift-packs')); } catch { /* shown as empty */ }
+  let packs = [], page = null;
+  try { ({ packs, page } = await api('/gift-packs')); } catch { /* shown as empty */ }
+  if (page) {
+    const set = (id, t) => { const el = $(id); if (el) { el.textContent = t; el.hidden = !t; } };
+    set('#gp-eyebrow', page.eyebrow); set('#gp-title', page.title); set('#gp-lead', page.intro);
+  }
   if (!packs.length) {
     list.outerHTML = `<div class="empty gp-empty">${GIFT}<p>New gift packs are on the way.</p><a class="btn outline" href="/shop.html">Shop all clothes</a></div>`;
     return;
@@ -36,8 +40,8 @@ async function showList() {
 /* ---------- One pack ---------- */
 async function showPack(slug) {
   root.innerHTML = '<div class="gp-detail"><div class="gp-media"><div class="gp-stage skeleton"></div></div><div class="gp-info"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>';
-  let pack;
-  try { ({ pack } = await api(`/gift-packs/${encodeURIComponent(slug)}`)); }
+  let pack, page;
+  try { ({ pack, page } = await api(`/gift-packs/${encodeURIComponent(slug)}`)); }
   catch {
     root.innerHTML = `<div class="empty gp-empty">${GIFT}<p>This gift pack isn’t available right now.</p><a class="btn outline" href="/gift-packs.html">See all gift packs</a></div>`;
     return;
@@ -64,7 +68,7 @@ async function showPack(slug) {
 
   const clothes = pack.items.filter((i) => i.type === 'product').length;
   root.innerHTML = `
-    <div class="crumbs gp-crumbs"><a href="/">Home</a> / <a href="/gift-packs.html">Gift packs</a> / ${esc(pack.name)}</div>
+    <div class="crumbs gp-crumbs"><a href="/">Home</a> / <a href="/gift-packs.html">${esc(page.title || 'Gift packs')}</a> / ${esc(pack.name)}</div>
     <div class="gp-detail">
       <div class="gp-media">
         <div class="gp-stage" id="gp-stage">
@@ -80,7 +84,7 @@ async function showPack(slug) {
         <h1>${esc(pack.name)}</h1>
         ${priceHtml(pack)}
         ${bnplLine(pack.price, cfg)}
-        <p class="gp-oneprice">One price for the whole pack — everything below is included.</p>
+        ${page.onePrice ? `<p class="gp-oneprice">${esc(page.onePrice)}</p>` : ''}
         ${pack.description ? `<div class="gp-desc">${esc(pack.description).replace(/\n/g, '<br>')}</div>` : ''}
         <h2 class="gp-inside">What’s inside</h2>
         <ol class="gp-items" id="gp-items">
@@ -106,10 +110,7 @@ async function showPack(slug) {
           <button type="button" class="btn block" id="gp-add">Add gift pack to bag</button>
           <button type="button" class="btn outline block" id="gp-buy">Buy now</button>
         </div>
-        <ul class="gp-points">
-          <li>Packed together and delivered islandwide</li>
-          <li>${esc(String(cfg.exchangeDays || 7))}-day easy exchange on the clothes</li>
-        </ul>
+        ${page.points.length ? `<ul class="gp-points">${page.points.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
       </div>
     </div>`;
 

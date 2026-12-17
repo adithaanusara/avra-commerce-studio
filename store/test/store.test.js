@@ -550,4 +550,17 @@ test('gift packs: admin builds a pack, customers pick sizes, order uses the pack
   assert.equal((await req(`/api/admin/gift-packs/${pack.id}`, { method: 'DELETE', headers: h })).status, 200);
   await new Promise((res) => setTimeout(res, 50));
   assert.equal((await req(pack.cover.src)).status, 404);
+
+  // Page text is edited in the admin and shown to customers.
+  const put = (body, headers = { ...h, 'content-type': 'application/json' }) => req('/api/admin/gift-packs/page', { method: 'PUT', headers, body: JSON.stringify(body) });
+  assert.equal((await put({ title: 'X', points: [] }, { 'content-type': 'application/json' })).status, 401);
+  assert.equal((await put({ title: '', points: [] })).status, 400, 'heading needed');
+  assert.equal((await put({ title: 'X', points: Array(7).fill('a') })).status, 400, 'up to 6 points');
+  assert.equal((await put({ eyebrow: 'For her', title: 'Gift Boxes', intro: 'Hi', onePrice: '', points: ['Free gift wrap', '{exchangeDays}-day exchange', ' '] })).status, 200);
+  let gpage = (await (await req("/api/gift-packs")).json()).page;
+  assert.deepEqual(gpage, { eyebrow: 'For her', title: 'Gift Boxes', intro: 'Hi', onePrice: '', points: ['Free gift wrap', '7-day exchange'] });
+  assert.equal((await put({ reset: true })).status, 200);
+  gpage = (await (await req("/api/gift-packs")).json()).page;
+  assert.equal(gpage.title, "Gift Packs");
+  assert.equal(gpage.points[1], '7-day easy exchange on the clothes');
 });

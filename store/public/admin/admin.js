@@ -1453,7 +1453,42 @@ async function giftPacksView() {
       <div><b>${esc(k.name)}</b><small>${k.items.length} item${k.items.length === 1 ? '' : 's'} · ${esc(k.items.map((i) => (i.type === 'extra' ? i.name : i.product?.name || 'deleted item')).join(' · '))}</small>
         ${k.problems.length ? `<small class="warn">Not shown in the shop: ${esc(k.problems.join(', '))}</small>` : ''}</div>
       <div class="gp-admin-meta"><b>${money(k.price)}</b>${k.active ? (k.problems.length ? pill('off', 'Hidden — check items') : pill('on', 'In shop')) : pill('off', 'Hidden')}</div>
-    </a>`).join('')}</div>` : '<div class="card empty-card"><p>No gift packs yet.</p><a class="btn" href="#/gift-packs/new">+ Add your first gift pack</a></div>'}`;
+    </a>`).join('')}</div>` : '<div class="card empty-card"><p>No gift packs yet.</p><a class="btn" href="#/gift-packs/new">+ Add your first gift pack</a></div>'}
+    <form class="card stack gp-text" id="gp-text" novalidate><h2>Page text</h2>
+      <p class="hint">The words customers see on the gift pack pages. They are the same for every pack.</p>
+      <div class="grid2"><label>Small heading<input name="eyebrow" maxlength="60"></label><label>Page heading *<input name="title" maxlength="80" required></label></div>
+      <label>Intro text<textarea name="intro" rows="2" maxlength="400"></textarea><span class="hint">Under the heading on the gift packs page.</span></label>
+      <label>Line under the price<input name="onePrice" maxlength="200"><span class="hint">On each pack, under the price. Leave empty to hide it.</span></label>
+      <div><b class="gp-text-lbl">Points under the buttons</b><span class="hint">Short lines with a yellow mark, e.g. delivery or exchange. Up to 6. Type {exchangeDays} to show the exchange days from Settings.</span></div>
+      <div id="gp-points" class="gp-points-ed"></div>
+      <div class="tools"><button type="button" class="btn outline small" id="gp-pt-add">+ Add point</button></div>
+      <div class="tools"><button class="btn" type="submit">Save page text</button><button type="button" class="btn outline" id="gp-text-reset">Use the original text</button></div>
+    </form>`;
+  const form = $('#gp-text');
+  let points = [];
+  const fill = (t) => {
+    for (const k of ['eyebrow', 'title', 'intro', 'onePrice']) form.elements[k].value = t[k] || '';
+    points = [...(t.points || [])];
+    drawPoints();
+  };
+  function drawPoints() {
+    $('#gp-points').innerHTML = points.length ? points.map((t, n) => `<div class="gp-pt-row"><span class="gp-pt-dot"></span><input data-pt="${n}" maxlength="160" value="${esc(t)}" aria-label="Point ${n + 1}"><button type="button" class="btn small outline" data-pt-rm="${n}" aria-label="Remove point">Remove</button></div>`).join('') : '<p class="hint">No points — nothing is shown under the buttons.</p>';
+    $('#gp-pt-add').disabled = points.length >= 6;
+    $$('#gp-points [data-pt]').forEach((i) => i.addEventListener('input', () => { points[+i.dataset.pt] = i.value; }));
+    $$('#gp-points [data-pt-rm]').forEach((b) => b.addEventListener('click', () => { points.splice(+b.dataset.ptRm, 1); drawPoints(); }));
+  }
+  $('#gp-pt-add').addEventListener('click', () => { if (points.length < 6) { points.push(''); drawPoints(); $(`#gp-points [data-pt="${points.length - 1}"]`).focus(); } });
+  try { fill((await api('/gift-packs/page')).text); } catch (e) { toast(e.message, true); }
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = { points: points.map((x) => x.trim()).filter(Boolean) };
+    for (const k of ['eyebrow', 'title', 'intro', 'onePrice']) body[k] = form.elements[k].value;
+    try { fill((await api('/gift-packs/page', { method: 'PUT', body })).text); toast('Page text saved'); } catch (err) { toast(err.message, true); }
+  });
+  $('#gp-text-reset').addEventListener('click', async () => {
+    if (!confirm('Put back the original gift pack page text?')) return;
+    try { fill((await api('/gift-packs/page', { method: 'PUT', body: { reset: true } })).text); toast('Original text back'); } catch (err) { toast(err.message, true); }
+  });
 }
 
 async function giftPackForm(arg) {

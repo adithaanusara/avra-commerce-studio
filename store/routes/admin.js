@@ -7,7 +7,7 @@ import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/ad
 import { listProducts, getProductById, publicProduct, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, deleteImageFiles } from '../lib/images.js';
-import { MAX_PACK_ITEMS, packItems, adminPack, getPackById } from '../lib/giftpacks.js';
+import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
 import { listCustomers, createResetLink } from '../lib/customers.js';
@@ -874,6 +874,29 @@ function uniquePackSlug(base, exceptId = 0) {
   while (db.prepare('SELECT 1 FROM gift_packs WHERE slug = ? AND id != ?').get(slug, exceptId)) slug = `${slugify(base)}-${++n}`;
   return slug;
 }
+
+// Wording on the gift pack pages. raw = what the owner typed (with {exchangeDays}); defaults to reset to.
+const giftPageRaw = () => {
+  const saved = getSettings().giftPage;
+  return { ...GIFT_PAGE_DEFAULT, ...(saved && typeof saved === 'object' ? saved : {}) };
+};
+router.get('/gift-packs/page', (req, res) => res.json({ text: giftPageRaw(), defaults: GIFT_PAGE_DEFAULT }));
+router.put('/gift-packs/page', (req, res) => {
+  const b = req.body || {};
+  if (b.reset === true) { saveSettings({ giftPage: null }); return res.json({ text: giftPageRaw(), preview: giftPageText() }); }
+  const L = GIFT_PAGE_LIMITS;
+  const text = {
+    eyebrow: str(b.eyebrow, { max: L.eyebrow, name: 'Small heading' }),
+    title: str(b.title, { max: L.title, required: true, name: 'Page heading' }),
+    intro: str(b.intro, { max: L.intro, name: 'Intro text' }),
+    onePrice: str(b.onePrice, { max: L.onePrice, name: 'Line under the price' }),
+  };
+  if (!Array.isArray(b.points)) throw bad('Points must be a list.');
+  const points = b.points.map((x) => str(x, { max: L.point, name: 'Point' })).filter(Boolean);
+  if (points.length > L.points) throw bad(`Up to ${L.points} points.`);
+  saveSettings({ giftPage: { ...text, points } });
+  res.json({ text: giftPageRaw(), preview: giftPageText() });
+});
 
 router.get('/gift-packs', (req, res) => {
   res.json({ packs: db.prepare('SELECT * FROM gift_packs ORDER BY sort, id DESC').all().map(adminPack), maxItems: MAX_PACK_ITEMS });

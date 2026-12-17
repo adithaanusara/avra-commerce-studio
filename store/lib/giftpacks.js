@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db, getSettings } from './db.js';
 import { json } from './util.js';
 import { publicProduct, getProductById, productColors } from './products.js';
 
@@ -22,6 +22,27 @@ CREATE TABLE IF NOT EXISTS gift_packs (
 `);
 
 export const MAX_PACK_ITEMS = 12;
+
+// Wording on the gift pack pages, editable in the admin (Gift packs → Page text).
+// In the points, {exchangeDays} becomes the exchange days from Settings.
+export const GIFT_PAGE_DEFAULT = Object.freeze({
+  eyebrow: 'Ready to give',
+  title: 'Gift Packs',
+  intro: 'Clothes that go together, with a card and little extras. Pick her sizes — we pack it all together for one price.',
+  onePrice: 'One price for the whole pack — everything below is included.',
+  points: ['Packed together and delivered islandwide', '{exchangeDays}-day easy exchange on the clothes'],
+});
+export const GIFT_PAGE_LIMITS = { eyebrow: 60, title: 80, intro: 400, onePrice: 200, point: 160, points: 6 };
+
+export function giftPageText(settings = getSettings()) {
+  const saved = settings.giftPage && typeof settings.giftPage === 'object' ? settings.giftPage : {};
+  const out = { ...GIFT_PAGE_DEFAULT };
+  for (const k of ['eyebrow', 'title', 'intro', 'onePrice']) if (typeof saved[k] === 'string') out[k] = saved[k];
+  if (Array.isArray(saved.points)) out.points = saved.points.filter((x) => typeof x === 'string');
+  const days = String(settings.exchangeDays ?? 7);
+  out.points = out.points.map((x) => x.replaceAll('{exchangeDays}', days)).filter(Boolean);
+  return out;
+}
 
 export const packItems = (row) => {
   const a = json(row?.items, []);

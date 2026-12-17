@@ -127,6 +127,8 @@ export const DEFAULT_SETTINGS = {
   policies: {},
   // Women menu picture tiles (3 slots). null = built-in picture; {src?, label, link} = owner's changes.
   menuTiles: [null, null, null],
+  // Gift packs page wording (lib/giftpacks.js giftPageText). null = built-in text.
+  giftPage: null,
 };
 
 export function getSettings() {
