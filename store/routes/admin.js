@@ -6,7 +6,8 @@ import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { listProducts, getProductById, publicProduct, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
-import { saveProductImage, saveBannerImage, saveMenuImage, deleteImageFiles } from '../lib/images.js';
+import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, deleteImageFiles } from '../lib/images.js';
+import { MAX_PACK_ITEMS, packItems, adminPack, getPackById } from '../lib/giftpacks.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
 import { listCustomers, createResetLink } from '../lib/customers.js';
@@ -856,3 +857,100 @@ router.delete('/settings/looks/:index', (req, res) => {
   res.json(getSettings());
 });
 
+
+/* ---------- Gift packs ----------
+   A pack = some of the shop's clothes (customers choose each one's size) + extras with their own photo
+   (a card, chocolates…), one cover photo and one price. Saved as multipart: the text fields, `items` as
+   JSON, `cover` and one file per new extra photo (field `x<n>`, matched by the extra's `file` key). */
+const giftUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: MAX_PACK_ITEMS + 1, fields: 20, fieldSize: 32 * 1024 } });
+const giftFiles = (req, res, next) => giftUpload.any()(req, res, (err) => {
+  if (err) return next(err);
+  if ((req.files || []).some((f) => f.fieldname !== 'cover' && !/^x\d{1,2}$/.test(f.fieldname))) return next(bad('Unexpected file.'));
+  next();
+});
+
+function uniquePackSlug(base, exceptId = 0) {
+  let slug = slugify(base), n = 1;
+  while (db.prepare('SELECT 1 FROM gift_packs WHERE slug = ? AND id != ?').get(slug, exceptId)) slug = `${slugify(base)}-${++n}`;
+  return slug;
+}
+
+router.get('/gift-packs', (req, res) => {
+  res.json({ packs: db.prepare('SELECT * FROM gift_packs ORDER BY sort, id DESC').all().map(adminPack), maxItems: MAX_PACK_ITEMS });
+});
+// Clothes that can go into a pack (picker in the pack editor).
+router.get('/gift-packs/products', (req, res) => {
+  const rows = db.prepare('SELECT id, name, sku, images, sizes, stock, active FROM products ORDER BY active DESC, created_at DESC, id DESC LIMIT 2000').all();
+  res.json({ products: rows.map((p) => ({ id: p.id, name: p.name, sku: p.sku || '', thumb: json(p.images, [])[0]?.thumb || null, sizes: json(p.sizes, []), stock: p.stock, active: !!p.active })) });
+});
+router.get('/gift-packs/:id', (req, res) => {
+  const row = getPackById(int(req.params.id, { min: 1 }));
+  if (!row) throw new HttpError(404, 'Gift pack not found.');
+  res.json(adminPack(row));
+});
+
+async function savePack(req, res, id) {
+  const old = id ? getPackById(id) : null;
+  if (id && !old) throw new HttpError(404, 'Gift pack not found.');
+  const b = req.body || {};
+  const name = str(b.name, { max: 120, required: true, name: 'Pack name' });
+  const description = str(b.description, { max: 3000, name: 'Description' });
+  const price = rupeesToCents(b.price, { name: 'Pack price' });
+  if (price < 100) throw bad('Pack price must be at least Rs. 1.');
+  const comparePrice = b.comparePrice ? rupeesToCents(b.comparePrice, { name: 'Worth price' }) : null;
+  const active = b.active === '0' ? 0 : 1;
+  const files = new Map((req.files || []).map((f) => [f.fieldname, f]));
+  let raw;
+  try { raw = JSON.parse(b.items || '[]'); } catch { throw bad('Invalid pack items.'); }
+  if (!Array.isArray(raw) || !raw.length) throw bad('Add at least one item of clothing to the pack.');
+  if (raw.length > MAX_PACK_ITEMS) throw bad(`A pack can have up to ${MAX_PACK_ITEMS} items.`);
+  const oldExtras = new Map(packItems(old).filter((i) => i.type === 'extra' && i.image?.src).map((i) => [i.image.src, i.image]));
+  const items = [], made = [];
+  try {
+    for (const it of raw) {
+      if (it?.type === 'product') {
+        const pid = int(it.productId, { min: 1, name: 'Product' });
+        if (!db.prepare('SELECT 1 FROM products WHERE id = ?').get(pid)) throw bad('A chosen item of clothing no longer exists.');
+        items.push({ type: 'product', productId: pid });
+      } else if (it?.type === 'extra') {
+        const ename = str(it.name, { max: 60, required: true, name: 'Extra item name' });
+        let image = null;
+        const f = typeof it.file === 'string' ? files.get(it.file) : null;
+        if (f) { image = await saveGiftImage(f.buffer); made.push(image); }
+        else if (typeof it.keep === 'string' && oldExtras.has(it.keep)) image = oldExtras.get(it.keep);  // only this pack's own photos
+        if (!image) throw bad(`Add a photo for “${ename}”.`);
+        items.push({ type: 'extra', name: ename, image: { src: image.src, thumb: image.thumb } });
+      } else throw bad('Invalid pack item.');
+    }
+    if (!items.some((i) => i.type === 'product')) throw bad('Add at least one item of clothing to the pack.');
+    let cover = json(old?.cover, null);
+    if (files.get('cover')) { cover = await saveGiftImage(files.get('cover').buffer); made.push(cover); }
+    if (!cover) throw bad('Add the pack’s display photo.');
+    const slug = !old || old.name !== name ? uniquePackSlug(name, id || 0) : old.slug;
+    if (old) {
+      db.prepare(`UPDATE gift_packs SET slug=?, name=?, description=?, price=?, compare_price=?, cover=?, items=?, active=?, updated_at=datetime('now') WHERE id=?`)
+        .run(slug, name, description, price, comparePrice, JSON.stringify(cover), JSON.stringify(items), active, id);
+    } else {
+      id = Number(db.prepare('INSERT INTO gift_packs (slug, name, description, price, compare_price, cover, items, active) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(slug, name, description, price, comparePrice, JSON.stringify(cover), JSON.stringify(items), active).lastInsertRowid);
+    }
+  } catch (e) { deleteImageFiles(made); throw e; }
+  // Photos the pack no longer uses.
+  if (old) {
+    const now = getPackById(id), keep = new Set([json(now.cover, null)?.src, ...packItems(now).map((i) => i.image?.src)].filter(Boolean));
+    deleteImageFiles([json(old.cover, null), ...packItems(old).map((i) => i.image)].filter((im) => im?.src && !keep.has(im.src)));
+  }
+  console.log(`[admin] ${req.admin.username} ${old ? 'updated' : 'created'} gift pack ${id}`);
+  res.status(old ? 200 : 201).json(adminPack(getPackById(id)));
+}
+router.post('/gift-packs', giftFiles, (req, res) => savePack(req, res, 0));
+router.post('/gift-packs/:id', giftFiles, (req, res) => savePack(req, res, int(req.params.id, { min: 1 })));
+
+router.delete('/gift-packs/:id', (req, res) => {
+  const row = getPackById(int(req.params.id, { min: 1 }));
+  if (!row) throw new HttpError(404, 'Gift pack not found.');
+  db.prepare('DELETE FROM gift_packs WHERE id = ?').run(row.id);
+  deleteImageFiles([json(row.cover, null), ...packItems(row).map((i) => i.image)].filter((im) => im?.src));
+  console.log(`[admin] ${req.admin.username} deleted gift pack ${row.id}`);
+  res.json({ ok: true });
+});

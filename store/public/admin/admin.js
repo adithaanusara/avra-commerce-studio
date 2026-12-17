@@ -67,6 +67,8 @@ async function route() {
     else if (page === 'policies') await policiesView(arg);
     else if (page === 'sale') await saleView();
     else if (page === 'hero') await heroView();
+    else if (page === 'gift-packs' && arg) await giftPackForm(arg);
+    else if (page === 'gift-packs') await giftPacksView();
     else await dashboard();
   } catch (e) { view.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
@@ -213,6 +215,9 @@ async function orderDetail(no) {
             ${i.custom ? `<div class="measure"><b>Custom measurements (cm)</b> — ${i.custom.source === '3d-avatar' ? 'from 3D avatar, reviewed by customer' : 'entered by customer'}<br>
               ${Object.entries(i.custom.measurements).map(([k, v]) => `${MLABEL[k] || esc(k)}: <strong>${esc(v)}</strong>`).join(' · ')}
               ${i.custom.note ? `<br>Note: ${esc(i.custom.note)}` : ''}</div>` : ''}
+            ${i.pack ? `<div class="measure"><b>Gift pack — pack these together</b><ul class="pack-list">
+              ${i.pack.items.map((x) => `<li>${esc(x.name)}${x.sku ? ` <small>(${esc(x.sku)})</small>` : ''} — Size <b>${esc(x.size)}</b>${x.color ? ` · ${esc(x.color)}` : ''}</li>`).join('')}
+              ${(i.pack.extras || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
           </div>`).join('')}
           <dl class="kv"><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd><dt>Delivery</dt><dd>${o.shipping ? money(o.shipping) : 'Free'}</dd><dt><strong>Total</strong></dt><dd><strong>${money(o.total)}</strong></dd></dl>
         </div>
@@ -1435,3 +1440,143 @@ fetch('/api/admin/me', { credentials: 'same-origin' }).then(async (r) => {
   if (!r.ok) return showLogin();
   const d = await r.json(); csrf = d.csrf; start(d.username);
 }).catch(showLogin);
+
+/* ---------------- Gift packs ----------------
+   Clothes from the shop (the customer chooses each one's size) + extras with their own photo
+   (a card, chocolates…), one display photo for the whole pack, and one price. */
+async function giftPacksView() {
+  const { packs } = await api('/gift-packs');
+  view.innerHTML = `<div class="head"><h1>Gift packs</h1><div class="tools"><a class="btn outline" href="/gift-packs.html" target="_blank">View in store ↗</a><a class="btn" href="#/gift-packs/new">+ Add gift pack</a></div></div>
+    <p class="hint">A gift pack is a few of your clothes sold together with extras like a greeting card. Customers see the pack’s photo first, open it to see each item, choose sizes and order it for one price.</p>
+    ${packs.length ? `<div class="gp-admin-list">${packs.map((k) => `<a class="gp-admin-row" href="#/gift-packs/${k.id}">
+      ${k.cover ? `<img src="${esc(k.cover.thumb || k.cover.src)}" alt="">` : '<span class="look-noimg"></span>'}
+      <div><b>${esc(k.name)}</b><small>${k.items.length} item${k.items.length === 1 ? '' : 's'} · ${esc(k.items.map((i) => (i.type === 'extra' ? i.name : i.product?.name || 'deleted item')).join(' · '))}</small>
+        ${k.problems.length ? `<small class="warn">Not shown in the shop: ${esc(k.problems.join(', '))}</small>` : ''}</div>
+      <div class="gp-admin-meta"><b>${money(k.price)}</b>${k.active ? (k.problems.length ? pill('off', 'Hidden — check items') : pill('on', 'In shop')) : pill('off', 'Hidden')}</div>
+    </a>`).join('')}</div>` : '<div class="card empty-card"><p>No gift packs yet.</p><a class="btn" href="#/gift-packs/new">+ Add your first gift pack</a></div>'}`;
+}
+
+async function giftPackForm(arg) {
+  const isNew = arg === 'new';
+  const [pack, { products: all }] = await Promise.all([isNew ? null : api(`/gift-packs/${encodeURIComponent(arg)}`), api('/gift-packs/products')]);
+  const byId = new Map(all.map((p) => [p.id, p]));
+  // Items being edited: {type:'product', productId} | {type:'extra', name, image?, file?: File, preview?}
+  let items = (pack?.items || []).map((i) => (i.type === 'extra' ? { type: 'extra', name: i.name, image: i.image } : { type: 'product', productId: i.productId }));
+  let cover = null, coverPreview = pack?.cover?.thumb || pack?.cover?.src || '';
+  view.innerHTML = `<div class="head"><h1>${isNew ? 'New gift pack' : 'Edit gift pack'}</h1><div class="tools">
+      ${!isNew && pack.active && !pack.problems.length ? `<a class="btn outline" href="/gift-packs/${encodeURIComponent(pack.slug)}" target="_blank">View in store ↗</a>` : ''}
+      ${!isNew ? '<button class="btn danger" id="gp-del" type="button">Delete</button>' : ''}</div></div>
+    ${pack?.problems?.length ? `<p class="notice warn">Customers can’t see this pack right now: ${esc(pack.problems.join(', '))}. Change or remove that item.</p>` : ''}
+    <form id="gp-form" class="form-grid" novalidate>
+      <div>
+        <div class="card stack"><h2>Pack details</h2>
+          <label>Pack name *<input name="name" required maxlength="120" value="${esc(pack?.name)}" placeholder="e.g. Birthday Surprise Pack"></label>
+          <label>Description<textarea name="description" rows="4" maxlength="3000" placeholder="Who it’s for, how it’s wrapped…">${esc(pack?.description)}</textarea></label>
+          <div class="grid2"><label>Pack price (Rs.) *<input name="price" type="number" min="1" step="0.01" required value="${pack ? pack.price / 100 : ''}"><span class="hint">One price for everything in the pack.</span></label>
+            <label>Worth (Rs.)<input name="comparePrice" type="number" min="0" step="0.01" value="${pack?.comparePrice ? pack.comparePrice / 100 : ''}"><span class="hint">Optional. Shown crossed out, e.g. the items’ total.</span></label></div>
+          <label class="check"><input type="checkbox" name="active" ${!pack || pack.active ? 'checked' : ''}> Show in the shop</label>
+        </div>
+        <div class="card stack"><h2>What’s inside</h2>
+          <p class="hint">Add clothes from your shop (customers choose each one’s size) and extras like a greeting card or chocolates (add a photo of each). Use ↑ ↓ to set the order.</p>
+          <div id="gp-items" class="gp-ed-items"></div>
+          <div class="tools"><button type="button" class="btn outline" id="gp-add-clothes">+ Add clothes</button><button type="button" class="btn outline" id="gp-add-extra">+ Add extra (card, gift…)</button></div>
+          <div id="gp-picker" class="gp-picker" hidden>
+            <div class="gp-picker-head"><input id="gp-q" type="search" placeholder="Search your clothes by name or SKU"><button type="button" class="btn small outline" id="gp-picker-close">Done</button></div>
+            <div class="look-pick" id="gp-pick"></div>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="card stack"><h2>Display photo *</h2>
+          <p class="hint">The photo customers see first: the whole pack together (portrait 4:5 looks best, at least 300 px).</p>
+          <div class="gp-cover">${coverPreview ? `<img id="gp-cover-img" src="${esc(coverPreview)}" alt="">` : '<span class="gp-cover-empty" id="gp-cover-img">No photo yet</span>'}</div>
+          <label class="btn outline">${coverPreview ? 'Change photo' : 'Choose photo'}<input type="file" id="gp-cover-file" accept="image/jpeg,image/png,image/webp" hidden></label>
+        </div>
+        <div class="card stack"><button class="btn block" type="submit" id="gp-save">${isNew ? 'Create gift pack' : 'Save changes'}</button><a class="btn outline block" href="#/gift-packs">Cancel</a><p class="hint" id="gp-msg" aria-live="polite"></p></div>
+      </div>
+    </form>`;
+
+  const thumb = (p) => p?.thumb || '';
+  function renderItems() {
+    $('#gp-items').innerHTML = items.length ? items.map((it, n) => {
+      const up = `<button type="button" class="btn small outline" data-mv="${n}" data-d="-1" ${n ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn small outline" data-mv="${n}" data-d="1" ${n < items.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button>`;
+      if (it.type === 'product') {
+        const p = byId.get(it.productId);
+        return `<div class="gp-ed-row">${p?.thumb ? `<img src="${esc(thumb(p))}" alt="">` : '<span class="look-noimg"></span>'}
+          <div><span class="rt">Clothes</span> <b>${esc(p?.name || 'Deleted item')}</b><small>${p ? `${esc(p.sku || '')}${p.sizes.length ? ` · Sizes ${esc(p.sizes.join(', '))}` : ' · One size'}${p.active ? '' : ' · <span class="warn">hidden</span>'}${p.stock > 0 ? '' : ' · <span class="warn">sold out</span>'}` : '<span class="warn">Remove this item</span>'}</small></div>
+          <div class="gp-ed-acts">${up}<button type="button" class="btn small danger" data-rm="${n}">Remove</button></div></div>`;
+      }
+      const src = it.preview || it.image?.thumb || it.image?.src || '';
+      return `<div class="gp-ed-row extra">${src ? `<img src="${esc(src)}" alt="">` : '<span class="look-noimg"></span>'}
+        <div><span class="rt best">Extra</span><input class="gp-ed-name" data-name="${n}" maxlength="60" value="${esc(it.name)}" placeholder="e.g. Greeting card">
+          <label class="link-like">${src ? 'Change photo' : 'Add photo *'}<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-file="${n}"></label></div>
+        <div class="gp-ed-acts">${up}<button type="button" class="btn small danger" data-rm="${n}">Remove</button></div></div>`;
+    }).join('') : '<p class="hint">Nothing added yet.</p>';
+    $$('[data-mv]').forEach((b) => b.onclick = () => { const i = +b.dataset.mv, j = i + +b.dataset.d; [items[i], items[j]] = [items[j], items[i]]; renderItems(); });
+    $$('[data-rm]').forEach((b) => b.onclick = () => { items.splice(+b.dataset.rm, 1); renderItems(); renderPick(); });
+    $$('[data-name]').forEach((inp) => inp.oninput = () => { items[+inp.dataset.name].name = inp.value; });
+    $$('[data-file]').forEach((inp) => inp.onchange = () => {
+      const f = inp.files[0]; if (!f) return;
+      if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+      const it = items[+inp.dataset.file]; it.file = f; if (it.preview) URL.revokeObjectURL(it.preview); it.preview = URL.createObjectURL(f); renderItems();
+    });
+    $('#gp-add-extra').disabled = $('#gp-add-clothes').disabled = items.length >= 12;
+  }
+  function renderPick() {
+    const q = ($('#gp-q')?.value || '').trim().toLowerCase(), chosen = new Set(items.filter((i) => i.type === 'product').map((i) => i.productId));
+    const list = all.filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)).slice(0, 120);
+    $('#gp-pick').innerHTML = list.length ? list.map((p) => `<label class="pick${chosen.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${chosen.has(p.id) ? 'checked' : ''}>
+      ${p.thumb ? `<img src="${esc(p.thumb)}" alt="">` : '<img alt="">'}<span>${esc(p.name)}</span><small>${p.active ? '' : 'Hidden · '}${p.stock > 0 ? `${p.stock} in stock` : 'Sold out'}</small></label>`).join('') : '<p class="hint">No clothes match.</p>';
+    $$('#gp-pick input').forEach((c) => c.onchange = () => {
+      const id = +c.value;
+      if (c.checked) { if (items.length >= 12) { c.checked = false; return toast('A pack can have up to 12 items.', true); } items.push({ type: 'product', productId: id }); }
+      else items = items.filter((i) => !(i.type === 'product' && i.productId === id));
+      c.closest('.pick').classList.toggle('on', c.checked); renderItems();
+    });
+  }
+  renderItems();
+  $('#gp-add-clothes').onclick = () => { $('#gp-picker').hidden = false; renderPick(); $('#gp-q').focus(); };
+  $('#gp-picker-close').onclick = () => { $('#gp-picker').hidden = true; };
+  $('#gp-q').oninput = renderPick;
+  $('#gp-add-extra').onclick = () => { items.push({ type: 'extra', name: '' }); renderItems(); $(`[data-name="${items.length - 1}"]`)?.focus(); };
+  $('#gp-cover-file').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+    cover = f; const url = URL.createObjectURL(f);
+    $('#gp-cover-img').outerHTML = `<img id="gp-cover-img" src="${esc(url)}" alt="">`;
+  };
+  $('#gp-del')?.addEventListener('click', async () => {
+    if (!confirm(`Delete “${pack.name}”? This can’t be undone.`)) return;
+    try { await api(`/gift-packs/${pack.id}`, { method: 'DELETE' }); toast('Gift pack deleted'); location.hash = '#/gift-packs'; }
+    catch (e) { toast(e.message, true); }
+  });
+  $('#gp-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target, msg = $('#gp-msg');
+    const fail = (m) => { msg.textContent = m; toast(m, true); };
+    if (!f.name.value.trim()) return fail('Enter the pack name.');
+    if (!(+f.price.value >= 1)) return fail('Enter the pack price.');
+    if (!items.some((i) => i.type === 'product')) return fail('Add at least one item of clothing.');
+    const noName = items.find((i) => i.type === 'extra' && !i.name.trim());
+    if (noName) return fail('Give every extra a name (e.g. Greeting card).');
+    const noPhoto = items.find((i) => i.type === 'extra' && !i.file && !i.image);
+    if (noPhoto) return fail(`Add a photo for “${noPhoto.name}”.`);
+    if (!cover && !pack?.cover) return fail('Add the pack’s display photo.');
+    const fd = new FormData();
+    fd.append('name', f.name.value.trim()); fd.append('description', f.description.value.trim());
+    fd.append('price', f.price.value); fd.append('comparePrice', f.comparePrice.value); fd.append('active', f.active.checked ? '1' : '0');
+    let k = 0;
+    fd.append('items', JSON.stringify(items.map((i) => {
+      if (i.type === 'product') return { type: 'product', productId: i.productId };
+      if (i.file) { const key = `x${k++}`; fd.append(key, i.file, i.file.name); return { type: 'extra', name: i.name.trim(), file: key }; }
+      return { type: 'extra', name: i.name.trim(), keep: i.image?.src };
+    })));
+    if (cover) fd.append('cover', cover, cover.name);
+    const btn = $('#gp-save'); btn.disabled = true; msg.textContent = 'Saving…';
+    try {
+      const saved = await api(isNew ? '/gift-packs' : `/gift-packs/${pack.id}`, { method: 'POST', form: fd });
+      toast(isNew ? 'Gift pack created' : 'Saved');
+      if (isNew) location.hash = `#/gift-packs/${saved.id}`; else giftPackForm(String(saved.id));
+    } catch (err) { fail(err.message); btn.disabled = false; }
+  });
+}

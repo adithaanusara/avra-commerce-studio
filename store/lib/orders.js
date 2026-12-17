@@ -6,6 +6,7 @@ import { bad, str, int, json, randomToken, normalizeSriLankaPhone } from './util
 import { orderPdf } from './pdf.js';
 import { productColors } from './products.js';
 import { sendOrderPdf } from './whatsapp.js';
+import { packOrderLine } from './giftpacks.js';
 
 // Allowed custom measurement keys and plausible ranges (cm).
 export const MEASUREMENT_RANGES = {
@@ -73,7 +74,19 @@ export function createOrder(body, enabledMethods) {
   const getProduct = db.prepare('SELECT * FROM products WHERE id = ? AND active = 1');
   const items = [];
   const wanted = new Map();
+  const getStock = db.prepare('SELECT stock FROM products WHERE id = ?');
   for (const raw of body.items) {
+    if (raw && raw.packId != null) {
+      // Gift pack: checked piece by piece; each piece of clothing uses up stock like a normal item.
+      const line = packOrderLine(raw, { str, int, bad });
+      for (const it of line.pack.items) {
+        wanted.set(it.productId, (wanted.get(it.productId) || 0) + line.qty);
+        const left = getStock.get(it.productId)?.stock ?? 0;
+        if (wanted.get(it.productId) > left) throw bad(`Only ${left} left of ${it.name}${left ? '' : ' (in ' + line.name + ')'}.`);
+      }
+      items.push(line);
+      continue;
+    }
     const p = getProduct.get(int(raw.productId, { min: 1, name: 'Product' }));
     if (!p) throw bad('A product in your cart is no longer available. Please review your cart.');
     const qty = int(raw.qty, { min: 1, max: 20, name: 'Quantity' });
@@ -124,7 +137,8 @@ export const getOrder = (orderNo) => hydrate(db.prepare('SELECT * FROM orders WH
 export function publicOrder(o) {
   return {
     orderNo: o.order_no, status: o.status, paymentStatus: o.payment_status, paymentMethod: o.payment_method,
-    items: o.items.map(({ name, price, qty, size, custom, image }) => ({ name, price, qty, size, custom: !!custom, image })),
+    items: o.items.map(({ name, price, qty, size, color, custom, image, pack }) => ({ name, price, qty, size, ...(color ? { color } : {}), custom: !!custom, image,
+      ...(pack ? { pack: { items: pack.items.map(({ name: n, size: sz, color: c }) => ({ name: n, size: sz, ...(c ? { color: c } : {}) })), extras: pack.extras } } : {}) })),
     subtotal: o.subtotal, shipping: o.shipping, total: o.total, createdAt: o.created_at,
     customer: { firstName: o.customer.firstName, city: o.customer.city },
   };
@@ -147,7 +161,10 @@ export async function applyPayment(orderNo, status, ref) {
       .run(status, orderStatus, ref || null, o.id);
     if (status === 'paid' && !o.stock_applied) {
       const dec = db.prepare('UPDATE products SET stock = MAX(stock - ?, 0) WHERE id = ?');
-      for (const it of o.items) if (!it.custom) dec.run(it.qty, it.productId);
+      for (const it of o.items) {
+        if (it.pack) { for (const x of it.pack.items) dec.run(it.qty, x.productId); }
+        else if (!it.custom && it.productId) dec.run(it.qty, it.productId);
+      }
       db.prepare('UPDATE orders SET stock_applied = 1 WHERE id = ?').run(o.id);
     }
     return { order: getOrder(orderNo), changed: status === 'paid' };

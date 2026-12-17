@@ -66,16 +66,20 @@ export const cart = {
     try { const a = JSON.parse(safeStorage.get(CART_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch { return []; }
   },
   save(items) { safeStorage.set(CART_KEY, JSON.stringify(items)); renderCartCount(); document.dispatchEvent(new CustomEvent('cart:change')); },
-  key(i) { return `${i.productId}|${i.color || ''}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`; },
+  key(i) {
+    if (i.packId) return `pack|${i.packId}|${JSON.stringify((i.picks || []).map((x) => [x.productId, x.size, x.color || '']))}`;
+    return `${i.productId}|${i.color || ''}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`;
+  },
+  max: (i) => (i.packId ? 10 : 20),
   add(item) {
     const items = cart.items();
     const k = cart.key(item);
     const found = items.find((i) => cart.key(i) === k);
-    if (found) found.qty = Math.min(20, found.qty + item.qty);
+    if (found) found.qty = Math.min(cart.max(found), found.qty + item.qty);
     else items.push({ ...item, id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()) });
     cart.save(items);
   },
-  update(id, qty) { cart.save(cart.items().map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(20, qty)) } : i))); },
+  update(id, qty) { cart.save(cart.items().map((i) => (i.id === id ? { ...i, qty: Math.max(1, Math.min(cart.max(i), qty)) } : i))); },
   remove(id) { cart.save(cart.items().filter((i) => i.id !== id)); },
   clear() { cart.save([]); },
   count() { return cart.items().reduce((a, i) => a + i.qty, 0); },
@@ -325,6 +329,7 @@ async function renderLayout() {
         <a href="/shop.html?sort=newest">New Arrivals</a>
         <a href="/shop.html?sale=1" class="sale-link">Sale</a>
         <a href="/shop.html">Shop All</a>
+        <a href="/gift-packs.html">Gift Packs</a>
         <a href="/fitting-room.html">3D Fitting Room</a>
       </div>
       <div class="mega-col"><h3>Explore Women</h3>
@@ -350,6 +355,7 @@ async function renderLayout() {
         <nav class="main-nav" aria-label="Main">
           <div class="nav-drop"><button type="button" id="mega-btn" aria-expanded="false" aria-controls="mega-women">Women ${icon('chevron')}</button></div>
           <a href="/shop.html" class="${isActive('/shop.html')}">Shop All</a>
+          <a href="/gift-packs.html" class="${isActive('/gift-packs.html')}">Gift Packs</a>
           <a href="/wishlist.html" class="${isActive('/wishlist.html')}">Wishlist</a>
           <a href="/contact.html" class="${isActive('/contact.html')}">Contact Us</a>
         </nav>
@@ -383,6 +389,7 @@ async function renderLayout() {
           </div>
         </div>
         <a class="mn-row mn-sale" href="/shop.html?sale=1">Sale</a>
+        <a class="mn-row" href="/gift-packs.html">Gift Packs</a>
         <a class="mn-row" href="/fitting-room.html">3D Fitting Room</a>
         <a class="mn-row mn-plain" href="/wishlist.html">Wishlist</a>
         <a class="mn-row mn-plain" href="/compare.html">Compare</a>
@@ -431,6 +438,7 @@ async function renderLayout() {
           <li><a href="/shop.html">Shop all</a></li>
           <li><a href="/shop.html?sort=newest">New arrivals</a></li>
           <li><a href="/shop.html?sale=1">Sale</a></li>
+          <li><a href="/gift-packs.html">Gift packs</a></li>
           <li><a href="/fitting-room.html">3D fitting room</a></li>
           <li><a href="/size-guide.html">Size guide</a></li>
         </ul></div>
@@ -545,7 +553,26 @@ export function shipProgress(sub, cfg) {
 }
 export function applyBars(root = document) { for (const i of $$('.bar i[data-w]', root)) i.style.width = i.dataset.w + '%'; }
 
+/** What is inside a gift pack line: "Dress (M) · Top (S, Red) · Greeting card". */
+export const packSummary = (i) => (i.picks || []).map((x) => `${esc(x.name)} (${esc(x.size)}${x.color ? ', ' + esc(x.color) : ''})`).concat((i.extras || []).map(esc)).join(' · ');
+
 export function cartLineHtml(i) {
+  if (i.packId) {
+    const href = `/gift-packs/${encodeURIComponent(i.slug)}`;
+    return `<div class="cart-line" data-id="${esc(i.id)}">
+    <a href="${href}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
+    <div>
+      <a class="name" href="${href}">${esc(i.name)}</a>
+      <div class="meta"><span class="tag tag-gift">Gift pack</span></div>
+      <div class="meta pack-in">${packSummary(i)}</div>
+      <div class="controls">
+        <div class="qty"><button type="button" data-dec aria-label="Decrease">−</button><input type="number" min="1" max="10" value="${i.qty}" aria-label="Quantity"><button type="button" data-inc aria-label="Increase">+</button></div>
+        <button class="link-btn" data-remove type="button">Remove</button>
+      </div>
+    </div>
+    <strong>${money(i.price * i.qty)}</strong>
+  </div>`;
+  }
   const m = i.custom?.measurements;
   return `<div class="cart-line" data-id="${esc(i.id)}">
     <a href="/product/${encodeURIComponent(i.slug)}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
@@ -576,11 +603,17 @@ export function wireCartLines(root) {
 export async function refreshCart() {
   const items = cart.items();
   if (!items.length) return items;
-  const ids = [...new Set(items.map((i) => i.productId))].join(',');
+  const ids = [...new Set(items.filter((i) => !i.packId).map((i) => i.productId))].join(',');
+  const packIds = [...new Set(items.filter((i) => i.packId).map((i) => i.packId))].join(',');
   try {
-    const { products } = await api(`/products?ids=${ids}&limit=48`);
+    const [{ products }, { packs }] = await Promise.all([
+      ids ? api(`/products?ids=${ids}&limit=48`) : { products: [] },
+      packIds ? api(`/gift-packs?ids=${packIds}`) : { packs: [] },
+    ]);
     const byId = new Map(products.map((p) => [p.id, p]));
-    const next = items.filter((i) => byId.has(i.productId)).map((i) => {
+    const packById = new Map(packs.map((p) => [p.id, p]));
+    const next = items.filter((i) => (i.packId ? packById.has(i.packId) : byId.has(i.productId))).map((i) => {
+      if (i.packId) { const k = packById.get(i.packId); return { ...i, price: k.price, name: k.name, slug: k.slug, image: k.cover?.thumb || i.image }; }
       const p = byId.get(i.productId);
       const im = (i.color && p.images.find((x) => x.color === i.color)) || p.images[0];
       return { ...i, price: p.price, name: p.name, slug: p.slug, image: im?.thumb || i.image };

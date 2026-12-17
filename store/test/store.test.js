@@ -471,3 +471,83 @@ test('women menu pictures: admin can change picture, label and link per slot, an
   await new Promise((r) => setTimeout(r, 50));
   assert.equal((await req(src)).status, 404, 'old picture deleted');
 });
+
+test('gift packs: admin builds a pack, customers pick sizes, order uses the pack price and stock', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { default: sharp } = await import('sharp');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const jpg = await sharp({ create: { width: 800, height: 1000, channels: 3, background: '#c84' } }).jpeg().toBuffer();
+  const a = Number(db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images) VALUES ('G1','gp-dress','Gift Dress',400000,'["S","M"]',2,'[]')`).run().lastInsertRowid);
+  const b = Number(db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images) VALUES ('G2','gp-top','Gift Top',300000,'["M","L"]',5,?)`)
+    .run(JSON.stringify([{ src: '/uploads/gr.webp', thumb: '/uploads/gr-t.webp', color: 'Red' }, { src: '/uploads/gb.webp', thumb: '/uploads/gb-t.webp', color: 'Blue' }])).lastInsertRowid);
+  const save = (fields, files = {}, id = '', headers = h) => {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, typeof v === 'string' ? v : JSON.stringify(v));
+    for (const [k, v] of Object.entries(files)) fd.append(k, new Blob([v]), `${k}.jpg`);
+    return req(`/api/admin/gift-packs${id ? '/' + id : ''}`, { method: 'POST', headers, body: fd });
+  };
+  const items = [{ type: 'product', productId: a }, { type: 'product', productId: b }, { type: 'extra', name: 'Greeting card', file: 'x0' }];
+  assert.equal((await save({ name: 'P', price: '1000', items }, { cover: jpg, x0: jpg }, '', {})).status, 401);
+  assert.equal((await save({ name: 'P', price: '1000', items }, { cover: jpg, x0: jpg }, '', { cookie: h.cookie })).status, 403);
+  assert.equal((await save({ name: 'P', price: '1000', items }, { x0: jpg })).status, 400, 'display photo required');
+  assert.equal((await save({ name: 'P', price: '1000', items: [{ type: 'extra', name: 'Card', file: 'x0' }] }, { cover: jpg, x0: jpg })).status, 400, 'needs clothes');
+  assert.equal((await save({ name: 'P', price: '1000', items: [items[0], { type: 'extra', name: 'Card', keep: '/uploads/someone-elses.webp' }] }, { cover: jpg })).status, 400, 'cannot borrow other photos');
+  assert.equal((await save({ name: 'P', price: '1000', items }, { cover: jpg, x0: jpg, evil: jpg })).status, 400, 'unexpected file field');
+  let r = await save({ name: 'Birthday Pack', description: 'A dress, a top and a card.', price: '6500', comparePrice: '7000', items }, { cover: jpg, x0: jpg });
+  assert.equal(r.status, 201);
+  const pack = await r.json();
+  assert.equal(pack.price, 650000);
+  assert.match(pack.cover.src, /^\/uploads\/[\w-]+\.webp$/);
+  const card = pack.items[2].image.src;
+
+  // Shop: list + one pack with the clothes' sizes and colours; no per-item prices.
+  const list = (await (await req('/api/gift-packs')).json()).packs;
+  assert.deepEqual(list.map((k) => k.slug), ['birthday-pack']);
+  const { pack: pub } = await (await req('/api/gift-packs/birthday-pack')).json();
+  assert.deepEqual(pub.items.map((i) => i.type), ['product', 'product', 'extra']);
+  assert.deepEqual(pub.items[1].product.sizes, ['M', 'L']);
+  assert.equal(pub.items[1].product.price, undefined, 'no per-item price');
+  const page = await (await req('/gift-packs/birthday-pack')).text();
+  assert.match(page, /<title>Birthday Pack — Gift pack/);
+
+  // Wrong choices are refused by the order check itself (HTTP orders are rate-limited per network).
+  const { createOrder, applyPayment } = await import('../lib/orders.js');
+  const refused = (picks, qty = 1) => assert.throws(() => createOrder({ customer, paymentMethod: 'payhere', items: [{ packId: pack.id, qty, picks }] }, ['payhere']), (e) => e.status === 400);
+  refused([{ productId: a, size: 'S' }]);                                                   // every item needs a size
+  refused([{ productId: a, size: 'XL' }, { productId: b, size: 'M', color: 'Red' }]);       // unknown size
+  refused([{ productId: a, size: 'S' }, { productId: b, size: 'M' }]);                      // colour needed
+  refused([{ productId: b, size: 'M', color: 'Red' }, { productId: a, size: 'S' }]);        // items must match the pack
+  refused([{ productId: a, size: 'S' }, { productId: b, size: 'M', color: 'Red' }], 3);     // stock: only 2 dresses
+  const o = createOrder({ customer, paymentMethod: 'payhere', items: [{ packId: pack.id, qty: 1, picks: [{ productId: a, size: 'S' }, { productId: b, size: 'M', color: 'Red' }], price: 1 }] }, ['payhere']);
+  assert.equal(o.total, 690000, 'pack price Rs 6500 + Rs 400 delivery; client price ignored');
+  const placed = { orderNo: o.order_no, token: o.access_token };
+  const line = o.items[0];
+  assert.deepEqual(line.pack.items.map((x) => [x.name, x.size, x.color || null]), [['Gift Dress', 'S', null], ['Gift Top', 'M', 'Red']]);
+  assert.deepEqual(line.pack.extras, ['Greeting card']);
+  // Paid → each piece of clothing comes off stock.
+  await applyPayment(placed.orderNo, 'paid', 'test');
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(a).stock, 1);
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(b).stock, 4);
+  const pub2 = await (await req(`/api/orders/${placed.orderNo}?t=${placed.token}`)).json();
+  assert.equal(pub2.items[0].pack.items[1].color, 'Red');
+
+  // A sold-out piece hides the pack from the shop.
+  db.prepare('UPDATE products SET stock = 0 WHERE id = ?').run(a);
+  assert.equal((await (await req('/api/gift-packs')).json()).packs.length, 0);
+  assert.equal((await req('/api/gift-packs/birthday-pack')).status, 404);
+  refused([{ productId: a, size: 'S' }, { productId: b, size: 'M', color: 'Red' }]);
+  db.prepare('UPDATE products SET stock = 2 WHERE id = ?').run(a);
+
+  // Edit keeps the card photo; removing the card deletes its file; delete removes the cover.
+  r = await save({ name: 'Birthday Pack', price: '6000', items: [items[0], items[1], { type: 'extra', name: 'Card', keep: card }] }, {}, pack.id);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).items[2].image.src, card);
+  r = await save({ name: 'Birthday Pack', price: '6000', items: [items[0], items[1]] }, {}, pack.id);
+  assert.equal(r.status, 200);
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal((await req(card)).status, 404, 'unused photo deleted');
+  assert.equal((await req(`/api/admin/gift-packs/${pack.id}`, { method: 'DELETE', headers: h })).status, 200);
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal((await req(pack.cover.src)).status, 404);
+});

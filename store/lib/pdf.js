@@ -71,6 +71,12 @@ export function orderPdf(order) {
         doc.font('Helvetica').fontSize(9).fillColor(ink).text(m, col.item, doc.y, { width: W });
         if (it.custom.note) doc.fillColor(muted).text(`Customer note: ${it.custom.note}`, col.item, doc.y, { width: W });
       }
+      if (it.pack) {
+        doc.moveDown(0.2).font('Helvetica-Bold').fontSize(9).fillColor(accent).text('GIFT PACK — PACK THESE TOGETHER', col.item);
+        doc.font('Helvetica').fontSize(9).fillColor(ink);
+        for (const x of it.pack.items) doc.text(`•  ${x.name}${x.sku ? '  (' + x.sku + ')' : ''}  —  Size ${x.size}${x.color ? '  ·  ' + x.color : ''}${it.qty > 1 ? '  ×' + it.qty : ''}`, col.item + 6, doc.y, { width: W - 6 });
+        for (const e of it.pack.extras || []) doc.text(`•  ${e}`, col.item + 6, doc.y, { width: W - 6 });
+      }
       doc.moveDown(0.5);
       doc.moveTo(46, doc.y).lineTo(46 + W, doc.y).strokeColor(line).stroke();
       doc.moveDown(0.5);

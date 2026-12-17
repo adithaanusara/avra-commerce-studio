@@ -4,6 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
 import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow } from '../lib/products.js';
+import { listPacks, getPackBySlug, getPackById, publicPack } from '../lib/giftpacks.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
 import { HttpError, safeEqual, str } from '../lib/util.js';
 import * as customers from '../lib/customers.js';
@@ -63,6 +64,23 @@ router.get('/looks', (req, res) => {
   const cut = getSettings().cutouts || {};
   for (const l of looks) l.products = l.products.map((p) => { const c = railCutout(p, cut); return c ? { ...p, cutout: c } : p; });
   res.json({ looks });
+});
+
+// Gift packs: list (cover, name, price) and one pack with its clothes (photos, sizes) and extras.
+// ?ids=1,2 returns current prices for packs in a bag.
+router.get('/gift-packs', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  if (typeof req.query.ids === 'string') {
+    const ids = req.query.ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 30);
+    return res.json({ packs: ids.map((id) => publicPack(getPackById(id))).filter(Boolean) });
+  }
+  res.json({ packs: listPacks() });
+});
+router.get('/gift-packs/:slug', (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  const pack = publicPack(getPackBySlug(req.params.slug), { full: true });
+  if (!pack) throw new HttpError(404, 'This gift pack is not available right now.');
+  res.json({ pack });
 });
 
 router.get('/categories', (req, res) => {
