@@ -57,6 +57,22 @@ export async function saveMenuImage(buf) {
   return `/uploads/${id}.webp`;
 }
 
+/**
+ * Fabric photo: kept large and sharp (it can later be used as the cloth texture on a 2D/3D model)
+ * plus a square swatch thumbnail.
+ */
+export async function saveFabricImage(buf) {
+  if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
+  fs.mkdirSync(config.uploadDir, { recursive: true });
+  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const meta = await img.metadata();
+  if (!meta.width || meta.width < 200 || meta.height < 200) throw bad('Fabric photos must be at least 200×200 pixels.');
+  const id = randomToken(12);
+  const info = await img.clone().resize({ width: 2400, height: 2400, fit: 'inside', withoutEnlargement: true }).webp({ quality: 92, smartSubsample: true }).toFile(path.join(config.uploadDir, `${id}.webp`));
+  await img.clone().resize({ width: 320, height: 320, fit: 'cover' }).webp({ quality: 84 }).toFile(path.join(config.uploadDir, `${id}-t.webp`));
+  return { src: `/uploads/${id}.webp`, thumb: `/uploads/${id}-t.webp`, width: info.width, height: info.height };
+}
+
 /** Gift pack photo (the pack's cover, or an extra such as a card): whole picture kept, plus a 4:5 thumbnail. */
 export async function saveGiftImage(buf) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');

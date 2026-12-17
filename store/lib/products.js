@@ -4,7 +4,7 @@ import { json } from './util.js';
 // 3D fitting-room extras: back photo, template style, and garment-only cut-outs made in the admin.
 {
   const have = new Set(db.prepare('PRAGMA table_info(products)').all().map((c) => c.name));
-  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT'], ['size_guide', 'TEXT'], ['show_new', 'INTEGER NOT NULL DEFAULT 0'], ['show_best', 'INTEGER NOT NULL DEFAULT 0']]) {
+  for (const [col, type] of [['try_on_back', 'TEXT'], ['garment_style', 'TEXT'], ['try_on_cut', 'TEXT'], ['try_on_back_cut', 'TEXT'], ['size_guide', 'TEXT'], ['show_new', 'INTEGER NOT NULL DEFAULT 0'], ['show_best', 'INTEGER NOT NULL DEFAULT 0'], ['fabrics', 'TEXT']]) {
     if (!have.has(col)) db.exec(`ALTER TABLE products ADD COLUMN ${col} ${type}`);
   }
 }
@@ -24,6 +24,10 @@ export function productColors(images) {
   return out;
 }
 
+/** Fabrics this design can be made in (the shop has the cloth, not sewn yet): [{id, name, src, thumb, width, height}]. */
+export const MAX_FABRICS = 24;
+export const productFabrics = (p) => (json(p?.fabrics, []) || []).filter((f) => f && f.id && f.src);
+
 const cutInfo = (v) => { const c = json(v, null); return c?.src ? { src: c.src, width: c.width, height: c.height } : null; };
 
 export function publicProduct(p) {
@@ -36,6 +40,7 @@ export function publicProduct(p) {
     sizes: json(p.sizes, []), inStock: p.stock > 0, stock: Math.min(p.stock, 99),
     images: images.map(({ src, thumb, color }) => (color ? { src, thumb, color } : { src, thumb })),
     colors: productColors(images),
+    fabrics: productFabrics(p).map(({ id, name, src, thumb, width, height }) => ({ id, name, src, thumb, width, height })),
     tryOnImage: p.try_on_image || null,
     tryOnBack: p.try_on_back || null,
     tryOnCut: cutInfo(p.try_on_cut), tryOnBackCut: cutInfo(p.try_on_back_cut),

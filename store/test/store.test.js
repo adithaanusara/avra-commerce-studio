@@ -564,3 +564,48 @@ test('gift packs: admin builds a pack, customers pick sizes, order uses the pack
   assert.equal(gpage.title, "Gift Packs");
   assert.equal(gpage.points[1], '7-day easy exchange on the clothes');
 });
+
+test('fabrics: admin adds cloth to a design, shoppers order it made to order', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { default: sharp } = await import('sharp');
+  const { createOrder, applyPayment } = await import('../lib/orders.js');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const jpg = await sharp({ create: { width: 600, height: 600, channels: 3, background: '#36c' } }).jpeg().toBuffer();
+  const id = Number(db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images) VALUES ('F1','fab-dress','Fabric Dress',500000,'["S","M"]',0,'[{"src":"/x.webp","thumb":"/x-t.webp","color":"Red"}]')`).run().lastInsertRowid);
+  const add = (name, file = jpg, headers = h) => { const fd = new FormData(); fd.append('name', name); if (file) fd.append('image', new Blob([file]), 'f.jpg'); return req(`/api/admin/products/${id}/fabrics`, { method: 'POST', headers, body: fd }); };
+  assert.equal((await add('Blue cotton', jpg, {})).status, 401);
+  assert.equal((await add('Blue cotton', null)).status, 400, 'photo needed');
+  assert.equal((await add('', jpg)).status, 400, 'name needed');
+  let r = await add('Blue cotton');
+  assert.equal(r.status, 200);
+  assert.equal((await add('blue COTTON')).status, 400, 'no duplicate names');
+  await add('Linen');
+  let p = await r.json();
+  const { product: pub } = await (await req('/api/products/fab-dress')).json().then((x) => (x.product ? x : { product: x }));
+  assert.deepEqual(pub.fabrics.map((f) => f.name), ['Blue cotton', 'Linen']);
+  const blue = pub.fabrics[0];
+  assert.equal((await req(blue.src)).status, 200);
+  // Rename + reorder.
+  const lin = pub.fabrics[1];
+  p = await (await req(`/api/admin/products/${id}/fabrics/${lin.id}`, { method: 'PUT', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'White linen', move: -1 }) })).json();
+  assert.deepEqual(p.fabrics.map((f) => f.name), ['White linen', 'Blue cotton']);
+
+  // Ordering: sold out ready-made, but a fabric order is made to order; colour not needed; bad fabric refused.
+  const order = (it) => createOrder({ customer, paymentMethod: 'payhere', items: [{ productId: id, qty: 1, size: 'S', ...it }] }, ['payhere']);
+  assert.throws(() => order({ color: 'Red' }), (e) => e.status === 400, 'ready-made sold out');
+  assert.throws(() => order({ fabric: 'nope' }), (e) => e.status === 400, 'unknown fabric');
+  const o = order({ fabric: blue.id, color: 'Red' });
+  assert.equal(o.items[0].fabric.name, 'Blue cotton');
+  assert.equal(o.items[0].color, undefined);
+  await applyPayment(o.order_no, 'paid', 'test');
+  assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(id).stock, 0);
+  const view = await (await req(`/api/orders/${o.order_no}?t=${o.access_token}`)).json();
+  const vline = (view.order || view).items[0];
+  assert.equal(vline.fabric.name, 'Blue cotton');
+
+  // Remove deletes the photo file.
+  assert.equal((await req(`/api/admin/products/${id}/fabrics/${blue.id}`, { method: 'DELETE', headers: h })).status, 200);
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal((await req(blue.src)).status, 404);
+});

@@ -212,6 +212,7 @@ async function orderDetail(no) {
           ${o.items.map((i) => `<div class="card">
             <strong>${esc(i.name)}</strong> ${i.sku ? `<small>(${esc(i.sku)})</small>` : ''}<br>
             ${i.color ? `Colour: <b>${esc(i.color)}</b> · ` : ''}Size: <b>${esc(i.size)}</b> · Qty ${i.qty} · ${money(i.price)} each = <b>${money(i.price * i.qty)}</b>
+            ${i.fabric ? `<div class="measure fab-order"><a href="${esc(i.fabric.src || i.fabric.thumb)}" target="_blank" rel="noopener"><img src="${esc(i.fabric.thumb)}" alt=""></a><div><b>Make in fabric: ${esc(i.fabric.name)}</b><br><small>Made to order — sew this design in this fabric.</small></div></div>` : ''}
             ${i.custom ? `<div class="measure"><b>Custom measurements (cm)</b> — ${i.custom.source === '3d-avatar' ? 'from 3D avatar, reviewed by customer' : 'entered by customer'}<br>
               ${Object.entries(i.custom.measurements).map(([k, v]) => `${MLABEL[k] || esc(k)}: <strong>${esc(v)}</strong>`).join(' · ')}
               ${i.custom.note ? `<br>Note: ${esc(i.custom.note)}` : ''}</div>` : ''}
@@ -350,6 +351,10 @@ async function productForm(idArg) {
         <div><button type="button" class="btn outline" id="add-group">+ Add another colour</button></div>
         <p class="hint">Drag photos onto a colour box or click <b>Add photos</b>. Use ← → to change the order. The photo marked <b>3D</b> is used in the 3D try-on — choose a clear front photo on a plain background. JPG, PNG or WebP, up to 10 MB each, 20 new photos per save.</p>
       </div>
+      <div class="card stack"><h2>Fabrics</h2>
+        <p class="hint">Cloth you have for this design but haven’t sewn yet. Shoppers see these under the product and can order the design made in one of them (made to order, ready-made stock is not used). Add a clear, close photo of each fabric — they are kept sharp so they can be shown on the model later.</p>
+        <div id="fab-box">${isNew ? '<p class="hint"><b>Save the product first</b>, then add its fabrics here.</p>' : ''}</div>
+      </div>
     </div>
     <div>
       <div class="card stack"><h2>Custom size &amp; 3D fitting</h2>
@@ -476,6 +481,7 @@ async function productForm(idArg) {
     };
   };
   showCuts(p);
+  if (!isNew) fabricsEditor(p);
   // Size guide image: chosen here, uploaded (or removed) right after the product is saved.
   let sgFile = null, sgUrl = null, sgRemove = false;
   const renderSg = () => {
@@ -566,6 +572,53 @@ async function productForm(idArg) {
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
     } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }
   });
+}
+
+/* Fabrics of one product: each change is saved straight away. */
+function fabricsEditor(p) {
+  const box = $('#fab-box');
+  let list = p.fabrics || [];
+  let busy = false;
+  const run = async (fn) => {
+    if (busy) return; busy = true;
+    try { list = (await fn()).fabrics || []; draw(); } catch (e) { toast(e.message, true); } finally { busy = false; }
+  };
+  function draw() {
+    box.innerHTML = `${list.length ? `<div class="fab-list">${list.map((f, n) => `<div class="fab-row" data-fid="${esc(f.id)}">
+        <a href="${esc(f.src)}" target="_blank" rel="noopener" class="fab-sw"><img src="${esc(f.thumb)}" alt=""></a>
+        <input value="${esc(f.name)}" maxlength="60" aria-label="Fabric name" data-name>
+        <div class="fab-acts"><button type="button" class="btn small outline" data-mv="-1" ${n ? '' : 'disabled'} aria-label="Move up">↑</button><button type="button" class="btn small outline" data-mv="1" ${n < list.length - 1 ? '' : 'disabled'} aria-label="Move down">↓</button><button type="button" class="btn small danger" data-rm>Remove</button></div>
+      </div>`).join('')}</div>` : '<p class="hint">No fabrics yet.</p>'}
+      <div class="fab-add">
+        <label>New fabric name<input id="fab-name" maxlength="60" placeholder="e.g. Blue floral cotton"></label>
+        <label class="btn outline">Choose photo &amp; add<input type="file" id="fab-file" accept="image/jpeg,image/png,image/webp" hidden></label>
+      </div>`;
+    $$('.fab-row', box).forEach((row) => {
+      const id = encodeURIComponent(row.dataset.fid);
+      const name = $('[data-name]', row);
+      const original = name.value;
+      name.addEventListener('change', () => {
+        if (name.value.trim() === original) return;
+        run(() => api(`/products/${p.id}/fabrics/${id}`, { method: 'PUT', body: { name: name.value } })).then(() => toast('Fabric name saved'));
+      });
+      $$('[data-mv]', row).forEach((b) => b.addEventListener('click', () => run(() => api(`/products/${p.id}/fabrics/${id}`, { method: 'PUT', body: { move: +b.dataset.mv } }))));
+      $('[data-rm]', row).addEventListener('click', () => {
+        if (confirm(`Remove the fabric "${original}"?`)) run(() => api(`/products/${p.id}/fabrics/${id}`, { method: 'DELETE' }));
+      });
+    });
+    $('#fab-file').addEventListener('change', (ev) => {
+      const file = ev.target.files[0]; ev.target.value = '';
+      if (!file) return;
+      const nm = $('#fab-name').value.trim();
+      if (!nm) { toast('Type the fabric name first', true); $('#fab-name').focus(); return; }
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Use a JPG, PNG or WebP image', true); return; }
+      if (file.size > 10 * 1024 * 1024) { toast('Image is over 10 MB', true); return; }
+      const fd = new FormData(); fd.append('name', nm); fd.append('image', file, file.name);
+      toast('Uploading fabric…');
+      run(() => api(`/products/${p.id}/fabrics`, { method: 'POST', form: fd })).then(() => { if (list.some((f) => f.name === nm)) toast('Fabric added'); });
+    });
+  }
+  draw();
 }
 
 /* ---------------- Bulk import ---------------- */

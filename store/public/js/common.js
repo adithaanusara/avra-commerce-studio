@@ -68,7 +68,7 @@ export const cart = {
   save(items) { safeStorage.set(CART_KEY, JSON.stringify(items)); renderCartCount(); document.dispatchEvent(new CustomEvent('cart:change')); },
   key(i) {
     if (i.packId) return `pack|${i.packId}|${JSON.stringify((i.picks || []).map((x) => [x.productId, x.size, x.color || '']))}`;
-    return `${i.productId}|${i.color || ''}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`;
+    return `${i.productId}|${i.color || ''}|${i.fabric?.id || ''}|${i.size}|${i.custom ? JSON.stringify(i.custom.measurements) : ''}`;
   },
   max: (i) => (i.packId ? 10 : 20),
   add(item) {
@@ -578,7 +578,7 @@ export function cartLineHtml(i) {
     <a href="/product/${encodeURIComponent(i.slug)}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
     <div>
       <a class="name" href="/product/${encodeURIComponent(i.slug)}">${esc(i.name)}</a>
-      <div class="meta">${i.color ? `Colour: ${esc(i.color)} · ` : ''}Size: ${esc(i.size)}${i.custom ? `<span class="tag">${i.custom.source === '3d-avatar' ? '3D fit' : 'Custom'}</span>` : ''}</div>
+      <div class="meta">${i.color ? `Colour: ${esc(i.color)} · ` : ''}${i.fabric ? `Fabric: ${esc(i.fabric.name)} · ` : ''}Size: ${esc(i.size)}${i.fabric ? '<span class="tag">Made to order</span>' : ''}${i.custom ? `<span class="tag">${i.custom.source === '3d-avatar' ? '3D fit' : 'Custom'}</span>` : ''}</div>
       ${m ? `<div class="meta">${Object.entries(m).filter(([k]) => ['bust', 'chest', 'waist', 'hips'].includes(k)).map(([k, v]) => `${k === 'chest' ? 'bust' : k} ${esc(v)}`).join(' · ')} cm</div>` : ''}
       <div class="controls">
         <div class="qty"><button type="button" data-dec aria-label="Decrease">−</button><input type="number" min="1" max="20" value="${i.qty}" aria-label="Quantity"><button type="button" data-inc aria-label="Increase">+</button></div>

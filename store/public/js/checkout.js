@@ -48,7 +48,7 @@ function renderSummary() {
   const free = cfg.freeShippingOver && sub >= cfg.freeShippingOver * 100;
   const ship = free ? 0 : (cfg.shippingFee || 0) * 100;
   $('#summary').innerHTML = `<h2>Order summary</h2>
-    ${cart.items().map((i) => `<div class="cart-line"><img src="${esc(i.image || '')}" alt=""><div><div class="name">${esc(i.name)}</div><div class="meta">${i.packId ? `Gift pack · Qty ${i.qty}</div><div class="meta pack-in">${packSummary(i)}` : `${i.color ? `Colour: ${esc(i.color)} · ` : ''}Size: ${esc(i.size)} · Qty ${i.qty}`}</div></div><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
+    ${cart.items().map((i) => `<div class="cart-line"><img src="${esc(i.image || '')}" alt=""><div><div class="name">${esc(i.name)}</div><div class="meta">${i.packId ? `Gift pack · Qty ${i.qty}</div><div class="meta pack-in">${packSummary(i)}` : `${i.color ? `Colour: ${esc(i.color)} · ` : ''}${i.fabric ? `Fabric: ${esc(i.fabric.name)} · ` : ''}Size: ${esc(i.size)} · Qty ${i.qty}`}</div></div><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
     <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div><div><span>Delivery</span><span>${ship ? money(ship) : 'Free'}</span></div>
     <div class="grand"><span>Total</span><span>${money(sub + ship)}</span></div></div>
     <p class="hint">Final total is confirmed by our server before payment.</p>`;
@@ -89,7 +89,7 @@ form.addEventListener('submit', async (e) => {
       paymentMethod: form.elements.paymentMethod?.value,
       items: cart.items().map((i) => (i.packId
         ? { packId: i.packId, qty: i.qty, picks: (i.picks || []).map((x) => ({ productId: x.productId, size: x.size, color: x.color || null })) }
-        : { productId: i.productId, color: i.color || null, size: i.size, qty: i.qty, custom: i.custom || null })),
+        : { productId: i.productId, color: i.color || null, fabric: i.fabric?.id || null, size: i.size, qty: i.qty, custom: i.custom || null })),
     };
     const r = await api('/orders', { method: 'POST', body });
     try { sessionStorage.setItem('tt-last-order', JSON.stringify({ no: r.orderNo, t: r.token })); } catch { /* ignore */ }

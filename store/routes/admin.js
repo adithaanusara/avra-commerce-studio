@@ -4,9 +4,9 @@ import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
-import { listProducts, getProductById, publicProduct, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
+import { listProducts, getProductById, publicProduct, productFabrics, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
-import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, deleteImageFiles } from '../lib/images.js';
+import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
 import { modelPath } from '../lib/cutout-models.js';
@@ -385,7 +385,7 @@ router.delete('/products/:id', (req, res) => {
   const p = getProductById(int(req.params.id, { min: 1 }));
   if (!p) throw new HttpError(404, 'Product not found.');
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
-  deleteImageFiles([...json(p.images, []), ...[p.size_guide, p.try_on_cut, p.try_on_back_cut].map((v) => json(v, null)).filter((v) => v?.src)]);
+  deleteImageFiles([...json(p.images, []), ...productFabrics(p), ...[p.size_guide, p.try_on_cut, p.try_on_back_cut].map((v) => json(v, null)).filter((v) => v?.src)]);
   res.json({ ok: true });
 });
 
@@ -790,6 +790,54 @@ router.post('/products/:id/tryon-cut/:side', upload.single('image'), async (req,
   if (old?.src) deleteImageFiles([{ src: old.src }]);
   db.prepare(`UPDATE products SET ${col} = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(im), id);
   res.json(adminProduct(getProductById(id)));
+});
+
+// Fabrics for one product: cloth the shop has for this design (made to order in it). Name + photo each.
+const fabricProduct = (req) => {
+  const p = getProductById(int(req.params.id, { min: 1, name: 'Product' }));
+  if (!p) throw new HttpError(404, 'Product not found.');
+  return p;
+};
+const saveFabrics = (p, list) => {
+  db.prepare(`UPDATE products SET fabrics = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(list), p.id);
+  return adminProduct(getProductById(p.id));
+};
+router.post('/products/:id/fabrics', upload.single('image'), async (req, res) => {
+  const p = fabricProduct(req);
+  const name = str(req.body?.name, { max: 60, required: true, name: 'Fabric name' });
+  const list = productFabrics(p);
+  if (list.length >= MAX_FABRICS) throw bad(`Up to ${MAX_FABRICS} fabrics per product.`);
+  if (list.some((f) => f.name.toLowerCase() === name.toLowerCase())) throw bad('A fabric with this name is already added.');
+  if (!req.file) throw bad('Choose a photo of the fabric.');
+  const im = await saveFabricImage(req.file.buffer);
+  try { res.json(saveFabrics(p, [...list, { id: randomToken(6), name, ...im }])); }
+  catch (e) { deleteImageFiles([im]); throw e; }
+});
+router.put('/products/:id/fabrics/:fid', (req, res) => {
+  const p = fabricProduct(req);
+  const list = productFabrics(p);
+  const i = list.findIndex((f) => f.id === req.params.fid);
+  if (i < 0) throw new HttpError(404, 'Fabric not found.');
+  const b = req.body || {};
+  if ('name' in b) {
+    const name = str(b.name, { max: 60, required: true, name: 'Fabric name' });
+    if (list.some((f, j) => j !== i && f.name.toLowerCase() === name.toLowerCase())) throw bad('A fabric with this name is already added.');
+    list[i] = { ...list[i], name };
+  }
+  if (b.move === -1 || b.move === 1) {
+    const j = i + b.move;
+    if (list[j]) [list[i], list[j]] = [list[j], list[i]];
+  }
+  res.json(saveFabrics(p, list));
+});
+router.delete('/products/:id/fabrics/:fid', (req, res) => {
+  const p = fabricProduct(req);
+  const list = productFabrics(p);
+  const f = list.find((x) => x.id === req.params.fid);
+  if (!f) throw new HttpError(404, 'Fabric not found.');
+  const out = saveFabrics(p, list.filter((x) => x !== f));
+  deleteImageFiles([f]);
+  res.json(out);
 });
 
 // Size guide image for one product (a measurement chart photo), shown in the product page's Size guide.

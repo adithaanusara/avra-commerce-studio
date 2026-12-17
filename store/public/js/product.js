@@ -26,6 +26,8 @@ main.classList.remove('skeleton');
 // Colours come from the photos (each photo can be tagged with a colour in Admin).
 // Photos without a colour are shown with every colour.
 const colors = p.colors || [];
+const fabrics = p.fabrics || [];
+state.fabric = null; // a fabric from p.fabrics = made to order in that cloth
 const photosFor = (c) => (c ? p.images.filter((im) => !im.color || im.color === c) : p.images);
 state.color = colors.length ? (colors.find((c) => c.name === params.get('color')) || colors[0]).name : null;
 
@@ -129,6 +131,12 @@ $('#info').innerHTML = `
   <div class="colors" id="colors" role="group" aria-label="Colour">
     ${colors.map((c) => `<button type="button" class="color-btn" data-color="${esc(c.name)}" aria-pressed="${c.name === state.color}" title="${esc(c.name)}"><img src="${esc(c.thumb)}" alt="${esc(c.name)}"></button>`).join('')}
   </div>` : ''}
+  ${fabrics.length ? `<div class="opt-label"><span><strong>Fabric:</strong> <b id="fabric-name">As shown</b></span></div>
+  <div class="fabrics" id="fabrics" role="group" aria-label="Fabric">
+    <button type="button" class="fab-btn" data-fabric="" aria-pressed="true" title="As shown in the photos"><span class="fab-sw fab-asis">${p.images[0] ? `<img src="${esc(p.images[0].thumb)}" alt="">` : ''}</span><span class="fab-nm">As shown</span></button>
+    ${fabrics.map((f) => `<button type="button" class="fab-btn" data-fabric="${esc(f.id)}" aria-pressed="false" title="${esc(f.name)}"><span class="fab-sw"><img src="${esc(f.thumb)}" alt="" loading="lazy" decoding="async"></span><span class="fab-nm">${esc(f.name)}</span></button>`).join('')}
+  </div>
+  <div class="fab-preview" id="fab-preview" hidden></div>` : ''}
   <div class="opt-label"><span>Select size</span><button type="button" class="link-btn" id="open-chart">Size guide</button></div>
   <div class="sizes" id="sizes">
     ${p.sizes.map((s) => `<button type="button" class="size-btn" data-size="${esc(s)}" aria-pressed="false" ${soldOut ? 'disabled' : ''}>${esc(s)}</button>`).join('')}
@@ -183,6 +191,23 @@ $$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {
   $('#color-name').textContent = state.color;
   renderGallery();
   const u = new URL(location.href); u.searchParams.set('color', state.color); history.replaceState(null, '', u);
+}));
+
+/* ---------- Fabric selection (made to order in the chosen cloth) ---------- */
+$$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
+  const f = fabrics.find((x) => x.id === b.dataset.fabric) || null;
+  state.fabric = f;
+  $$('#fabrics .fab-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $('#fabric-name').textContent = f ? f.name : 'As shown';
+  const pv = $('#fab-preview');
+  pv.hidden = !f;
+  pv.innerHTML = f ? `<a href="${esc(f.src)}" target="_blank" rel="noopener" class="fab-big"><img src="${esc(f.src)}" alt="${esc(f.name)} fabric"></a>
+    <div><b>${esc(f.name)}</b><p>This design, sewn for you in this fabric. Made to order — ready in 7–14 working days.</p><a href="${esc(f.src)}" target="_blank" rel="noopener">See the fabric closer ↗</a></div>` : '';
+  $('#colors')?.classList.toggle('dimmed', !!f);
+  // Ready-made stock doesn't matter for a made-to-order fabric.
+  $$('#sizes .size-btn:not(.custom-size)').forEach((x) => { x.disabled = soldOut && !f; });
+  if (soldOut && !f && state.size && state.size !== 'Custom') selectSize(null);
+  $('#pdp-error').hidden = true;
 }));
 
 /* ---------- Size selection ---------- */
@@ -277,10 +302,11 @@ function addToCart() {
     if (!state.custom) return fail('Add your measurements — create your 3D avatar or enter them manually.');
     const m = state.custom.measurements;
     if (!(m.bust || m.chest) || !m.waist || !m.hips) return fail('Custom size needs bust, waist and hip measurements.');
-  } else if (soldOut) return fail('This size is sold out.');
+  } else if (soldOut && !state.fabric) return fail('This size is sold out.');
   cart.add({
     productId: p.id, slug: p.slug, name: p.name, price: p.price, image: photosFor(state.color)[0]?.thumb || null,
-    color: state.color, size: state.size, qty: state.qty, custom: state.size === 'Custom' ? state.custom : null,
+    color: state.fabric ? null : state.color, size: state.size, qty: state.qty, custom: state.size === 'Custom' ? state.custom : null,
+    fabric: state.fabric ? { id: state.fabric.id, name: state.fabric.name, thumb: state.fabric.thumb } : null,
   });
   return true;
 }

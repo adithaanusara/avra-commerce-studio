@@ -58,7 +58,7 @@ export function orderPdf(order) {
       if (doc.y > doc.page.height - 160) { doc.addPage(); header(); }
       const y = doc.y;
       doc.font('Helvetica').fontSize(10).fillColor(ink);
-      doc.text(`${it.name}${it.sku ? '  (' + it.sku + ')' : ''}${it.color ? '\nColour: ' + it.color : ''}`, col.item, y, { width: 245 });
+      doc.text(`${it.name}${it.sku ? '  (' + it.sku + ')' : ''}${it.color ? '\nColour: ' + it.color : ''}${it.fabric ? '\nFabric: ' + it.fabric.name + ' (made to order)' : ''}`, col.item, y, { width: 245 });
       const afterName = doc.y;
       doc.text(it.size, col.size, y, { width: 85 }).text(String(it.qty), col.qty, y)
         .text(formatLKR(it.price).replace('Rs. ', ''), col.price, y, { width: 55, align: 'right' })

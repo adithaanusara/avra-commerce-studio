@@ -4,7 +4,7 @@ import { db, getSettings, tx } from './db.js';
 import { config } from './config.js';
 import { bad, str, int, json, randomToken, normalizeSriLankaPhone } from './util.js';
 import { orderPdf } from './pdf.js';
-import { productColors } from './products.js';
+import { productColors, productFabrics } from './products.js';
 import { sendOrderPdf } from './whatsapp.js';
 import { packOrderLine } from './giftpacks.js';
 
@@ -100,17 +100,27 @@ export function createOrder(body, enabledMethods) {
       const sizes = json(p.sizes, []);
       if (sizes.length && !sizes.includes(size)) throw bad(`Size ${size} is not available for ${p.name}.`);
     }
-    wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
-    if (!custom && wanted.get(p.id) > p.stock) throw bad(`Only ${p.stock} left of ${p.name}.`);
+    // A fabric choice means the piece is made to order in that cloth: no ready-made stock used, no colour choice.
+    let fabric = null;
+    if (raw.fabric != null && raw.fabric !== '') {
+      const f = productFabrics(p).find((x) => x.id === String(raw.fabric));
+      if (!f) throw bad(`That fabric is no longer offered for ${p.name}. Please choose again.`);
+      fabric = { id: f.id, name: f.name, thumb: f.thumb, src: f.src };
+    }
+    const made = !!(custom || fabric);
+    if (!made) {
+      wanted.set(p.id, (wanted.get(p.id) || 0) + qty);
+      if (wanted.get(p.id) > p.stock) throw bad(`Only ${p.stock} left of ${p.name}.`);
+    }
     const photos = json(p.images, []);
-    const colors = productColors(photos).map((c) => c.name);
+    const colors = fabric ? [] : productColors(photos).map((c) => c.name);
     let color = null;
     if (colors.length) {
       color = str(raw.color, { max: 40, name: 'Colour' }) || null;
       if (!color || !colors.includes(color)) throw bad(`Choose a colour for ${p.name}.`);
     }
     const img = (color && photos.find((im) => im.color === color)) || photos[0];
-    items.push({ productId: p.id, sku: p.sku, name: p.name, price: p.price, qty, size, ...(color ? { color } : {}), custom, image: img?.thumb || img?.src || null });
+    items.push({ productId: p.id, sku: p.sku, name: p.name, price: p.price, qty, size, ...(color ? { color } : {}), ...(fabric ? { fabric } : {}), custom, image: img?.thumb || img?.src || null });
   }
   const s = getSettings();
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);
@@ -137,7 +147,7 @@ export const getOrder = (orderNo) => hydrate(db.prepare('SELECT * FROM orders WH
 export function publicOrder(o) {
   return {
     orderNo: o.order_no, status: o.status, paymentStatus: o.payment_status, paymentMethod: o.payment_method,
-    items: o.items.map(({ name, price, qty, size, color, custom, image, pack }) => ({ name, price, qty, size, ...(color ? { color } : {}), custom: !!custom, image,
+    items: o.items.map(({ name, price, qty, size, color, fabric, custom, image, pack }) => ({ name, price, qty, size, ...(color ? { color } : {}), ...(fabric ? { fabric: { name: fabric.name, thumb: fabric.thumb } } : {}), custom: !!custom, image,
       ...(pack ? { pack: { items: pack.items.map(({ name: n, size: sz, color: c }) => ({ name: n, size: sz, ...(c ? { color: c } : {}) })), extras: pack.extras } } : {}) })),
     subtotal: o.subtotal, shipping: o.shipping, total: o.total, createdAt: o.created_at,
     customer: { firstName: o.customer.firstName, city: o.customer.city },
@@ -163,7 +173,7 @@ export async function applyPayment(orderNo, status, ref) {
       const dec = db.prepare('UPDATE products SET stock = MAX(stock - ?, 0) WHERE id = ?');
       for (const it of o.items) {
         if (it.pack) { for (const x of it.pack.items) dec.run(it.qty, x.productId); }
-        else if (!it.custom && it.productId) dec.run(it.qty, it.productId);
+        else if (!it.custom && !it.fabric && it.productId) dec.run(it.qty, it.productId);
       }
       db.prepare('UPDATE orders SET stock_applied = 1 WHERE id = ?').run(o.id);
     }

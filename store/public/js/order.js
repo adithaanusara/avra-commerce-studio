@@ -25,7 +25,7 @@ function render(o) {
       : `<div class="status-icon">${icon('clock')}</div><h1>Confirming your payment…</h1><p>This usually takes a few seconds. Please keep this page open.</p>`;
   card.innerHTML = `${head}
     <p><strong>Order ${esc(o.orderNo)}</strong></p>
-    <div class="totals">${o.items.map((i) => `<div><span>${esc(i.name)}${i.color ? ` · ${esc(i.color)}` : ''} · ${esc(i.size)} × ${i.qty}${i.pack ? `<small class="pack-in">${[...i.pack.items.map((x) => `${esc(x.name)} (${esc(x.size)}${x.color ? ', ' + esc(x.color) : ''})`), ...(i.pack.extras || []).map(esc)].join(' · ')}</small>` : ''}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
+    <div class="totals">${o.items.map((i) => `<div><span>${esc(i.name)}${i.color ? ` · ${esc(i.color)}` : ''}${i.fabric ? ` · Fabric: ${esc(i.fabric.name)}` : ''} · ${esc(i.size)} × ${i.qty}${i.pack ? `<small class="pack-in">${[...i.pack.items.map((x) => `${esc(x.name)} (${esc(x.size)}${x.color ? ', ' + esc(x.color) : ''})`), ...(i.pack.extras || []).map(esc)].join(' · ')}</small>` : ''}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
       <div><span>Delivery</span><span>${o.shipping ? money(o.shipping) : 'Free'}</span></div>
       <div class="grand"><span>Total</span><span>${money(o.total)}</span></div></div>
     <p class="hint">Save this page link to check your order status later.</p>
