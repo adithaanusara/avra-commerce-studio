@@ -298,6 +298,17 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
   .main-image .slide { flex: none; width: 100%; height: auto; aspect-ratio: 2/3; background: #fafafa; scroll-margin-top: var(--info-top, 120px); }
   .main-image .g-nav, .main-image .g-count { display: none; }
   .main-image .g-full { position: fixed; display: none; }
+  /* Mouse over a photo: it zooms in and follows the pointer; a round "+" replaces the cursor */
+  .main-image .slide img { transition: transform .35s cubic-bezier(.2,.7,.2,1); transform-origin: var(--zx, 50%) var(--zy, 50%); }
+  .main-image .slide.zoomed { cursor: none; }
+  .main-image .slide.zoomed img { transform: scale(2.2); transition: transform .35s cubic-bezier(.2,.7,.2,1), transform-origin 0s; }
+}
+.zoom-cursor { display: none; }
+@media (min-width: 901px) and (hover: hover) and (pointer: fine) {
+  .zoom-cursor { display: grid; place-items: center; position: absolute; left: -32px; top: -32px; width: 64px; height: 64px; border-radius: 50%; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.12); pointer-events: none; z-index: 5; opacity: 0; scale: .6; transition: opacity .2s, scale .2s; }
+  .zoom-cursor::before, .zoom-cursor::after { content: ""; position: absolute; width: 26px; height: 2px; background: var(--ink); }
+  .zoom-cursor::after { transform: rotate(90deg); }
+  .zoom-cursor.on { opacity: 1; scale: 1; }
   .pdp-info { position: sticky; top: var(--info-top, 120px); max-height: calc(100vh - var(--info-top, 120px) - 16px); overflow-y: auto; overscroll-behavior-y: auto; scrollbar-width: thin; scrollbar-color: #d4d4d4 transparent; padding-right: 6px; }
   .pdp-info h1 { font-size: clamp(26px, 2.3vw, 34px); }
 }

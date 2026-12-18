@@ -113,8 +113,27 @@ function renderGallery() {
     signal.addEventListener('abort', () => io.disconnect());
   }
   $$('.g-nav', main).forEach((b) => b.addEventListener('click', () => gallery.step(+b.dataset.step)));
-  // A click opens the full-screen viewer (no hover zoom — the photo stays as it is).
+  // A click opens the full-screen viewer.
   slides.addEventListener('click', (e) => openViewer([...slides.children].indexOf(e.target.closest('.slide'))));
+  // Desktop mouse: the photo under the pointer zooms in and follows the pointer, with a round "+" cursor.
+  const hoverZoom = matchMedia('(min-width: 901px) and (hover: hover) and (pointer: fine)');
+  const lens = document.createElement('span');
+  lens.className = 'zoom-cursor'; lens.setAttribute('aria-hidden', 'true');
+  main.append(lens);
+  let zoomed = null;
+  const unzoom = () => { zoomed?.classList.remove('zoomed'); zoomed = null; lens.classList.remove('on'); };
+  slides.addEventListener('pointermove', (e) => {
+    const s = e.pointerType === 'mouse' && hoverZoom.matches ? e.target.closest('.slide') : null;
+    if (s !== zoomed) { unzoom(); if (s) { zoomed = s; s.classList.add('zoomed'); lens.classList.add('on'); } }
+    if (!s) return;
+    const r = s.getBoundingClientRect();
+    s.style.setProperty('--zx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    s.style.setProperty('--zy', `${((e.clientY - r.top) / r.height) * 100}%`);
+    const m = main.getBoundingClientRect();
+    lens.style.transform = `translate(${e.clientX - m.left}px, ${e.clientY - m.top}px)`;
+  }, { signal });
+  slides.addEventListener('pointerleave', unzoom, { signal });
+  addEventListener('scroll', unzoom, { signal, passive: true });
   $('#g-full')?.addEventListener('click', () => openViewer());
 
   /* Full-screen viewer for the same photos */
