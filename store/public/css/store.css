@@ -769,7 +769,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 /* Shop by category: full-width panels; the one under the mouse widens, brightens and shows its story. */
 .cat-grid { display: flex; gap: 0; height: clamp(460px, 74vh, 780px); }
 .cat-tile { position: relative; display: block; flex: 1 1 0; min-width: 0; overflow: hidden; background: #e9e7e4; color: #fff; text-decoration: none; isolation: isolate; transition: flex-grow .8s cubic-bezier(.22, .8, .25, 1); }
-.cat-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 18%; transform: scale(1.001); filter: brightness(1) saturate(1.04); transition: transform 1.2s cubic-bezier(.2, .7, .2, 1), filter .7s ease; }
+.cat-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1.001); transform-origin: 50% 0; filter: brightness(1) saturate(1.04); transition: transform 1.2s cubic-bezier(.2, .7, .2, 1), filter .7s ease; }
 .cat-tile::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, .5) 100%); transition: background .7s ease; }
 .cat-tile.no-img::after { background: linear-gradient(180deg, #d9d6d1, #8c8780); }
 .cat-info { position: absolute; z-index: 2; left: 0; right: 0; bottom: clamp(22px, 3vw, 42px); display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 clamp(14px, 2vw, 36px); }
@@ -781,7 +781,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 @media (hover: hover) and (min-width: 721px) {
   .cat-grid:hover .cat-tile img { filter: brightness(.82) saturate(.95); }
   .cat-grid .cat-tile:hover { flex-grow: 1.9; }
-  .cat-grid .cat-tile:hover img { transform: scale(1.05); filter: brightness(1.06) saturate(1.08); }
+  .cat-grid .cat-tile:hover img { transform: scale(1.03); filter: brightness(1.06) saturate(1.08); }
   .cat-tile:hover::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, .58) 100%); }
   .cat-tile:hover .cat-desc { max-height: 6em; opacity: 1; transform: none; margin-top: 12px; }
   .cat-tile:hover .cat-cta { max-height: 2em; opacity: 1; transform: none; margin-top: 16px; }
