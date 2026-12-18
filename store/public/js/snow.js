@@ -61,7 +61,7 @@ export function startSnow(cfg) {
   const ctx = canvas.getContext('2d');
 
   const pics = [dot(6), dot(8), dot(10), dot(12), crystal(14), crystal(18), crystal(22)];
-  const amount = cfg.amount === 'medium' ? 42 : 24; // per 1200px of width
+  const amount = cfg.amount === 'medium' ? 64 : 40; // on a 1200px+ screen
   let w = 0, h = 0, flakes = [];
 
   const make = (top) => {
@@ -81,7 +81,8 @@ export function startSnow(cfg) {
     w = innerWidth; h = innerHeight;
     canvas.width = Math.round(w * r); canvas.height = Math.round(h * r);
     ctx.setTransform(r, 0, 0, r, 0, 0);
-    const want = Math.max(10, Math.round(amount * Math.min(1, w / 1200) + (w < 700 ? 4 : 0)));
+    // Phones get a bit over half, so the small screen looks as full as the desktop without crowding.
+    const want = Math.round(amount * Math.max(0.55, Math.min(1, w / 1200)));
     while (flakes.length < want) flakes.push(make(false));
     flakes.length = want;
   };
