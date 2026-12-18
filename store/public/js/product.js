@@ -210,13 +210,52 @@ $$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
   $('#fabric-name').textContent = f ? f.name : 'As shown';
   const pv = $('#fab-preview');
   pv.hidden = !f;
-  pv.innerHTML = f ? `Made to order in this fabric · 7–14 working days · <a href="${esc(f.src)}" target="_blank" rel="noopener">See closer ↗</a>` : '';
+  pv.innerHTML = f ? `Made to order in this fabric · 7–14 working days · <button type="button" class="fab-zoom">See closer</button>` : '';
+  pv.querySelector('.fab-zoom')?.addEventListener('click', () => openFabricViewer(fabrics.indexOf(f)));
   $('#colors')?.classList.toggle('dimmed', !!f);
   // Ready-made stock doesn't matter for a made-to-order fabric.
   $$('#sizes .size-btn:not(.custom-size)').forEach((x) => { x.disabled = soldOut && !f; });
   if (soldOut && !f && state.size && state.size !== 'Custom') selectSize(null);
   $('#pdp-error').hidden = true;
 }));
+
+// "See closer": the fabric photos in the same viewer as the product photos (stays on this page).
+let fabLb = null, fabSlider = null;
+function openFabricViewer(start) {
+  if (!fabrics.length) return;
+  if (!fabLb) {
+    const m = fabrics.length;
+    fabLb = document.createElement('dialog');
+    fabLb.className = 'lightbox';
+    fabLb.setAttribute('aria-label', `${p.name} fabrics`);
+    fabLb.innerHTML = `
+      <div class="lb-stage">
+        <div class="lb-track">${fabrics.map((f) => `<div class="lb-slide"><img src="${esc(f.src)}" alt="${esc(f.name)}" loading="lazy" decoding="async" draggable="false"></div>`).join('')}</div>
+        ${m > 1 ? `<button type="button" class="lb-nav prev" data-step="-1" aria-label="Previous fabric">${icon('left')}</button><button type="button" class="lb-nav next" data-step="1" aria-label="Next fabric">${icon('right')}</button>` : ''}
+        <span class="lb-count" aria-live="polite"></span>
+      </div>
+      ${m > 1 ? `<aside class="lb-side" aria-label="All fabrics"><div class="lb-grid lb-grid-sq">${fabrics.map((f, i) => `<button type="button" data-i="${i}" aria-label="${esc(f.name)}" title="${esc(f.name)}"><img src="${esc(f.thumb)}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div></aside>` : ''}
+      <button type="button" class="lb-close" aria-label="Close">${icon('x')}</button>`;
+    fabLb.classList.toggle('lb-single', m <= 1);
+    document.body.append(fabLb);
+    fabSlider = slider($('.lb-track', fabLb), (i) => {
+      $('.lb-count', fabLb).textContent = `${fabrics[i].name}${m > 1 ? ` · ${i + 1} / ${m}` : ''}`;
+      $$('.lb-grid button', fabLb).forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); if (i === j && fabLb.open) b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    });
+    $$('.lb-grid button', fabLb).forEach((b) => b.addEventListener('click', () => fabSlider.go(+b.dataset.i)));
+    $$('.lb-nav', fabLb).forEach((b) => b.addEventListener('click', () => fabSlider.step(+b.dataset.step)));
+    $('.lb-close', fabLb).addEventListener('click', () => fabLb.close());
+    fabLb.addEventListener('click', (e) => { if (e.target.classList.contains('lb-slide') || e.target === fabLb) fabLb.close(); });
+    fabLb.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault(); fabSlider.step(e.key === 'ArrowLeft' ? -1 : 1);
+    });
+    fabLb.addEventListener('close', () => document.documentElement.classList.remove('lb-open'));
+  }
+  fabLb.showModal();
+  document.documentElement.classList.add('lb-open');
+  requestAnimationFrame(() => fabSlider.go(Math.max(0, start), false));
+}
 
 /* ---------- Size selection ---------- */
 function selectSize(size) {
