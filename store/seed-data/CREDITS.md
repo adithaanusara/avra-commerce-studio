@@ -9,14 +9,3 @@ The logo (`public/img/logo*.webp/png`) belongs to Tuutoo Clothing.
 ## Tuutoo product photos (`images/tt-*.webp`)
 
 These are Tuutoo Clothing's own studio photos (front and back, supplied by the client), not Unsplash images. They are resized to 1200×1800 WebP; the watermark and logo are the brand's own. They are used by the `TT-xxx` products, which `npm run seed -- --remove-demo` does **not** delete.
-
-## Homepage category photos (`public/img/categories/cat-*.webp`)
-
-The models are Tuutoo Clothing's own photos, cut out and placed on these scenes from [Unsplash](https://unsplash.com) (Unsplash License):
-
-- Dresses: tropical garden path, Hanna Lazar (https://unsplash.com/photos/paved-stone-path-in-tropical-garden-hSJWFBEEQYk)
-- Tops & Blouses: room with sheer curtains, Aleksandra Dementeva (https://unsplash.com/photos/sunlight-streams-through-sheer-curtains-onto-a-living-room-floor-A_Hev4jKa4c)
-- Party Dresses: hotel hallway, Sébastien Lavalaye (https://unsplash.com/photos/long-hotel-hallway-with-red-carpet-and-wall-lamps-W4GKYkt4vqk)
-- Co-ord Sets: arched corridor, Rafael Peier (https://unsplash.com/photos/ornate-stone-archway-leading-down-a-sunlit-corridor-3QKN3e2kPB0)
-
-The owner can replace any of them in Admin → Categories → Homepage photo.

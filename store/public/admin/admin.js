@@ -683,7 +683,7 @@ async function categories() {
   const [cats, s] = await Promise.all([getCats(true), api('/settings')]);
   const imgs = s.catImages || {};
   const photo = (c) => {
-    const own = imgs[c.slug]?.src, builtIn = HOME_CATS.includes(c.slug) ? `/img/categories/cat-${c.slug}.webp?v=2` : '';
+    const own = imgs[c.slug]?.src, builtIn = HOME_CATS.includes(c.slug) ? `/img/categories/cat-${c.slug}.webp?v=3` : '';
     const src = own || builtIn;
     return `<div class="cat-photo">${src ? `<img src="${esc(src)}" alt="" width="48" height="72">` : '<span class="hint">-</span>'}
       <label class="btn small outline"><span>${own ? 'Change' : 'Upload'}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-cat-img hidden></label>
@@ -740,9 +740,9 @@ async function customersView(q = '') {
 let saleCache = null;
 /* Women menu pictures (Settings). Defaults match the storefront's built-in tiles (public/js/common.js). */
 const MENU_TILE_DEFAULTS = [
-  { src: '/img/menu/new-arrivals.webp?v=2', label: 'New arrivals', link: '/shop.html?sort=newest' },
-  { src: '/img/menu/tops.webp?v=2', label: 'Tops & blouses', link: '/shop.html?category=tops-blouses' },
-  { src: '/img/menu/dresses.webp?v=2', label: 'Dresses', link: '/shop.html?category=dresses' },
+  { src: '/img/menu/new-arrivals.webp?v=3', label: 'New arrivals', link: '/shop.html?sort=newest' },
+  { src: '/img/menu/tops.webp?v=3', label: 'Tops & blouses', link: '/shop.html?category=tops-blouses' },
+  { src: '/img/menu/dresses.webp?v=3', label: 'Dresses', link: '/shop.html?category=dresses' },
 ];
 function wireMenuTiles(s) {
   const grid = $('#mt-grid'); if (!grid) return;
