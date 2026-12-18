@@ -131,8 +131,9 @@ export const DEFAULT_SETTINGS = {
   menuTiles: [null, null, null],
   // Gift packs page wording (lib/giftpacks.js giftPageText). null = built-in text.
   giftPage: null,
-  // Falling snow on the shop: on/off, first and last day (YYYY-MM-DD, Sri Lanka), repeat each year, light | medium.
-  snow: { on: true, from: '2026-12-01', to: '2026-12-31', yearly: true, amount: 'light' },
+  // Falling snow on the shop: on/off, first and last day (YYYY-MM-DD, Sri Lanka), repeat each year, light | medium;
+  // hat = a Santa hat on the header logo on the same days.
+  snow: { on: true, from: '2026-12-01', to: '2026-12-31', yearly: true, amount: 'light', hat: true },
 };
 
 export function getSettings() {

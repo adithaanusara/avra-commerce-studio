@@ -470,7 +470,12 @@ async function renderLayout() {
   wireDrawers();
   renderCartCount();
   // Seasonal snow (Admin → Settings → Snow): the script only loads on snow days.
-  if (cfg.snow?.on) import('./snow.js').then((m) => m.startSnow(cfg.snow)).catch(() => {});
+  if (cfg.snow?.on) import('./snow.js').then((m) => {
+    m.startSnow(cfg.snow);
+    // Santa hat on the header logo, on the same days (Admin -> Settings -> Snow).
+    const logo = $('.site-header .logo');
+    if (cfg.snow.hat && m.inSeason(cfg.snow) && logo && !$('.logo-hat', logo)) logo.insertAdjacentHTML('afterbegin', '<img class="logo-hat" src="/img/santa-hat.svg" alt="" width="120" height="96" aria-hidden="true">');
+  }).catch(() => {});
   return cfg;
 }
 

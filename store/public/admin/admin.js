@@ -950,6 +950,7 @@ async function settings() {
         <div class="grid2"><label>First day<input type="date" id="snow-from" value="${esc(s.snow?.from || '')}"></label>
           <label>Last day<input type="date" id="snow-to" value="${esc(s.snow?.to || '')}"></label></div>
         <label class="check"><input type="checkbox" id="snow-yearly" ${s.snow?.yearly ? 'checked' : ''}> Every year on these days</label>
+        <label class="check"><input type="checkbox" id="snow-hat" ${s.snow?.hat !== false ? 'checked' : ''}> Santa hat on the TUUTOO logo (same days)</label>
         <div class="ann-colors" role="radiogroup" aria-label="How much snow"><span>How much</span>
           ${[['light', 'A little'], ['medium', 'More']].map(([v, n]) => `<label class="snow-amt"><input type="radio" name="snow-amount" value="${v}" ${(s.snow?.amount || 'light') === v ? 'checked' : ''}> ${n}</label>`).join('')}
         </div>
@@ -1074,7 +1075,7 @@ async function settings() {
   $('#sale-end-clear').addEventListener('click', () => { $('#sale-end').value = ''; saleLeft(); });
   saleLeft();
   const snowVal = () => ({ on: $('#snow-on').checked, from: $('#snow-from').value, to: $('#snow-to').value, yearly: $('#snow-yearly').checked,
-    amount: $('#snow-card').querySelector('input[name=snow-amount]:checked')?.value || 'light' });
+    amount: $('#snow-card').querySelector('input[name=snow-amount]:checked')?.value || 'light', hat: $('#snow-hat').checked });
   // Is today (Sri Lanka) inside the chosen days? Shown under each seasonal setting.
   const seasonMsg = (v, off, yes, no) => {
     if (!v.on) return off;

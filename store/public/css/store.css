@@ -1232,3 +1232,8 @@ small.pack-in { display: block; }
 /* Seasonal snow (public/js/snow.js): above the page, under drawers and pop-ups, never takes clicks */
 .snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 58; pointer-events: none; }
 
+
+/* Christmas: Santa hat sitting on the logo picture (Admin -> Settings -> Snow) */
+.logo { position: relative; }
+.logo-hat { position: absolute; z-index: 2; left: -13px; top: -17px; width: 50px !important; height: auto !important; max-width: none; transform: rotate(-14deg); transform-origin: 70% 90%; pointer-events: none; filter: none !important; }
+@media (max-width: 900px) { .logo-hat { left: -9px; top: -12px; width: 35px !important; } }

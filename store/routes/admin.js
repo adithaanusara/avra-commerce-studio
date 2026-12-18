@@ -591,7 +591,7 @@ router.put('/settings', (req, res) => {
     if (!v.yearly && v.from > v.to) throw bad(`${what}: the last day must be on or after the first day.`);
     return { on: !!v.on, from: v.from, to: v.to, yearly: !!v.yearly };
   };
-  if ('snow' in b) patch.snow = { ...season(b.snow, 'Snow'), amount: b.snow.amount === 'medium' ? 'medium' : 'light' };
+  if ('snow' in b) patch.snow = { ...season(b.snow, 'Snow'), amount: b.snow.amount === 'medium' ? 'medium' : 'light', hat: b.snow.hat !== false };
   if ('shippingFee' in b) patch.shippingFee = int(b.shippingFee, { min: 0, max: 100000, name: 'Delivery fee' });
   if ('freeShippingOver' in b) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, max: 10000000, name: 'Free delivery threshold' });
   if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });
