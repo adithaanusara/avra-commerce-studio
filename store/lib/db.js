@@ -123,6 +123,9 @@ export const DEFAULT_SETTINGS = {
   looks: [],
   // Garment cut-outs (transparent) used by the lookbook rail and bag animation: {productId: {src,width,height}}
   cutouts: {},
+  // Clothes-only pictures for a design's other colours (bag animation): {productId: {colourName: {src,width,height,from}}}.
+  // "from" is the colour's first photo; a new first photo makes the admin cut it out again.
+  colorCutouts: {},
   // Homepage "Shop by category" photos uploaded in admin: {categorySlug: {src,width,height}}. Missing = built-in photo.
   catImages: {},
   // Admin-edited shop policies: {terms|privacy|refund|shipping-returns: {text, updatedAt}}. Missing = built-in text (lib/policies.js).

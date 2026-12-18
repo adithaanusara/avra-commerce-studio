@@ -118,6 +118,17 @@ for (const [i, [sku, name, category, price, imgs, type, length, sleeve, desc]] o
       JSON.stringify([...imgs.map((im) => ({ ...im, color: 'Black' })), ...white]), row.id);
   }
 }
+// Clothes-only picture of the white kurta, so "Add to bag" drops the white one when White is chosen.
+{
+  const row = db.prepare('SELECT id, images FROM products WHERE sku = ?').get('TT-007');
+  const first = row && json(row.images, []).find((im) => im.color === 'White');
+  const file = path.join(ROOT, 'seed-data', 'cutouts', 'tt-kurta-white-garment.webp');
+  const all = { ...(getSettings().colorCutouts || {}) };
+  if (first && !all[row.id]?.White && fs.existsSync(file)) {
+    all[row.id] = { ...(all[row.id] || {}), White: { ...(await saveBannerImage(fs.readFileSync(file), { maxWidth: 900, minWidth: 150 })), from: first.src } };
+    saveSettings({ colorCutouts: all });
+  }
+}
 
 const s = getSettings();
 if (!s.hero?.length) {

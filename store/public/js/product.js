@@ -376,7 +376,9 @@ $('#add').addEventListener('click', async () => {
   toast('Added to your bag');
   // The garment (its cut-out when the shop has one, else the photo on screen) flies from the gallery into the bag.
   const shown = slides?.children[gallery?.index || 0]?.querySelector('img') || $('#main-image img');
-  const src = p.cutout?.src || shown?.currentSrc || shown?.src;
+  // The chosen colour's own cut-out; the main cut-out belongs to the first colour.
+  const cut = p.colorCutouts?.[state.color] || (!colors.length || state.color === colors[0].name ? p.cutout : null);
+  const src = cut?.src || shown?.currentSrc || shown?.src;
   try { await dropIntoBag({ src, from: shown }); } finally { dropping = false; }
   // The cart does not pop open; the bag (and the header count) show it was added. Tap the bag to open the cart.
 });

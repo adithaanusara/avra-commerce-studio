@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
-import { listProducts, getProductById, publicProduct, productFabrics, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
+import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
@@ -189,7 +189,21 @@ router.delete('/categories/:id', (req, res) => {
 /* ---------------- Products ---------------- */
 function adminProduct(p) {
   const pub = publicProduct(p);
-  return { ...pub, stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []), railCut: (getSettings().cutouts || {})[p.id] || null };
+  return { ...pub, stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []), railCut: (getSettings().cutouts || {})[p.id] || null,
+    colorCuts: (getSettings().colorCutouts || {})[p.id] || {} };
+}
+
+/** Drops colour cut-outs whose colour is gone or whose first photo changed (all of them when the product is deleted). */
+function pruneColorCuts(id, images = []) {
+  const all = { ...(getSettings().colorCutouts || {}) }, cuts = { ...(all[id] || {}) };
+  let changed = false;
+  for (const [name, c] of Object.entries(cuts)) {
+    const first = images.find((im) => im.color === name);
+    if (!first || c?.from !== first.src) { if (c?.src) deleteImageFiles([{ src: c.src }]); delete cuts[name]; changed = true; }
+  }
+  if (!changed) return;
+  if (Object.keys(cuts).length) all[id] = cuts; else delete all[id];
+  saveSettings({ colorCutouts: all });
 }
 
 router.get('/products', (req, res) => {
@@ -390,6 +404,7 @@ router.put('/products/:id', upload.array('images', 20), async (req, res) => {
     f.sku, slug, f.name, f.description, f.category_id, f.price, f.compare_price, f.sizes, f.stock, JSON.stringify(images),
     front, back, cuts.try_on_cut, cuts.try_on_back_cut, f.garment_type, f.garment_style, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, id);
   deleteImageFiles(removed);
+  pruneColorCuts(id, images);
   saveHomeRows(id, req.body);
   res.json(adminProduct(getProductById(id)));
 });
@@ -411,6 +426,7 @@ router.delete('/products/:id', (req, res) => {
   const p = getProductById(int(req.params.id, { min: 1 }));
   if (!p) throw new HttpError(404, 'Product not found.');
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
+  pruneColorCuts(p.id);
   deleteImageFiles([...json(p.images, []), ...productFabrics(p), ...[p.size_guide, p.try_on_cut, p.try_on_back_cut].map((v) => json(v, null)).filter((v) => v?.src)]);
   res.json({ ok: true });
 });
@@ -906,6 +922,24 @@ router.post('/settings/cutouts/:id', upload.single('image'), async (req, res) =>
   cutouts[id] = im;
   saveSettings({ cutouts });
   res.json(getSettings());
+});
+
+// Clothes-only picture of one colour of a design (made automatically in the admin from that colour's first photo).
+router.post('/products/:id/color-cut', upload.single('image'), async (req, res) => {
+  const id = int(req.params.id, { min: 1, name: 'Product' });
+  const p = getProductById(id);
+  if (!p) throw new HttpError(404, 'Product not found.');
+  if (!req.file) throw bad('Choose the cut-out image.');
+  const images = json(p.images, []);
+  const color = str(req.body?.color, { max: 40, required: true, name: 'Colour' });
+  if (!productColors(images).some((c) => c.name === color)) throw bad('That colour is not on this product.');
+  const im = await saveBannerImage(req.file.buffer, { maxWidth: 900, minWidth: 150 });
+  const all = { ...(getSettings().colorCutouts || {}) }, cuts = { ...(all[id] || {}) };
+  if (cuts[color]?.src) deleteImageFiles([{ src: cuts[color].src }]);
+  cuts[color] = { ...im, from: images.find((x) => x.color === color).src };
+  all[id] = cuts;
+  saveSettings({ colorCutouts: all });
+  res.json(adminProduct(getProductById(id)));
 });
 
 // AI model files for the in-browser automatic cut-out (admin only; large, so cached privately).

@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db, getSettings } from './db.js';
 import { json } from './util.js';
 
 // 3D fitting-room extras: back photo, template style, and garment-only cut-outs made in the admin.
@@ -59,6 +59,16 @@ export function publicProduct(p) {
 export function railCutout(p, cutouts) {
   const c = cutouts?.[p.id]?.src ? cutouts[p.id] : p.tryOnCut;
   return c?.src ? { src: c.src, width: c.width, height: c.height } : null;
+}
+
+/** Cut-outs of a product's colours that still match each colour's first photo: {colourName: {src,width,height}}. */
+export function colorCutouts(id, images, all = getSettings().colorCutouts) {
+  const cuts = all?.[id] || {}, out = {};
+  for (const [name, c] of Object.entries(cuts)) {
+    const first = images.find((im) => im.color === name);
+    if (c?.src && first && c.from === first.src) out[name] = { src: c.src, width: c.width, height: c.height };
+  }
+  return out;
 }
 
 const BASE = `SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p LEFT JOIN categories c ON c.id = p.category_id`;

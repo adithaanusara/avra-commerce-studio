@@ -615,3 +615,26 @@ test('fabrics: admin adds cloth to a design, shoppers order it made to order', a
   await new Promise((res) => setTimeout(res, 50));
   assert.equal((await req(blue.src)).status, 404);
 });
+
+test('colour cut-outs: admin uploads one per colour, shoppers get the chosen colour, stale ones are dropped', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { default: sharp } = await import('sharp');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const png = await sharp({ create: { width: 300, height: 600, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0.5 } } }).png().toBuffer();
+  const imgs = [{ src: '/b.webp', thumb: '/b-t.webp', color: 'Black' }, { src: '/w.webp', thumb: '/w-t.webp', color: 'White' }];
+  const id = Number(db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images) VALUES ('CCUT1','cc-two-tone','Two Tone Cut',500000,'["S"]',3,?)`).run(JSON.stringify(imgs)).lastInsertRowid);
+  const up = (color, headers = h) => { const fd = new FormData(); fd.append('color', color); fd.append('image', new Blob([png]), 'c.png'); return req(`/api/admin/products/${id}/color-cut`, { method: 'POST', headers, body: fd }); };
+  assert.equal((await up('White', {})).status, 401);
+  assert.equal((await up('Pink')).status, 400, 'unknown colour refused');
+  const r = await up('White');
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).colorCuts.White.from, '/w.webp');
+  const pub = (await (await req('/api/products/cc-two-tone')).json()).product;
+  assert.ok(pub.colorCutouts.White.src.startsWith('/uploads/'));
+  assert.equal(pub.colorCutouts.White.from, undefined, 'source photo not exposed');
+  // The White photos change: the old cut-out no longer matches and is not served.
+  db.prepare('UPDATE products SET images = ? WHERE id = ?').run(JSON.stringify([imgs[0], { ...imgs[1], src: '/w2.webp' }]), id);
+  assert.equal((await (await req('/api/products/cc-two-tone')).json()).product.colorCutouts, undefined);
+  db.prepare('DELETE FROM products WHERE id = ?').run(id);
+});

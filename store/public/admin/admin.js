@@ -45,7 +45,7 @@ function start(username) {
   $('#login-view').hidden = true; $('#app').hidden = false;
   $('#who').textContent = username; const av = $('.avatar'); if (av) av.textContent = String(username || '?').charAt(0);
   route();
-  setTimeout(sweepRailCuts, 2500);
+  setTimeout(() => sweepRailCuts().then(sweepColorCuts), 2500);
 }
 
 /* ---------------- Router ---------------- */
@@ -322,6 +322,45 @@ async function ensureRailCut(prod, say) {
   finally { cutting.delete(prod.id); }
 }
 
+// Every colour after the first gets its own clothes-only picture (the first colour uses the sale/3D cut-out),
+// so "Add to bag" drops the colour the shopper chose. Made from the colour's first photo; redone when that photo changes.
+const colorCutting = new Set();
+async function ensureColorCuts(prod, say) {
+  const raw = prod?.rawImages || [];
+  const names = [...new Set(raw.map((im) => im.color).filter(Boolean))].slice(1);
+  const need = names.filter((n) => prod.colorCuts?.[n]?.from !== raw.find((im) => im.color === n)?.src);
+  if (!need.length || colorCutting.has(prod.id)) return prod;
+  colorCutting.add(prod.id);
+  try {
+    const { autoCutout } = await import('/admin/cutout.js');
+    for (const name of need) {
+      const src = raw.find((im) => im.color === name).src;
+      try {
+        const blob = await autoCutout(src, ({ stage, pct }) => say(`${name} cut-out: ${stage} · ${Math.round(pct * 100)}%`));
+        const fd = new FormData(); fd.append('color', name); fd.append('image', blob, 'cutout.webp');
+        prod = await api(`/products/${prod.id}/color-cut`, { method: 'POST', form: fd });
+      } catch (e) { toast(`${name} cut-out: ${e.message}`, true); }
+    }
+    return prod;
+  } finally { colorCutting.delete(prod.id); }
+}
+let sweptColors = false;
+async function sweepColorCuts() {
+  if (sweptColors) return; sweptColors = true;
+  try {
+    let made = 0;
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const r = await api(`/products?page=${page}`); pages = r.pages;
+      for (const p of r.products) {
+        const before = Object.keys(p.colorCuts || {}).length;
+        const after = await ensureColorCuts(p, () => {});
+        made += Math.max(0, Object.keys(after.colorCuts || {}).length - before);
+      }
+    }
+    if (made) toast(`Colour pictures for the bag ready (${made})`);
+  } catch { sweptColors = false; }
+}
+
 // When the admin opens, any sale item still without a clothes-only picture (added some other way, or an
 // earlier cut-out was interrupted) gets one in the background, so every sale item hangs on the rail by itself.
 let swept = false;
@@ -591,6 +630,7 @@ async function productForm(idArg) {
       toast('Saved');
       saved = await makeTryOnCuts(saved, (msg) => { btn.textContent = msg; }) || saved;
       saved = await ensureRailCut(saved, (msg) => { btn.textContent = msg; });
+      saved = await ensureColorCuts(saved, (msg) => { btn.textContent = msg; });
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
     } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }
   });

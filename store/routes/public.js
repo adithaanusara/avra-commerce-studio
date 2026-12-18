@@ -3,10 +3,10 @@ import { publicHero } from '../lib/hero.js';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
-import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow } from '../lib/products.js';
+import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow, colorCutouts } from '../lib/products.js';
 import { listPacks, getPackBySlug, getPackById, publicPack, giftPageText } from '../lib/giftpacks.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
-import { HttpError, safeEqual, str } from '../lib/util.js';
+import { HttpError, safeEqual, str, json } from '../lib/util.js';
 import * as customers from '../lib/customers.js';
 import * as payhere from '../lib/payhere.js';
 import * as koko from '../lib/koko.js';
@@ -123,6 +123,8 @@ router.get('/products/:slug', (req, res) => {
   // Garment cut-out (when the shop has one) so "Add to bag" can drop just the clothes into the bag.
   const c = railCutout(product, getSettings().cutouts);
   if (c) product.cutout = c;
+  const cc = colorCutouts(p.id, json(p.images, []));
+  if (Object.keys(cc).length) product.colorCutouts = cc;
   res.json({ product, related: related.map(publicProduct) });
 });
 
