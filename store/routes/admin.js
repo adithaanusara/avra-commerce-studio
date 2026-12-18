@@ -566,7 +566,6 @@ router.put('/settings', (req, res) => {
     return { on: !!v.on, from: v.from, to: v.to, yearly: !!v.yearly };
   };
   if ('snow' in b) patch.snow = { ...season(b.snow, 'Snow'), amount: b.snow.amount === 'medium' ? 'medium' : 'light' };
-  if ('xmas' in b) patch.xmas = season(b.xmas, 'Christmas decoration');
   if ('shippingFee' in b) patch.shippingFee = int(b.shippingFee, { min: 0, max: 100000, name: 'Delivery fee' });
   if ('freeShippingOver' in b) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, max: 10000000, name: 'Free delivery threshold' });
   if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });
