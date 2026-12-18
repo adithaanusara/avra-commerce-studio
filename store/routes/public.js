@@ -38,6 +38,7 @@ router.get('/config', (req, res) => {
     saleEndsAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s.saleEndsAt || '') ? `${s.saleEndsAt}:00+05:30` : '',
     snow: s.snow?.on ? { on: true, from: s.snow.from, to: s.snow.to, yearly: !!s.snow.yearly, amount: s.snow.amount === 'medium' ? 'medium' : 'light' } : { on: false },
     menuTiles: Array.isArray(s.menuTiles) ? s.menuTiles.slice(0, 3) : [], heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,
+    catImages: Object.fromEntries(Object.entries(s.catImages || {}).filter(([, v]) => v?.src).map(([k, v]) => [k, v.src])),
     paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,
     districts: DISTRICTS, measurementRanges: MEASUREMENT_RANGES,
   });

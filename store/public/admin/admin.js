@@ -678,13 +678,35 @@ function importView() {
 }
 
 /* ---------------- Categories ---------------- */
+const HOME_CATS = ['dresses', 'tops-blouses', 'party-dresses', 'co-ord-sets'];
 async function categories() {
-  const cats = await getCats(true);
+  const [cats, s] = await Promise.all([getCats(true), api('/settings')]);
+  const imgs = s.catImages || {};
+  const photo = (c) => {
+    const own = imgs[c.slug]?.src, builtIn = HOME_CATS.includes(c.slug) ? `/img/categories/cat-${c.slug}.webp?v=2` : '';
+    const src = own || builtIn;
+    return `<div class="cat-photo">${src ? `<img src="${esc(src)}" alt="" width="48" height="72">` : '<span class="hint">-</span>'}
+      <label class="btn small outline"><span>${own ? 'Change' : 'Upload'}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-cat-img hidden></label>
+      ${own ? '<button class="btn small outline" type="button" data-cat-img-off>Use built-in</button>' : ''}</div>`;
+  };
   view.innerHTML = `<h1>Categories</h1>
+    <p class="hint"><b>Homepage photo</b> is the tall picture in the <b>Shop by category</b> panels (Dresses, Tops &amp; Blouses, Party Dresses, Co-ord Sets). Use a portrait photo (about 2:3, e.g. 1200x1800) with the model's head near the top; JPG, PNG or WebP up to 10 MB.</p>
     <form class="tools card" id="cform"><input name="name" placeholder="New category name" required maxlength="60"><input name="sort" type="number" placeholder="Order" value="${cats.length}"><button class="btn">Add</button></form>
-    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Order</th><th>Products</th><th></th></tr></thead><tbody>
-    ${cats.map((c) => `<tr data-id="${c.id}"><td><input data-k="name" value="${esc(c.name)}" maxlength="60"></td><td><input data-k="sort" type="number" class="inline" value="${c.sort}"></td><td>${c.count}</td><td><button class="btn small outline" data-save>Save</button> <button class="btn small danger" data-del>Delete</button></td></tr>`).join('')}
+    <div class="table-wrap"><table><thead><tr><th>Name</th><th>Order</th><th>Products</th><th>Homepage photo</th><th></th></tr></thead><tbody>
+    ${cats.map((c) => `<tr data-id="${c.id}"><td><input data-k="name" value="${esc(c.name)}" maxlength="60"></td><td><input data-k="sort" type="number" class="inline" value="${c.sort}"></td><td>${c.count}</td><td>${photo(c)}</td><td><button class="btn small outline" data-save>Save</button> <button class="btn small danger" data-del>Delete</button></td></tr>`).join('')}
     </tbody></table></div>`;
+  for (const inp of $$('[data-cat-img]')) inp.addEventListener('change', async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+    const fd = new FormData(); fd.append('image', f);
+    inp.closest('label').querySelector('span').textContent = 'Uploading...';
+    try { await api(`/categories/${inp.closest('tr').dataset.id}/image`, { method: 'POST', form: fd }); toast('Homepage photo saved'); categories(); }
+    catch (e) { toast(e.message, true); categories(); }
+  });
+  for (const b of $$('[data-cat-img-off]')) b.onclick = async () => {
+    if (!confirm('Remove your photo and use the built-in one?')) return;
+    try { await api(`/categories/${b.closest('tr').dataset.id}/image`, { method: 'DELETE' }); toast('Removed'); categories(); } catch (e) { toast(e.message, true); }
+  };
   $('#cform').addEventListener('submit', async (e) => { e.preventDefault(); try { await api('/categories', { method: 'POST', body: { name: e.target.name.value, sort: +e.target.sort.value } }); toast('Added'); categories(); } catch (err) { toast(err.message, true); } });
   for (const tr of $$('tr[data-id]')) {
     $('[data-save]', tr).onclick = async () => { try { await api(`/categories/${tr.dataset.id}`, { method: 'PUT', body: { name: $('[data-k=name]', tr).value, sort: +$('[data-k=sort]', tr).value } }); toast('Saved'); } catch (e) { toast(e.message, true); } };

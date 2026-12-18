@@ -123,6 +123,8 @@ export const DEFAULT_SETTINGS = {
   looks: [],
   // Garment cut-outs (transparent) used by the lookbook rail and bag animation: {productId: {src,width,height}}
   cutouts: {},
+  // Homepage "Shop by category" photos uploaded in admin: {categorySlug: {src,width,height}}. Missing = built-in photo.
+  catImages: {},
   // Admin-edited shop policies: {terms|privacy|refund|shipping-returns: {text, updatedAt}}. Missing = built-in text (lib/policies.js).
   policies: {},
   // Women menu picture tiles (3 slots). null = built-in picture; {src?, label, link} = owner's changes.

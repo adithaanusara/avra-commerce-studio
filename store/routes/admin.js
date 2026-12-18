@@ -155,7 +155,33 @@ router.put('/categories/:id', (req, res) => {
   db.prepare('UPDATE categories SET name = ?, sort = ? WHERE id = ?').run(name, sort, int(req.params.id, { min: 1 }));
   res.json({ ok: true });
 });
+// Homepage "Shop by category" photo for one category (portrait works best, e.g. 1200x1800).
+const catById = (id) => db.prepare('SELECT * FROM categories WHERE id = ?').get(int(id, { min: 1, name: 'Category' }));
+router.post('/categories/:id/image', upload.single('image'), async (req, res) => {
+  const c = catById(req.params.id);
+  if (!c) throw bad('Category not found.');
+  if (!req.file) throw bad('Choose a photo.');
+  const im = await saveBannerImage(req.file.buffer, { maxWidth: 1400, minWidth: 500 });
+  const catImages = { ...(getSettings().catImages || {}) };
+  if (catImages[c.slug]?.src) deleteImageFiles([{ src: catImages[c.slug].src }]);
+  catImages[c.slug] = im;
+  saveSettings({ catImages });
+  res.json({ catImages });
+});
+router.delete('/categories/:id/image', (req, res) => {
+  const c = catById(req.params.id);
+  if (!c) throw bad('Category not found.');
+  const catImages = { ...(getSettings().catImages || {}) };
+  if (catImages[c.slug]?.src) deleteImageFiles([{ src: catImages[c.slug].src }]);
+  delete catImages[c.slug];
+  saveSettings({ catImages });
+  res.json({ catImages });
+});
+
 router.delete('/categories/:id', (req, res) => {
+  const gone = catById(req.params.id);
+  const imgs = { ...(getSettings().catImages || {}) };
+  if (gone && imgs[gone.slug]) { deleteImageFiles([{ src: imgs[gone.slug].src }]); delete imgs[gone.slug]; saveSettings({ catImages: imgs }); }
   db.prepare('DELETE FROM categories WHERE id = ?').run(int(req.params.id, { min: 1 }));
   res.json({ ok: true });
 });

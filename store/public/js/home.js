@@ -245,6 +245,9 @@ $('#new-grid').innerHTML = latest.products.length ? latest.products.map((p) => p
 // Shop by category: a tile without its photo in /img/categories/ shows a photo from that category instead.
 $$('#cat-grid .cat-tile').forEach((tile) => {
   const img = $('img', tile);
+  // A photo uploaded in Admin > Categories replaces the built-in one.
+  const own = cfg.catImages?.[tile.dataset.cat];
+  if (typeof own === 'string' && own.startsWith('/uploads/')) img.src = own;
   const fallback = async () => {
     img.onerror = null;
     const r = await api(`/products?category=${encodeURIComponent(tile.dataset.cat)}&limit=1`).catch(() => null);
