@@ -25,7 +25,9 @@ const FIELDS = [
   { id: 'chest', label: 'Bust', hint: 'Around the fullest part', min: 60, max: 155 },
   { id: 'waist', label: 'Waist', hint: 'Around the narrowest part', min: 45, max: 150 },
   { id: 'hips', label: 'Hips', hint: 'Around the widest part', min: 65, max: 160 },
-  { id: 'shoulders', label: 'Shoulder width', hint: 'Shoulder tip to shoulder tip · optional', min: 28, max: 62, optional: true },
+  { id: 'shoulders', label: 'Shoulder width', hint: 'Shoulder tip to shoulder tip · optional', min: 28, max: 60, optional: true },
+  { id: 'arm', label: 'Arm length', hint: 'Shoulder tip to wrist, arm straight · optional', min: 35, max: 90, optional: true },
+  { id: 'inseam', label: 'Inseam', hint: 'Top of inner thigh to ankle · optional', min: 45, max: 115, optional: true },
 ];
 const ALL_IDS = ['height', 'shoulders', 'chest', 'waist', 'hips', 'arm', 'inseam'];
 
@@ -600,9 +602,9 @@ function wireManual(flow) {
     $('#manual-button').click();
     await wait(100);
     // Sizes not asked for are estimated from height (typical proportions); the customer can change them later.
-    const est = { shoulders: v.shoulders || Math.round(v.height * RATIO.shoulders), arm: Math.round(v.height * RATIO.arm), inseam: Math.round(v.height * RATIO.inseam) };
+    const est = {};
     guessed.clear();
-    if (!v.shoulders) guessed.add('shoulders');
+    for (const k of ['shoulders', 'arm', 'inseam']) if (!v[k]) { est[k] = Math.round(v.height * RATIO[k]); guessed.add(k); }
     for (const [k, n] of Object.entries({ ...v, ...est })) setBody(k, n);
     msg($('#tt-side-msg'), 'Change any number — your avatar and the dress update.', false);
     await wait(300);
