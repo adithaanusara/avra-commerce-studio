@@ -1235,13 +1235,25 @@ small.pack-in { display: block; }
 /* Seasonal snow (public/js/snow.js): above the page, under drawers and pop-ups, never takes clicks */
 .snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 58; pointer-events: none; }
 
-/* Christmas garland (public/js/snow.js showXmas): top-left corner, scrolls with the page, never takes clicks.
-   Sized to stay clear of the logo; the bell hangs in the gap between the logo and the menu on wide screens. */
-.xmas { position: absolute; top: 0; left: 0; z-index: 57; pointer-events: none; user-select: none; }
-.xmas img { position: absolute; top: 0; left: 0; display: block; max-width: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
-.xmas-corner { width: 336px; height: auto; }
-.xmas-bell { width: 40px; left: 268px !important; top: -2px !important; transform-origin: 50% 0; animation: xmas-swing 4.5s ease-in-out infinite; }
-@keyframes xmas-swing { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(-4deg); } }
-@media (max-width: 1100px) { .xmas .xmas-bell { display: none; } }
-@media (max-width: 900px) { .xmas-corner { width: 200px; } }
-@media (prefers-reduced-motion: reduce) { .xmas-bell { animation: none; } }
+/* Christmas garlands + bell (public/js/snow.js showXmas). Fixed to the screen corners, never take clicks —
+   only the bell does (grab and swing it). Sized to stay clear of the logo and menu. */
+.xmas { position: fixed; left: 0; z-index: 57; pointer-events: none; user-select: none; line-height: 0; }
+.xmas img { display: block; max-width: none; height: auto; }
+.xmas canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.xmas-top { top: 0; -webkit-mask-image: radial-gradient(ellipse 100% 100% at 0 0, #000 72%, transparent 99%); mask-image: radial-gradient(ellipse 100% 100% at 0 0, #000 72%, transparent 99%); }
+.xmas-top img { width: 380px; }
+.xmas-btm { bottom: 0; -webkit-mask-image: radial-gradient(ellipse 100% 100% at 0 100%, #000 72%, transparent 99%); mask-image: radial-gradient(ellipse 100% 100% at 0 100%, #000 72%, transparent 99%); }
+.xmas-btm img { width: 340px; }
+.xmas-bell { position: fixed; top: 0; left: 274px; z-index: 59; width: 52px; display: flex; flex-direction: column; align-items: center; transform-origin: 50% 0; pointer-events: none; will-change: transform; }
+.xmas-ribbon { display: block; width: 3px; height: 58px; background: linear-gradient(90deg, #7a0610, #e8333d 50%, #7a0610); box-shadow: 0 1px 2px rgba(0,0,0,.3); }
+.xmas-bell img { display: block; width: 52px; height: auto; max-width: none; margin-top: -9px; pointer-events: auto; cursor: grab; touch-action: none; -webkit-user-drag: none; user-select: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+.xmas-bell.held img { cursor: grabbing; }
+@media (max-width: 900px) {
+  .xmas-top img { width: 220px; }
+  .xmas-top { -webkit-mask-image: radial-gradient(ellipse 100% 38% at 0 0, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 100% 38% at 0 0, #000 70%, transparent 100%); }
+  .xmas-btm { bottom: var(--tabbar-h, 0px); }
+  .xmas-btm img { width: 170px; }
+  .xmas-bell { left: 226px; width: 32px; }
+  .xmas-ribbon { width: 2px; height: 30px; }
+  .xmas-bell img { width: 32px; margin-top: -6px; }
+}

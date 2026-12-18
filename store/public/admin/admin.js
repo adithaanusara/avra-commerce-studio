@@ -912,7 +912,7 @@ async function settings() {
         <p class="hint" id="snow-state"></p>
       </div>
       <div class="card stack" id="xmas-card"><h2>Christmas decoration</h2>
-        <p class="hint">A small pine garland with berries, baubles and lights in the top-left corner of the shop, and a gold bell on computers. It stays clear of the logo and menu, never gets in the way of clicks, and goes away by itself after the last day.</p>
+        <p class="hint">Pine garlands with twinkling lights, baubles and berries in the top-left and bottom-left corners (they stay on screen while scrolling), and a gold bell shoppers can grab and swing. They stay clear of the logo and menu, never get in the way of clicks, and go away by themselves after the last day.</p>
         <label class="check"><input type="checkbox" id="xmas-on" ${s.xmas?.on ? 'checked' : ''}> Show the Christmas decoration</label>
         <div class="grid2"><label>First day<input type="date" id="xmas-from" value="${esc(s.xmas?.from || '')}"></label>
           <label>Last day<input type="date" id="xmas-to" value="${esc(s.xmas?.to || '')}"></label></div>
