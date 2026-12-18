@@ -1233,7 +1233,7 @@ small.pack-in { display: block; }
 .snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 58; pointer-events: none; }
 
 
-/* Christmas: Santa hat on the last O of the TUUTOO lettering (Admin -> Settings -> Snow) */
-.logo-text { position: relative; }
-.logo-hat { position: absolute; z-index: 2; right: -9px; top: -19px; width: 40px !important; height: auto !important; max-width: none; transform: scaleX(-1) rotate(-16deg); transform-origin: 40% 90%; pointer-events: none; filter: none !important; }
-@media (max-width: 900px) { .logo-hat { right: -7px; top: -14px; width: 29px !important; } }
+/* Christmas: Santa hat sitting on the last letter of the TUUTOO lettering (Admin -> Settings -> Snow).
+   Sized in em so it fits the letter on every screen. */
+.logo-last { position: relative; display: inline-block; }
+.logo-hat { position: absolute; z-index: 2; left: calc(50% - .06em); top: -.66em; width: 1.3em !important; height: auto !important; max-width: none; transform: translateX(-50%) scaleX(-1) rotate(-12deg); transform-origin: 50% 85%; pointer-events: none; filter: none !important; }

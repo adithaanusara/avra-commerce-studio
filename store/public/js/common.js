@@ -474,8 +474,13 @@ async function renderLayout() {
     m.startSnow(cfg.snow);
     // Santa hat on the header logo, on the same days (Admin -> Settings -> Snow).
     // It sits on the last O of the TUUTOO lettering.
-    const word = $('.site-header .logo-text');
-    if (cfg.snow.hat && m.inSeason(cfg.snow) && word && !$('.logo-hat', word)) word.insertAdjacentHTML('beforeend', '<img class="logo-hat" src="/img/santa-hat.svg" alt="" width="120" height="96" aria-hidden="true">');
+    const word = $('.site-header .logo-text'), t = word?.firstChild;
+    if (cfg.snow.hat && m.inSeason(cfg.snow) && t?.nodeType === 3 && t.data.trim() && !$('.logo-hat', word)) {
+      const txt = t.data.replace(/\s+$/, ''), last = document.createElement('span');
+      last.className = 'logo-last'; last.textContent = txt.slice(-1);
+      last.insertAdjacentHTML('beforeend', '<img class="logo-hat" src="/img/santa-hat.svg" alt="" width="120" height="96" aria-hidden="true">');
+      t.data = txt.slice(0, -1); t.after(last);
+    }
   }).catch(() => {});
   return cfg;
 }
