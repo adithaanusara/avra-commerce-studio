@@ -819,22 +819,18 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
   .cat-cta { font-size: 10.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .cat-tile, .cat-tile img, .cat-desc, .cat-cta, .cat-cta::after { transition: none; } }
-/* Best sellers: a single row that scrolls sideways */
+/* Best sellers: one fixed row on desktop (4, or 3 on small laptops); phones swipe sideways */
 .best-section { padding-top: 0; margin-top: calc(-1 * clamp(8px, 2vw, 30px)); }
 .row-head { display: flex; align-items: center; justify-content: center; position: relative; }
-.row-nav { position: absolute; right: 0; display: flex; gap: 8px; }
-.row-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; display: grid; place-items: center; cursor: pointer; transition: background .2s, border-color .2s; }
-.row-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.row-btn:hover:not(:disabled) { background: var(--ink); color: #fff; border-color: var(--ink); }
-.row-btn:disabled { opacity: .35; cursor: default; }
-.best-section.no-scroll .row-nav { display: none; }
-.grid.row-scroll { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 20px) / 4); overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
-.grid.row-scroll::-webkit-scrollbar { display: none; }
-.grid.row-scroll > * { scroll-snap-align: start; }
-@media (max-width: 1050px) { .grid.row-scroll { grid-auto-columns: calc((100% - 2 * 20px) / 3); } }
+@media (min-width: 721px) {
+  .grid.row-scroll { grid-template-columns: repeat(4, 1fr); }
+  .grid.row-scroll > :nth-child(n+5) { display: none; }
+}
+@media (min-width: 721px) and (max-width: 1050px) { .grid.row-scroll { grid-template-columns: repeat(3, 1fr); } .grid.row-scroll > :nth-child(n+4) { display: none; } }
 @media (max-width: 720px) {
-  .grid.row-scroll { grid-auto-columns: 44%; gap: 12px; margin-right: -16px; padding-right: 16px; scroll-padding-left: 0; }
-  .row-nav { display: none; }
+  .grid.row-scroll { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44%; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; margin-right: -16px; padding-right: 16px; scroll-padding-left: 0; }
+  .grid.row-scroll::-webkit-scrollbar { display: none; }
+  .grid.row-scroll > * { scroll-snap-align: start; }
 }
 
 /* Shop the look: no grey box, models stand on the page */

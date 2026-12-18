@@ -257,20 +257,10 @@ $$('#cat-grid .cat-tile').forEach((tile) => {
   if (img.complete && !img.naturalWidth) fallback(); else img.onerror = fallback;
 });
 
-// Best sellers: one row that scrolls sideways (arrows on desktop, swipe on phones).
+// Best sellers: one fixed row of 4 on desktop (no sideways scrolling — "View all" opens the rest);
+// phones swipe the row.
 api('/home/best').then(({ products }) => {
   if (!products?.length) return;
-  const sec = $('#best-section'), row = $('#best-grid');
-  row.innerHTML = products.map((p) => productCard(p, cfg)).join('');
-  sec.hidden = false;
-  const btns = $$('[data-row-step]', sec);
-  const sync = () => {
-    const max = row.scrollWidth - row.clientWidth - 2;
-    btns[0].disabled = row.scrollLeft <= 2; btns[1].disabled = row.scrollLeft >= max;
-    sec.classList.toggle('no-scroll', max <= 0);
-  };
-  btns.forEach((b) => b.addEventListener('click', () => row.scrollBy({ left: +b.dataset.rowStep * row.clientWidth * 0.9, behavior: 'smooth' })));
-  row.addEventListener('scroll', sync, { passive: true });
-  addEventListener('resize', sync, { passive: true });
-  sync();
+  $('#best-grid').innerHTML = products.map((p) => productCard(p, cfg)).join('');
+  $('#best-section').hidden = false;
 }).catch(() => {});
