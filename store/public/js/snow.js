@@ -1,5 +1,5 @@
-// Gentle falling snow (soft flakes + a few ice crystals) for the dates set in Admin → Settings → Snow.
-// Drawn on one canvas that never takes clicks; slow on purpose, few flakes, and off for "reduce motion".
+// Gentle snow blown by a light breeze (tiny soft flakes + a few ice crystals) for the dates set in Admin → Settings → Snow.
+// Drawn on one canvas that never takes clicks; slow on purpose, and off for "reduce motion".
 
 /** Is today (Sri Lanka date) inside the admin's snow dates? Dates are YYYY-MM-DD; "yearly" ignores the year. */
 export function snowToday(cfg, now = new Date()) { return inSeason(cfg, now); }
@@ -61,20 +61,21 @@ export function startSnow(cfg) {
   document.body.append(canvas);
   const ctx = canvas.getContext('2d');
 
-  const pics = [dot(6), dot(8), dot(10), dot(12), crystal(14), crystal(18), crystal(22)];
-  const amount = cfg.amount === 'medium' ? 64 : 40; // on a 1200px+ screen
+  // Mostly tiny soft dots (far away) with a few bigger ones and the odd ice crystal (close to the eye).
+  const pics = [dot(3), dot(4), dot(5), dot(7), dot(9), crystal(12), crystal(16)];
+  const amount = cfg.amount === 'medium' ? 150 : 100; // on a 1200px+ screen
   let w = 0, h = 0, flakes = [];
 
   const make = (top) => {
-    const ice = Math.random() < 0.28;
-    const pic = ice ? pics[4 + Math.floor(Math.random() * 3)] : pics[Math.floor(Math.random() * 4)];
-    const near = pic.size / 22; // bigger flakes fall a little faster (closer to the eye)
+    const r = Math.random();
+    const pic = r < 0.07 ? pics[5 + (Math.random() < 0.6 ? 0 : 1)] : pics[r < 0.45 ? 0 : r < 0.7 ? 1 : r < 0.85 ? 2 : r < 0.95 ? 3 : 4];
+    const near = Math.min(1, pic.size / 12); // 0.25 far … 1 near: near flakes fall and drift faster
     return {
-      pic, x: Math.random() * w, y: top ? -pic.size - Math.random() * 40 : Math.random() * h,
-      vy: 14 + near * 22 + Math.random() * 8,        // px per second — slow motion
-      sway: 10 + Math.random() * 18, freq: 0.25 + Math.random() * 0.35, phase: Math.random() * 6.28,
-      spin: ice ? (Math.random() - 0.5) * 0.5 : 0, angle: Math.random() * 6.28,
-      alpha: ice ? 0.85 + Math.random() * 0.15 : 0.7 + Math.random() * 0.3,
+      pic, near, x: Math.random() * (w + 200) - 200, y: top ? -pic.size - Math.random() * 60 : Math.random() * h,
+      vy: 16 + near * 30 + Math.random() * 8,         // px per second — still slow motion
+      sway: 4 + Math.random() * 10, freq: 0.4 + Math.random() * 0.6, phase: Math.random() * 6.28,
+      spin: pic.size >= 12 ? (Math.random() - 0.5) * 0.8 : 0, angle: Math.random() * 6.28,
+      alpha: 0.55 + near * 0.35 + Math.random() * 0.1,
     };
   };
   const resize = () => {
@@ -90,15 +91,22 @@ export function startSnow(cfg) {
   addEventListener('resize', resize, { passive: true });
   resize();
 
+  // A breeze blowing left → right that slowly rises into gusts and dies down again.
+  const wind = (t) => 22 + 18 * Math.sin(t * 0.16) + 10 * Math.sin(t * 0.43 + 1.3) + 5 * Math.sin(t * 1.1 + 0.4);
+
   let last = performance.now(), t = 0;
   const frame = (now) => {
     const dt = Math.min(0.05, (now - last) / 1000); // a hidden tab pauses; don't jump on return
     last = now; t += dt;
+    const gust = wind(t);
     ctx.clearRect(0, 0, w, h);
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i];
       f.y += f.vy * dt;
-      f.angle += f.spin * dt;
+      f.x += gust * (0.45 + f.near * 0.75) * dt;
+      f.angle += (f.spin + gust * 0.004) * dt;
+      if (f.x > w + 30) f.x -= w + 60;          // blown off the right edge → comes back on the left
+      else if (f.x < -30) f.x += w + 60;
       const x = f.x + Math.sin(t * f.freq + f.phase) * f.sway;
       if (f.y > h + f.pic.size) { flakes[i] = make(true); continue; }
       const s = f.pic.size;
