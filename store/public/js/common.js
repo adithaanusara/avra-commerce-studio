@@ -246,7 +246,13 @@ function cardColor(sw) {
   cardState(media);   // shows the first photo of the new colour; the rest load for the hover cycle
 }
 document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') { const sw = e.target.closest?.('.card-sw'); if (sw) cardColor(sw); } });
-document.addEventListener('focusin', (e) => { const sw = e.target.closest?.('.card-sw'); if (sw) cardColor(sw); });
+document.addEventListener('focusin', (e) => { const sw = e.target.closest?.('.card-sw'); if (sw?.matches(':focus-visible')) cardColor(sw); });
+// A tap (phones) on another colour shows it right here on the card; tapping the chosen colour opens the product.
+document.addEventListener('click', (e) => {
+  const sw = e.target.closest?.('.card-sw');
+  if (!sw || sw.classList.contains('on') || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); cardColor(sw);
+});
 
 export function skeletonCards(n = 8) {
   return Array.from({ length: n }, () => `<div class="card"><div class="card-media skeleton"></div><div class="card-body"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>`).join('');
