@@ -9,7 +9,8 @@ import path from 'node:path';
 import { db, getSettings, saveSettings } from '../lib/db.js';
 import '../lib/products.js'; // runs the product-table migrations (3D columns)
 import { ROOT } from '../lib/config.js';
-import { saveProductImage, saveBannerImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
+import { saveProductImage, saveBannerImage, saveFabricImage, saveGiftImage, deleteImageFiles } from '../lib/images.js';
+import '../lib/giftpacks.js'; // creates the gift_packs table
 import { slugify, json, randomToken } from '../lib/util.js';
 
 const IMG = path.join(ROOT, 'seed-data', 'images');
@@ -157,6 +158,23 @@ if (!s.hero?.length) {
       if (fs.existsSync(file)) list.push({ id: randomToken(6), name, ...(await saveFabricImage(fs.readFileSync(file))) });
     }
     if (list.length) db.prepare('UPDATE products SET fabrics = ? WHERE id = ?').run(JSON.stringify(list), row.id);
+  }
+}
+
+// A sample gift pack (seed-data/giftpacks) so the Gift Packs page isn't empty on the preview.
+// Only added when the shop has no gift packs yet — Admin → Gift packs can change or delete it.
+if (!db.prepare('SELECT 1 FROM gift_packs LIMIT 1').get()) {
+  const dir = path.join(ROOT, 'seed-data', 'giftpacks');
+  const id = (sku) => db.prepare('SELECT id FROM products WHERE sku = ?').get(sku)?.id;
+  const ids = ['TT-003', 'TT-002'].map(id).filter(Boolean);
+  const cover = path.join(dir, 'birthday-pack-cover.webp'), card = path.join(dir, 'birthday-card.webp');
+  if (ids.length === 2 && fs.existsSync(cover) && fs.existsSync(card)) {
+    const c = await saveGiftImage(fs.readFileSync(cover));
+    const k = await saveGiftImage(fs.readFileSync(card));
+    const items = [...ids.map((productId) => ({ type: 'product', productId })), { type: 'extra', name: 'Birthday card', image: { src: k.src, thumb: k.thumb } }];
+    db.prepare('INSERT INTO gift_packs (slug, name, description, price, compare_price, cover, items, active, sort) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0)').run(
+      'birthday-surprise-pack', 'Birthday Surprise Pack', 'Two of our favourite dresses with a birthday card — wrapped together, ready to give.',
+      950000, 1140000, JSON.stringify(c), JSON.stringify(items));
   }
 }
 
