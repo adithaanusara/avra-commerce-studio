@@ -21,13 +21,13 @@ async function until(fn, timeout = 15000, step = 200) {
 
 // Body measurements as the studio names them (cm), with the ranges it accepts.
 const FIELDS = [
-  { id: 'height', label: 'Height', hint: 'Without shoes', min: 120, max: 230 },
-  { id: 'chest', label: 'Bust', hint: 'Around the fullest part', min: 60, max: 155 },
-  { id: 'waist', label: 'Waist', hint: 'Around the narrowest part', min: 45, max: 150 },
-  { id: 'hips', label: 'Hips', hint: 'Around the widest part', min: 65, max: 160 },
-  { id: 'shoulders', label: 'Shoulder width', hint: 'Shoulder tip to shoulder tip · optional', min: 28, max: 60, optional: true },
-  { id: 'arm', label: 'Arm length', hint: 'Shoulder tip to wrist, arm straight · optional', min: 35, max: 90, optional: true },
-  { id: 'inseam', label: 'Inseam', hint: 'Top of inner thigh to ankle · optional', min: 45, max: 115, optional: true },
+  { id: 'height', label: 'Height', hint: 'Without shoes', min: 120, max: 230, start: 160 },
+  { id: 'chest', label: 'Bust', hint: 'Around the fullest part', min: 60, max: 155, start: 88 },
+  { id: 'waist', label: 'Waist', hint: 'Around the narrowest part', min: 45, max: 150, start: 72 },
+  { id: 'hips', label: 'Hips', hint: 'Around the widest part', min: 65, max: 160, start: 96 },
+  { id: 'shoulders', label: 'Shoulder width', hint: 'Shoulder tip to shoulder tip · optional', min: 28, max: 60, start: 38, optional: true },
+  { id: 'arm', label: 'Arm length', hint: 'Shoulder tip to wrist, arm straight · optional', min: 35, max: 90, start: 56, optional: true },
+  { id: 'inseam', label: 'Inseam', hint: 'Top of inner thigh to ankle · optional', min: 45, max: 115, start: 74, optional: true },
 ];
 const ALL_IDS = ['height', 'shoulders', 'chest', 'waist', 'hips', 'arm', 'inseam'];
 
@@ -489,7 +489,7 @@ function buildFlow() {
     <div class="tt-card">
       <div class="tt-fields">${FIELDS.map((f) => `
         <label class="tt-field"><span><b>${f.label}</b><small>${f.hint}</small></span>
-          <span class="tt-in"><input type="number" data-m="${f.id}" inputmode="decimal" min="${f.min}" max="${f.max}" step="0.5" ${f.optional ? '' : 'required'}><i>cm</i></span></label>`).join('')}
+          <span class="tt-in">${stepBtn(f, -1)}<input type="number" data-m="${f.id}" inputmode="decimal" min="${f.min}" max="${f.max}" step="0.5" ${f.optional ? '' : 'required'}><i>cm</i>${stepBtn(f, 1)}</span></label>`).join('')}
       </div>
       <button type="button" class="tt-primary" id="tt-create-manual">Create my avatar</button>
       <p class="tt-msg" id="tt-manual-msg" role="status"></p>
@@ -513,7 +513,7 @@ function buildFlow() {
     <p class="tt-small" id="tt-side-msg">Change any number — your avatar and the dress update.</p>
     <div class="tt-fields tt-compact">${FIELDS.map((f) => `
       <label class="tt-field"><span><b>${f.label}</b></span>
-        <span class="tt-in"><input type="number" data-s="${f.id}" inputmode="decimal" min="${f.min}" max="${f.max}" step="0.5"><i>cm</i></span></label>`).join('')}
+        <span class="tt-in">${stepBtn(f, -1)}<input type="number" data-s="${f.id}" inputmode="decimal" min="${f.min}" max="${f.max}" step="0.5"><i>cm</i>${stepBtn(f, 1)}</span></label>`).join('')}
     </div>
     ${product ? '<button type="button" class="tt-primary" id="tt-use">Use my measurements</button><p class="tt-small tt-center">You’ll go back to the product to order.</p>' : ''}
     <p class="tt-msg" id="tt-use-msg" role="status"></p>
@@ -585,6 +585,7 @@ function wirePhotos(flow) {
 }
 
 function wireManual(flow) {
+  wireSteppers($('[data-stage="manual"]', flow));
   $('#tt-create-manual').addEventListener('click', async () => {
     const m = $('#tt-manual-msg');
     const v = {};
@@ -613,6 +614,24 @@ function wireManual(flow) {
   });
 }
 
+// − / + next to each size box: 1 cm a press. An empty box starts from a typical value (from the height when known).
+const stepBtn = (f, d) => `<button type="button" class="tt-step" data-d="${d}" aria-label="${d < 0 ? 'Less' : 'More'} ${f.label.toLowerCase()}">${d < 0 ? '−' : '+'}</button>`;
+function wireSteppers(box) {
+  box.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tt-step');
+    if (!btn) return;
+    const el = btn.parentElement.querySelector('input');
+    const f = FIELDS.find((x) => x.id === (el.dataset.s || el.dataset.m));
+    const h = +(box.querySelector('[data-s="height"], [data-m="height"]')?.value || readBody().height);
+    let n = parseFloat(el.value);
+    if (!Number.isFinite(n)) n = f.id !== 'height' && h >= 120 && RATIO[f.id] ? Math.round(h * RATIO[f.id]) : f.start;
+    else n += +btn.dataset.d;
+    el.value = String(Math.min(f.max, Math.max(f.min, n)));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
 function syncSide() {
   const b = readBody(), need = new Set(missing());
   for (const f of FIELDS) {
@@ -625,6 +644,7 @@ function syncSide() {
 }
 
 function wireSide(side) {
+  wireSteppers(side);
   for (const el of $$('[data-s]', side)) {
     el.addEventListener('change', () => {
       const f = FIELDS.find((x) => x.id === el.dataset.s), n = +el.value;

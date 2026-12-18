@@ -141,3 +141,14 @@ html:has(body.tt-bridged) { background: #fff; }
 .tt-field.guess b::after { content: ' · estimate, please check'; color: #8a6a00; font-weight: 500; font-size: 12px; }
 .tt-small.warn { color: #8a6a00; }
 .tt-bridged .tt-flow label:has(input:focus-visible), .tt-bridged .tt-side label:has(input:focus-visible) { outline: none; }
+
+/* − / + buttons beside each size (phones have no number spinners) */
+.tt-in { width: 156px; padding: 0 4px; gap: 2px; }
+.tt-in input { text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.tt-in input::-webkit-outer-spin-button, .tt-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.tt-in i { flex: none; font-size: 12px; }
+.tt-step { flex: none; align-self: center; margin: 0; min-height: 0; box-shadow: none; display: grid; place-items: center; padding: 0 0 2px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: var(--tt-soft); color: var(--tt-ink); font-size: 20px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.tt-step:hover { background: #ececea; }
+.tt-step:active { background: var(--tt-ink); color: #fff; }
+.tt-field.guess .tt-step { background: #fff3c4; }
+@media (max-width: 380px) { .tt-in { width: 146px; } .tt-step { width: 30px; } }
