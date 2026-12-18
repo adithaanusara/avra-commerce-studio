@@ -281,21 +281,18 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 /* 2:3 main photo, sized so the whole photo fits on screen next to the sticky header. */
 .main-image { width: clamp(300px, min(calc((100svh - 215px) * 2 / 3), 40vw), 620px); aspect-ratio: 2/3; background: #fff; overflow: hidden; border-radius: var(--radius); position: relative; }
 .main-image.skeleton { width: clamp(300px, min(calc((100svh - 215px) * 2 / 3), 40vw), 620px); }
-/* Desktop: every photo stacked down the left column (scroll to see them all); info sticks on the right. */
+/* Desktop: a column of thumbnails beside one large photo (the chosen colour's photos only); both columns stay pinned. */
 @media (min-width: 901px) {
-  .pdp { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .gallery, .gallery.single { display: block; position: static; }
-  .gallery .thumbs { display: none; }
-  .main-image, .main-image.skeleton { width: 100%; aspect-ratio: auto; overflow: visible; background: none; }
-  .main-image.skeleton { aspect-ratio: 2/3; background: #fff; }
-  /* Two photos side by side, the rest follow in pairs as you scroll */
-  .pdp { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-  .main-image .slides { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; height: auto; overflow: visible; scroll-snap-type: none; }
-  .main-image .slide { flex: none; width: auto; height: auto; aspect-ratio: 2/3; background: #fff; }
-  .main-image .slide:only-child { grid-column: 1 / -1; width: 62%; justify-self: center; }
-  .main-image .g-nav, .main-image .g-count, .main-image .g-full { display: none; }
-  /* Photos and info scroll separately: scrolling over the photos moves the page while the info stays
-     pinned; scrolling over the info scrolls the info, and once it reaches its end the page carries on. */
+  .pdp { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; }
+  .gallery { grid-template-columns: clamp(72px, 7.5vw, 116px) minmax(0, 1fr); justify-content: stretch; gap: 16px; position: sticky; top: var(--info-top, 120px); }
+  .gallery.single { grid-template-columns: minmax(0, 1fr); }
+  .gallery .thumbs { gap: 12px; max-height: calc(100vh - var(--info-top, 120px) - 20px); overflow-y: auto; scrollbar-width: none; }
+  .gallery .thumbs::-webkit-scrollbar { display: none; }
+  .thumbs button { flex: none; opacity: .7; border: 1.5px solid transparent; }
+  .thumbs button.active { border-color: var(--ink); }
+  .main-image, .main-image.skeleton { width: 100%; height: min(calc(100vh - var(--info-top, 120px) - 20px), 1150px); aspect-ratio: auto; background: #fafafa; }
+  .main-image .slide img { object-position: 50% 22%; }
+  /* Photos and info scroll separately: scrolling over the info scrolls the info, and once it reaches its end the page carries on. */
   .pdp-info { position: sticky; top: var(--info-top, 120px); max-height: calc(100vh - var(--info-top, 120px) - 16px); overflow-y: auto; overscroll-behavior-y: auto; scrollbar-width: thin; scrollbar-color: #d4d4d4 transparent; padding-right: 6px; }
   .pdp-info h1 { font-size: clamp(26px, 2.3vw, 34px); }
 }

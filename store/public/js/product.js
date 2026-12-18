@@ -192,7 +192,7 @@ $('#info').innerHTML = `
 /* ---------- Info column (desktop): pinned just under the header; see .pdp-info in store.css ---------- */
 const pinInfo = () => {
   const header = Math.ceil(document.querySelector('header.site-header')?.getBoundingClientRect().height || 0);
-  $('#info').style.setProperty('--info-top', `${header + 20}px`);
+  ($('.pdp') || $('#info')).style.setProperty('--info-top', `${header + 20}px`);
 };
 addEventListener('resize', pinInfo, { passive: true });
 pinInfo();
