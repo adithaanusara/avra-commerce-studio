@@ -30,12 +30,26 @@ async function fetchModel(name, onPct) {
   return buf;
 }
 
+const modelBytes = {}, usedEp = {};
+/** Run a model. Some graphs load on WebGPU but then fail at run time (e.g. MaxPool with ceil);
+    in that case switch that model to the plain WASM engine once and run again. */
+async function runModel(name, feeds) {
+  const s = await sessions[name];
+  try { return await s.run(feeds); } catch (e) {
+    if (usedEp[name] !== 'webgpu') throw e;
+    const w = await ort.InferenceSession.create(modelBytes[name], { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+    usedEp[name] = 'wasm'; sessions[name] = Promise.resolve(w);
+    return w.run(feeds);
+  }
+}
+
 async function session(name, id, label, from, to) {
   if (!sessions[name]) {
     sessions[name] = (async () => {
       const bytes = await fetchModel(name, (f) => say(id, label, from + (to - from) * f));
-      for (const ep of [['webgpu'], ['wasm']]) {
-        try { return await ort.InferenceSession.create(bytes, { executionProviders: ep, graphOptimizationLevel: 'all' }); } catch { /* try next */ }
+      modelBytes[name] = bytes;
+      for (const ep of ['webgpu', 'wasm']) {
+        try { const s = await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'all' }); usedEp[name] = ep; return s; } catch { /* try next */ }
       }
       throw new Error('This browser cannot run the cut-out model. Use a recent Chrome or Edge.');
     })().catch((e) => { delete sessions[name]; throw e; });
@@ -162,7 +176,7 @@ async function cut(id, bitmap, part = 'all') {
   const person = await session('silueta.onnx', id, 'Downloading AI model (first time only)', 0.55, 0.7);
 
   say(id, 'Finding the clothes', 0.72);
-  const C = 768, co = (await cloth.run({ [cloth.inputNames[0]]: tensorFrom(base, C) }))[cloth.outputNames[0]];
+  const C = 768, co = (await runModel('u2net_cloth_seg.onnx', { [cloth.inputNames[0]]: tensorFrom(base, C) }))[cloth.outputNames[0]];
   const cls = co.data, n = C * C, cm = new Uint8Array(n), lab = new Uint8Array(n);
   for (let i = 0; i < n; i++) {
     let best = 0, bv = cls[i];
@@ -187,7 +201,7 @@ async function cut(id, bitmap, part = 'all') {
   }
 
   say(id, 'Tracing soft edges', 0.82);
-  const P = 320, po = (await person.run({ [person.inputNames[0]]: tensorFrom(base, P) }))[person.outputNames[0]];
+  const P = 320, po = (await runModel('silueta.onnx', { [person.inputNames[0]]: tensorFrom(base, P) }))[person.outputNames[0]];
   const pd = po.data; let lo = Infinity, hi = -Infinity;
   for (let i = 0; i < P * P; i++) { lo = Math.min(lo, pd[i]); hi = Math.max(hi, pd[i]); }
   const pm = new Uint8Array(P * P);

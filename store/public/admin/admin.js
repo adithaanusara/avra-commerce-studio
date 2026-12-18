@@ -45,6 +45,7 @@ function start(username) {
   $('#login-view').hidden = true; $('#app').hidden = false;
   $('#who').textContent = username; const av = $('.avatar'); if (av) av.textContent = String(username || '?').charAt(0);
   route();
+  setTimeout(sweepRailCuts, 2500);
 }
 
 /* ---------------- Router ---------------- */
@@ -279,8 +280,11 @@ async function products(page = 1, q = '', category = '') {
   for (const input of $$('[data-f]')) input.addEventListener('change', async () => {
     const id = input.closest('tr').dataset.id, f = input.dataset.f;
     const value = f === 'active' ? input.checked : input.value;
-    try { await api(`/products/${id}`, { method: 'PATCH', body: { [f]: value } }); toast('Saved'); }
-    catch (e) { toast(e.message, true); }
+    try {
+      const prod = await api(`/products/${id}`, { method: 'PATCH', body: { [f]: value } }); toast('Saved');
+      // A lower price can put it on sale: make its clothes-only picture for the homepage hanger right away.
+      if (f === 'price') ensureRailCut(prod, () => {}).then((r) => { if (r?.railCut && !prod.railCut) toast('Sale hanger picture ready'); });
+    } catch (e) { toast(e.message, true); }
   });
 }
 
@@ -303,8 +307,10 @@ async function makeTryOnCuts(prod, say, force = false) {
 
 // Sale items hang on the homepage rail as clothes only. The 3D cut-out already serves; if a sale item has
 // none (e.g. type "Other"), cut the clothes out of its first photo now, so nothing has to be done by hand.
+const cutting = new Set();
 async function ensureRailCut(prod, say) {
-  if (!prod?.comparePrice || prod.railCut || prod.tryOnCut || !prod.images?.[0]?.src) return prod;
+  if (!prod?.comparePrice || prod.railCut || prod.tryOnCut || !prod.images?.[0]?.src || cutting.has(prod.id)) return prod;
+  cutting.add(prod.id);
   try {
     const { autoCutout } = await import('/admin/cutout.js');
     const blob = await autoCutout(prod.images[0].src, ({ stage, pct }) => say(`Sale rail cut-out: ${stage} · ${Math.round(pct * 100)}%`));
@@ -313,6 +319,22 @@ async function ensureRailCut(prod, say) {
     saleCache = null;
     return { ...prod, railCut: true };
   } catch (e) { toast(`Sale rail cut-out: ${e.message}`, true); return prod; }
+  finally { cutting.delete(prod.id); }
+}
+
+// When the admin opens, any sale item still without a clothes-only picture (added some other way, or an
+// earlier cut-out was interrupted) gets one in the background, so every sale item hangs on the rail by itself.
+let swept = false;
+async function sweepRailCuts() {
+  if (swept) return; swept = true;
+  try {
+    const need = (await api('/products?sale=1')).products.filter((p) => p.active && p.comparePrice && !p.railCut && !p.tryOnCut && p.images?.[0]?.src);
+    if (!need.length) return;
+    toast(`Making sale hanger pictures for ${need.length} item${need.length > 1 ? 's' : ''}…`);
+    let made = 0;
+    for (const p of need) if ((await ensureRailCut(p, () => {}))?.railCut) made++;
+    if (made) toast(`Sale hanger pictures ready (${made})`);
+  } catch { swept = false; }
 }
 
 async function productForm(idArg) {
@@ -957,7 +979,7 @@ async function settings() {
         <div class="tools"><button type="button" class="btn" id="banner-save">${s.banner?.src ? 'Update banner' : 'Add banner'}</button>${s.banner?.src ? '<button type="button" class="btn danger" id="banner-del">Remove banner</button>' : ''}</div>
       </div>
       <div class="card stack" id="looks-card"><h2>Sale lookbook (Shop the look)</h2>
-        <p class="hint">Shown on the homepage as <b>Shop the look</b>. Only <b>sale items</b> can be added (products whose “Compare at” price is higher than the price); items that go off sale or sell out are hidden automatically. For the look stage upload a <b>model cut-out</b> (background removed) and a <b>garment cut-out</b> for each item; see <code>tools/make-cutouts.py</code>, or use a background remover such as remove.bg / Canva. ${(s.looks || []).length ? '' : '<br><b>No looks yet</b> — until you add one, the homepage groups your newest sale items three to a look.'}</p>
+        <p class="hint">Shown on the homepage as <b>Shop the look</b>. Only <b>sale items</b> can be added (products whose “Compare at” price is higher than the price); items that go off sale or sell out are hidden automatically. For the look stage upload a <b>model cut-out</b> (background removed). The <b>clothes-only picture on the hanger is made automatically</b> from each sale item's first photo when it goes on sale (it takes about half a minute in this browser); you can still replace it with your own. ${(s.looks || []).length ? '' : '<br><b>No looks yet</b> — until you add one, the homepage groups your newest sale items three to a look.'}</p>
         <div id="looks-list" class="looks-list"></div>
         <div class="tools"><button type="button" class="btn" id="look-add">+ Add look</button></div>
         <div id="look-editor" class="look-editor" hidden></div>
