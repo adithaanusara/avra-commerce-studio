@@ -458,3 +458,5 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 .fab-add label:first-child { flex: 1; min-width: 180px; }
 .fab-order { display: flex; gap: 12px; align-items: center; }
 .fab-order img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; display: block; }
+
+.snow-amt { white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; margin-right: 14px; font-size: 14px; }

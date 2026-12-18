@@ -471,6 +471,8 @@ async function renderLayout() {
   }
   wireDrawers();
   renderCartCount();
+  // Seasonal snow (Admin → Settings → Snow): the script only loads on snow days.
+  if (cfg.snow?.on) import('./snow.js').then((m) => m.startSnow(cfg.snow)).catch(() => {});
   return cfg;
 }
 

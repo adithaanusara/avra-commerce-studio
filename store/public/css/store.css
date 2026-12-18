@@ -1231,3 +1231,6 @@ small.pack-in { display: block; }
 /* Fabric "See closer" button and square fabric tiles in the viewer */
 .fab-zoom { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .lb-grid-sq button { aspect-ratio: 1 / 1; }
+
+/* Seasonal snow (public/js/snow.js): above the page, under drawers and pop-ups, never takes clicks */
+.snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 58; pointer-events: none; }

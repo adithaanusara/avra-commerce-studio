@@ -900,6 +900,17 @@ async function settings() {
           <button type="button" class="btn small outline" id="sale-end-clear">Clear</button></div>
         <p class="hint" id="sale-end-left"></p>
       </div>
+      <div class="card stack" id="snow-card"><h2>Snow</h2>
+        <p class="hint">Soft snow and ice flakes falling slowly over the shop between these days (Sri Lanka time). They never cover buttons or get in the way of clicks, and are turned off for shoppers who switch off animations on their phone.</p>
+        <label class="check"><input type="checkbox" id="snow-on" ${s.snow?.on ? 'checked' : ''}> Show snow on the site</label>
+        <div class="grid2"><label>First day<input type="date" id="snow-from" value="${esc(s.snow?.from || '')}"></label>
+          <label>Last day<input type="date" id="snow-to" value="${esc(s.snow?.to || '')}"></label></div>
+        <label class="check"><input type="checkbox" id="snow-yearly" ${s.snow?.yearly ? 'checked' : ''}> Every year on these days</label>
+        <div class="ann-colors" role="radiogroup" aria-label="How much snow"><span>How much</span>
+          ${[['light', 'A little'], ['medium', 'More']].map(([v, n]) => `<label class="snow-amt"><input type="radio" name="snow-amount" value="${v}" ${(s.snow?.amount || 'light') === v ? 'checked' : ''}> ${n}</label>`).join('')}
+        </div>
+        <p class="hint" id="snow-state"></p>
+      </div>
       <div class="card stack"><h2>Announcement bar</h2>
         <p class="hint">The strip that scrolls across the top of every page. Pick its colour, then add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
         <div class="ann-colors" role="radiogroup" aria-label="Bar colour"><span>Colour</span>
@@ -1018,10 +1029,25 @@ async function settings() {
   $('#sale-end').addEventListener('input', saleLeft);
   $('#sale-end-clear').addEventListener('click', () => { $('#sale-end').value = ''; saleLeft(); });
   saleLeft();
+  const snowVal = () => ({ on: $('#snow-on').checked, from: $('#snow-from').value, to: $('#snow-to').value, yearly: $('#snow-yearly').checked,
+    amount: $('#snow-card').querySelector('input[name=snow-amount]:checked')?.value || 'light' });
+  const snowState = () => {
+    const v = snowVal(), out = $('#snow-state');
+    if (!v.on) { out.textContent = 'Snow is off.'; return; }
+    if (!v.from || !v.to) { out.textContent = 'Choose the first and last day.'; return; }
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
+    const md = (d) => d.slice(5), [a, b, t] = v.yearly ? [md(v.from), md(v.to), md(today)] : [v.from, v.to, today];
+    const now = a <= b ? a <= t && t <= b : t >= a || t <= b;
+    out.textContent = `${now ? 'Snowing on the site today.' : 'Not snowing today.'} Press Save settings to apply.`;
+  };
+  $('#snow-card').addEventListener('input', snowState);
+  snowState();
   $('#sform').addEventListener('submit', async (e) => {
     e.preventDefault();
     annSync();
     const body = Object.fromEntries(new FormData(e.target));
+    delete body['snow-amount'];
+    body.snow = snowVal();
     try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
   });
   $('#banner-save').addEventListener('click', async (e) => {
