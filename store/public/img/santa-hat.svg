@@ -1,35 +1,68 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 96">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 190">
+  <!-- Plush Santa hat drawn for the TUUTOO logo: velvet cap that flops to the right, pompom hanging down. -->
   <defs>
-    <radialGradient id="red" cx="62%" cy="45%" r="70%">
-      <stop offset="0" stop-color="#e8362f"/>
-      <stop offset=".55" stop-color="#c41d22"/>
-      <stop offset="1" stop-color="#7d0d12"/>
+    <!-- velvet red: deep shade at the edges, soft sheen in the middle -->
+    <radialGradient id="velvet" cx="45%" cy="38%" r="75%">
+      <stop offset="0" stop-color="#e2343a"/>
+      <stop offset=".45" stop-color="#b8161f"/>
+      <stop offset=".8" stop-color="#860b13"/>
+      <stop offset="1" stop-color="#5c060c"/>
     </radialGradient>
-    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#9d1218"/>
-      <stop offset="1" stop-color="#d9292a"/>
+    <linearGradient id="tail" x1="0" y1="0" x2="1" y2=".6">
+      <stop offset="0" stop-color="#a8121b"/>
+      <stop offset=".55" stop-color="#cf2229"/>
+      <stop offset="1" stop-color="#7a0910"/>
     </linearGradient>
-    <radialGradient id="fur" cx="40%" cy="30%" r="80%">
+    <radialGradient id="fur" cx="42%" cy="30%" r="80%">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset=".7" stop-color="#f4f2ef"/>
-      <stop offset="1" stop-color="#d9d5d0"/>
+      <stop offset=".6" stop-color="#f7f5f1"/>
+      <stop offset="1" stop-color="#d8d2ca"/>
     </radialGradient>
-    <filter id="soft" x="-20%" y="-20%" width="140%" height="160%">
-      <feDropShadow dx="0" dy="2.2" stdDeviation="2" flood-color="#000" flood-opacity=".28"/>
+    <!-- fluffy fur edges + fine fur grain -->
+    <filter id="fluff" x="-15%" y="-25%" width="130%" height="150%">
+      <feTurbulence type="fractalNoise" baseFrequency=".42" numOctaves="3" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="12" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="3" result="g"/>
+      <feColorMatrix in="g" type="matrix" values="0 0 0 0 .78  0 0 0 0 .75  0 0 0 0 .72  0 0 0 -1.2 .75" result="grain"/>
+      <feComposite in="grain" in2="d" operator="in" result="grainIn"/>
+      <feBlend in="d" in2="grainIn" mode="multiply"/>
     </filter>
+    <!-- velvet nap: very fine noise so the red is not flat plastic -->
+    <filter id="nap" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="2.2" numOctaves="1" seed="11" result="v"/>
+      <feColorMatrix in="v" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -.9 .55" result="dark"/>
+      <feComposite in="dark" in2="SourceGraphic" operator="in" result="dk"/>
+      <feBlend in="SourceGraphic" in2="dk" mode="multiply"/>
+    </filter>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#000" flood-opacity=".3"/>
+    </filter>
+    <filter id="blur3"><feGaussianBlur stdDeviation="3"/></filter>
   </defs>
-  <g filter="url(#soft)">
-    <!-- cap body: rises from the brim, peaks, then flops over to the left -->
-    <path d="M36 72 C38 50 48 28 66 16 C76 10 88 12 92 22 C98 36 102 54 106 72 Z" fill="url(#red)"/>
-    <path d="M66 16 C56 18 42 24 32 34 C29 37 30 42 34 42 C44 34 56 28 70 26 C76 24 78 18 66 16 Z" fill="url(#fold)"/>
-    <path d="M70 22 C82 22 90 34 94 50" fill="none" stroke="#ff6b5e" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
-    <!-- fluffy fur brim -->
-    <g fill="url(#fur)"><circle cx="36" cy="72.8" r="11.2"/><circle cx="45" cy="76.2" r="10.6"/><circle cx="54" cy="72.8" r="11.2"/><circle cx="63" cy="76.2" r="10.6"/><circle cx="72" cy="72.8" r="11.2"/><circle cx="81" cy="76.2" r="10.6"/><circle cx="90" cy="72.8" r="11.2"/><circle cx="99" cy="76.2" r="10.6"/><rect x="34" y="66" width="76" height="16" rx="6"/></g>
-    <g fill="#fff"><circle cx="33" cy="65.5" r="3.4"/><circle cx="40" cy="66.5" r="3.4"/><circle cx="47" cy="65.5" r="3.4"/><circle cx="54" cy="66.5" r="3.4"/><circle cx="61" cy="65.5" r="3.4"/><circle cx="68" cy="66.5" r="3.4"/><circle cx="75" cy="65.5" r="3.4"/><circle cx="82" cy="66.5" r="3.4"/><circle cx="89" cy="65.5" r="3.4"/><circle cx="96" cy="66.5" r="3.4"/><circle cx="103" cy="65.5" r="3.4"/><circle cx="110" cy="66.5" r="3.4"/></g>
-    <g fill="#d6d1cb" opacity=".6"><circle cx="38" cy="82.5" r="2.6"/><circle cx="46" cy="81.5" r="2.6"/><circle cx="54" cy="82.5" r="2.6"/><circle cx="62" cy="81.5" r="2.6"/><circle cx="70" cy="82.5" r="2.6"/><circle cx="78" cy="81.5" r="2.6"/><circle cx="86" cy="82.5" r="2.6"/><circle cx="94" cy="81.5" r="2.6"/><circle cx="102" cy="82.5" r="2.6"/></g>
-    <!-- pompom -->
-    <g fill="url(#fur)"><circle cx="29" cy="42" r="11"/><circle cx="21" cy="40" r="5"/><circle cx="37" cy="40" r="5"/><circle cx="29" cy="33" r="5"/><circle cx="29" cy="51" r="5"/><circle cx="23" cy="48" r="4.5"/><circle cx="35" cy="48" r="4.5"/><circle cx="23" cy="35" r="4.5"/><circle cx="35" cy="35" r="4.5"/></g>
-    <g fill="#fff" opacity=".9"><circle cx="25" cy="37" r="3"/><circle cx="32" cy="36" r="2.6"/><circle cx="23" cy="44" r="2.4"/></g>
-    <g fill="#cfcac4" opacity=".55"><circle cx="34" cy="48" r="2.2"/><circle cx="27" cy="50" r="1.8"/></g>
+
+  <g filter="url(#shadow)">
+    <!-- cap body: rises from the brim, peaks over to the right and droops down -->
+    <g filter="url(#nap)">
+      <path d="M30 108 C34 70 58 34 102 22 C136 13 166 26 182 52 C190 66 194 86 194 104 L178 112 Z" fill="url(#velvet)"/>
+      <!-- drooping tail to the pompom -->
+      <path d="M150 50 C172 58 190 80 194 104 C197 120 196 134 190 146 L176 142 C180 128 180 114 176 100 C170 82 160 70 146 64 Z" fill="url(#tail)"/>
+    </g>
+    <!-- folds and sheen -->
+    <path d="M60 92 C70 62 92 42 120 34" fill="none" stroke="#ff7a7a" stroke-opacity=".28" stroke-width="7" stroke-linecap="round" filter="url(#blur3)"/>
+    <path d="M140 104 C146 88 150 74 152 64" fill="none" stroke="#4a0308" stroke-opacity=".45" stroke-width="5" stroke-linecap="round" filter="url(#blur3)"/>
+    <path d="M100 30 C122 40 140 50 150 62" fill="none" stroke="#5a050b" stroke-opacity=".35" stroke-width="5" stroke-linecap="round" filter="url(#blur3)"/>
+    <path d="M180 70 C186 86 188 104 186 124" fill="none" stroke="#ff6a6a" stroke-opacity=".22" stroke-width="4" stroke-linecap="round" filter="url(#blur3)"/>
+
+    <!-- fluffy fur brim, slightly curved -->
+    <g filter="url(#fluff)">
+      <path d="M18 104 C40 92 96 88 132 94 C150 97 164 100 176 106 C184 110 184 130 174 134 C160 128 140 122 118 120 C84 117 46 122 26 132 C14 138 8 112 18 104 Z" fill="url(#fur)"/>
+    </g>
+    <path d="M30 104 C60 96 110 94 160 104" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="5" stroke-linecap="round" filter="url(#blur3)"/>
+
+    <!-- pompom hanging at the tip -->
+    <g filter="url(#fluff)">
+      <circle cx="186" cy="152" r="23" fill="url(#fur)"/>
+    </g>
+    <circle cx="180" cy="145" r="8" fill="#fff" opacity=".7" filter="url(#blur3)"/>
   </g>
 </svg>
