@@ -96,7 +96,22 @@ function renderGallery() {
     if ($('#g-count')) $('#g-count').textContent = `${i + 1} / ${n}`;
   }, signal);
   gallery.go(0, false);
-  $$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => gallery.go(i)));
+  // Desktop shows the photos stacked: a thumbnail scrolls the page to its photo, and the thumbnail of the
+  // photo in view is marked as you scroll. Phones keep the swipe slider.
+  const stacked = matchMedia('(min-width: 901px)');
+  const markThumb = (i) => $$('#thumbs button').forEach((b, j) => { b.classList.toggle('active', i === j); b.setAttribute('aria-current', String(i === j)); if (i === j && stacked.matches) b.scrollIntoView({ block: 'nearest' }); });
+  $$('#thumbs button').forEach((b, i) => b.addEventListener('click', () => {
+    if (stacked.matches) { slides.children[i]?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); markThumb(i); }
+    else gallery.go(i);
+  }));
+  if (n > 1 && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => {
+      if (!stacked.matches) return;
+      for (const e of es) if (e.isIntersecting) markThumb([...slides.children].indexOf(e.target));
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    [...slides.children].forEach((el) => io.observe(el));
+    signal.addEventListener('abort', () => io.disconnect());
+  }
   $$('.g-nav', main).forEach((b) => b.addEventListener('click', () => gallery.step(+b.dataset.step)));
   // A click opens the full-screen viewer (no hover zoom — the photo stays as it is).
   slides.addEventListener('click', (e) => openViewer([...slides.children].indexOf(e.target.closest('.slide'))));

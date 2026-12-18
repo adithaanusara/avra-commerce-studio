@@ -281,18 +281,23 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 /* 2:3 main photo, sized so the whole photo fits on screen next to the sticky header. */
 .main-image { width: clamp(300px, min(calc((100svh - 215px) * 2 / 3), 40vw), 620px); aspect-ratio: 2/3; background: #fff; overflow: hidden; border-radius: var(--radius); position: relative; }
 .main-image.skeleton { width: clamp(300px, min(calc((100svh - 215px) * 2 / 3), 40vw), 620px); }
-/* Desktop: a column of thumbnails beside one large photo (the chosen colour's photos only); both columns stay pinned. */
+/* Desktop: every photo of the chosen colour large, one under another, with a pinned thumbnail column beside them.
+   Scrolling over the photos moves the page (photos go up); scrolling over the info scrolls only the info,
+   and once either reaches its end the page carries on to the sections below. */
 @media (min-width: 901px) {
   .pdp { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); align-items: start; }
-  .gallery { grid-template-columns: clamp(72px, 7.5vw, 116px) minmax(0, 1fr); justify-content: stretch; gap: 16px; position: sticky; top: var(--info-top, 120px); }
+  .gallery { grid-template-columns: clamp(72px, 7.5vw, 116px) minmax(0, 1fr); justify-content: stretch; align-items: start; gap: 16px; position: static; }
   .gallery.single { grid-template-columns: minmax(0, 1fr); }
-  .gallery .thumbs { gap: 12px; max-height: calc(100vh - var(--info-top, 120px) - 20px); overflow-y: auto; scrollbar-width: none; }
+  .gallery .thumbs { position: sticky; top: var(--info-top, 120px); gap: 12px; max-height: calc(100vh - var(--info-top, 120px) - 20px); overflow-y: auto; scrollbar-width: none; }
   .gallery .thumbs::-webkit-scrollbar { display: none; }
   .thumbs button { flex: none; opacity: .7; border: 1.5px solid transparent; }
   .thumbs button.active { border-color: var(--ink); }
-  .main-image, .main-image.skeleton { width: 100%; height: min(calc(100vh - var(--info-top, 120px) - 20px), 1150px); aspect-ratio: auto; background: #fafafa; }
-  .main-image .slide img { object-position: 50% 22%; }
-  /* Photos and info scroll separately: scrolling over the info scrolls the info, and once it reaches its end the page carries on. */
+  .main-image, .main-image.skeleton { width: 100%; aspect-ratio: auto; overflow: visible; background: none; }
+  .main-image.skeleton { aspect-ratio: 2/3; background: #fafafa; }
+  .main-image .slides { display: flex; flex-direction: column; gap: 16px; height: auto; overflow: visible; scroll-snap-type: none; }
+  .main-image .slide { flex: none; width: 100%; height: auto; aspect-ratio: 2/3; background: #fafafa; scroll-margin-top: var(--info-top, 120px); }
+  .main-image .g-nav, .main-image .g-count { display: none; }
+  .main-image .g-full { position: fixed; display: none; }
   .pdp-info { position: sticky; top: var(--info-top, 120px); max-height: calc(100vh - var(--info-top, 120px) - 16px); overflow-y: auto; overscroll-behavior-y: auto; scrollbar-width: thin; scrollbar-color: #d4d4d4 transparent; padding-right: 6px; }
   .pdp-info h1 { font-size: clamp(26px, 2.3vw, 34px); }
 }
