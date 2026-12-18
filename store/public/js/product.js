@@ -142,7 +142,6 @@ $('#info').innerHTML = `
   </div>` : ''}
   ${fabrics.length ? `<div class="opt-label"><span><strong>Fabric:</strong> <b id="fabric-name">As shown</b></span></div>
   <div class="fabrics" id="fabrics" role="group" aria-label="Fabric">
-    <button type="button" class="fab-btn fab-asis" data-fabric="" aria-pressed="true" title="As shown in the photos" aria-label="As shown in the photos">${p.images[0] ? `<img src="${esc(p.images[0].thumb)}" alt="">` : ''}</button>
     ${fabrics.map((f) => `<button type="button" class="fab-btn" data-fabric="${esc(f.id)}" aria-pressed="false" title="${esc(f.name)}" aria-label="${esc(f.name)}"><img src="${esc(f.thumb)}" alt="" loading="lazy" decoding="async"></button>`).join('')}
   </div>
   <p class="fab-note" id="fab-preview" hidden></p>` : ''}
@@ -204,9 +203,10 @@ $$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {
 
 /* ---------- Fabric selection (made to order in the chosen cloth) ---------- */
 $$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
-  const f = fabrics.find((x) => x.id === b.dataset.fabric) || null;
+  // Tap a fabric to choose it; tap it again to go back to the design as shown.
+  const f = state.fabric?.id === b.dataset.fabric ? null : fabrics.find((x) => x.id === b.dataset.fabric) || null;
   state.fabric = f;
-  $$('#fabrics .fab-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $$('#fabrics .fab-btn').forEach((x) => x.setAttribute('aria-pressed', String(!!f && x === b)));
   $('#fabric-name').textContent = f ? f.name : 'As shown';
   const pv = $('#fab-preview');
   pv.hidden = !f;
