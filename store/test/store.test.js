@@ -206,9 +206,14 @@ test('sale lookbook shows only active, in-stock sale items', async () => {
   let { looks } = await (await req('/api/looks')).json();
   const names = looks.flatMap((l) => l.products.map((p) => p.name));
   assert.deepEqual(names, ['Sale A'], 'auto looks: sale + in stock only');
-  saveSettings({ looks: [{ title: 'Mixed', image: null, productIds: [Number(full), Number(sale), Number(gone)] }, { title: 'Empty', image: null, productIds: [Number(full)] }] });
+  saveSettings({ looks: [
+    { title: 'Mixed', image: null, productIds: [Number(sale), Number(full), Number(gone)] },
+    { title: 'Empty', image: null, productIds: [Number(full)] },
+    { title: 'Worn piece sold out', image: null, productIds: [Number(gone), Number(sale)] },
+    { title: 'Worn piece full price', image: null, productIds: [Number(full), Number(sale)] },
+  ] });
   ({ looks } = await (await req('/api/looks')).json());
-  assert.equal(looks.length, 1, 'a look with no sale items is hidden');
+  assert.deepEqual(looks.map((l) => l.title), ['Mixed'], 'a look is hidden when the piece she wears (first item) is sold out or not on sale');
   assert.deepEqual(looks[0].products.map((p) => p.name), ['Sale A']);
   assert.equal(looks[0].image.src, '/uploads/x.webp', 'falls back to the first item photo');
   assert.equal(looks[0].image.cutout, false);

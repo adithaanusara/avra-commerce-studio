@@ -50,8 +50,10 @@ router.get('/looks', (req, res) => {
   const sale = listProducts({ sale: true, sort: 'newest', limit: 48 }).rows.map(publicProduct).filter((p) => p.comparePrice && p.inStock);
   const byId = new Map(sale.map((p) => [p.id, p]));
   const set = Array.isArray(getSettings().looks) ? getSettings().looks : [];
-  let looks = set.map((l) => ({ title: l.title || '', image: l.image?.src ? l.image : null, products: (l.productIds || []).map((id) => byId.get(id)).filter(Boolean) }))
-    .filter((l) => l.products.length);
+  // The first item is the dress the model is wearing (it hangs on the rail under her). If that one is
+  // sold out or no longer on sale, the whole look is hidden — never hang a different dress under her.
+  let looks = set.filter((l) => byId.has((l.productIds || [])[0]))
+    .map((l) => ({ title: l.title || '', image: l.image?.src ? l.image : null, products: (l.productIds || []).map((id) => byId.get(id)).filter(Boolean) }));
   if (!set.length) {
     looks = [];
     for (let i = 0; i < Math.min(sale.length, 12); i += 3) looks.push({ title: '', image: null, products: sale.slice(i, i + 3) });

@@ -769,7 +769,7 @@ async function wireLooks(s) {
       <div class="grid2"><label>Look title (optional)<input id="look-title" maxlength="80" value="${esc(l.title)}" placeholder="e.g. Weekend brunch"></label>
         <label>Model cut-out${l.image ? ' (choose to replace)' : ''}<input type="file" id="look-file" accept="image/png,image/webp,image/jpeg"><span class="hint">Full-body photo with the background removed (transparent PNG/WebP), about 1200 × 1600 px.</span></label></div>
       ${l.image ? `<div class="look-cur"><img src="${esc(l.image.src)}" alt=""><label class="check"><input type="checkbox" id="look-rm-img"> Take this photo off the look</label></div>` : ''}
-      <p class="hint">Choose 1–4 sale items in this look (<span id="look-n">${picked.size}</span> chosen). <b>Tick the item she is wearing first</b>: that is the piece that hangs on the rail while she is on the stage.</p>
+      <p class="hint">Choose 1–4 sale items in this look (<span id="look-n">${picked.size}</span> chosen). <b>Tick the item she is wearing first</b>: that is the piece that hangs on the rail while she is on the stage. If that piece is sold out or not on sale, this look is hidden until it is back.</p>
       ${items.length ? `<div class="look-pick">${items.map((p) => `<label class="pick${picked.has(p.id) ? ' on' : ''}"><input type="checkbox" value="${p.id}" ${picked.has(p.id) ? 'checked' : ''}>
         <img src="${esc(thumbOf(p))}" alt=""><span>${esc(p.name)}</span><small>${money(p.price)} <s>${money(p.comparePrice)}</s>${p.active ? '' : ' · hidden'}</small></label>`).join('')}</div>`
         : '<p class="notice">No products are on sale. Edit a product and set a “Compare at” price higher than its price.</p>'}
