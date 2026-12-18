@@ -2,7 +2,8 @@
 // Drawn on one canvas that never takes clicks; slow on purpose, few flakes, and off for "reduce motion".
 
 /** Is today (Sri Lanka date) inside the admin's snow dates? Dates are YYYY-MM-DD; "yearly" ignores the year. */
-export function snowToday(cfg, now = new Date()) {
+export function snowToday(cfg, now = new Date()) { return inSeason(cfg, now); }
+export function inSeason(cfg, now = new Date()) {
   if (!cfg?.on || !/^\d{4}-\d{2}-\d{2}$/.test(cfg.from || '') || !/^\d{4}-\d{2}-\d{2}$/.test(cfg.to || '')) return false;
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
   if (!cfg.yearly) return cfg.from <= today && today <= cfg.to;
@@ -48,6 +49,17 @@ const crystal = (size) => sprite(size, (g, m) => {
     }
   }
 });
+
+/** Christmas garland in the top-left corner; scrolls away with the page and never takes clicks. */
+export function showXmas(cfg) {
+  if (!inSeason(cfg) || document.getElementById('tt-xmas')) return;
+  const box = document.createElement('div');
+  box.id = 'tt-xmas';
+  box.className = 'xmas';
+  box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = '<img class="xmas-corner" src="/img/xmas-corner.webp" alt="" decoding="async"><img class="xmas-bell" src="/img/xmas-bell.webp" alt="" decoding="async">';
+  document.body.append(box);
+}
 
 export function startSnow(cfg) {
   if (!snowToday(cfg) || document.getElementById('tt-snow')) return;

@@ -558,13 +558,15 @@ router.put('/settings', (req, res) => {
     if (v && !normalizeSriLankaPhone(v)) throw bad('Owner WhatsApp must be a Sri Lankan mobile number, e.g. 0771234567.');
     patch.ownerWhatsapp = v ? normalizeSriLankaPhone(v) : '';
   }
-  if ('snow' in b) {
-    const v = b.snow || {};
+  // Seasonal effects: on/off + first and last day (YYYY-MM-DD, Sri Lanka); "yearly" repeats them every year.
+  const season = (v, what) => {
     const day = (d) => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && !Number.isNaN(Date.parse(`${d}T00:00:00+05:30`));
-    if (!day(v.from) || !day(v.to)) throw bad('Snow: choose the first and last day.');
-    if (!v.yearly && v.from > v.to) throw bad('Snow: the last day must be on or after the first day.');
-    patch.snow = { on: !!v.on, from: v.from, to: v.to, yearly: !!v.yearly, amount: v.amount === 'medium' ? 'medium' : 'light' };
-  }
+    if (!day(v?.from) || !day(v?.to)) throw bad(`${what}: choose the first and last day.`);
+    if (!v.yearly && v.from > v.to) throw bad(`${what}: the last day must be on or after the first day.`);
+    return { on: !!v.on, from: v.from, to: v.to, yearly: !!v.yearly };
+  };
+  if ('snow' in b) patch.snow = { ...season(b.snow, 'Snow'), amount: b.snow.amount === 'medium' ? 'medium' : 'light' };
+  if ('xmas' in b) patch.xmas = season(b.xmas, 'Christmas decoration');
   if ('shippingFee' in b) patch.shippingFee = int(b.shippingFee, { min: 0, max: 100000, name: 'Delivery fee' });
   if ('freeShippingOver' in b) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, max: 10000000, name: 'Free delivery threshold' });
   if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });

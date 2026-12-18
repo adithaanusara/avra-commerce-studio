@@ -1234,3 +1234,14 @@ small.pack-in { display: block; }
 
 /* Seasonal snow (public/js/snow.js): above the page, under drawers and pop-ups, never takes clicks */
 .snow { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 58; pointer-events: none; }
+
+/* Christmas garland (public/js/snow.js showXmas): top-left corner, scrolls with the page, never takes clicks.
+   Sized to stay clear of the logo; the bell hangs in the gap between the logo and the menu on wide screens. */
+.xmas { position: absolute; top: 0; left: 0; z-index: 57; pointer-events: none; user-select: none; }
+.xmas img { position: absolute; top: 0; left: 0; display: block; max-width: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.18)); }
+.xmas-corner { width: 336px; height: auto; }
+.xmas-bell { width: 40px; left: 268px !important; top: -2px !important; transform-origin: 50% 0; animation: xmas-swing 4.5s ease-in-out infinite; }
+@keyframes xmas-swing { 0%, 100% { transform: rotate(4deg); } 50% { transform: rotate(-4deg); } }
+@media (max-width: 1100px) { .xmas .xmas-bell { display: none; } }
+@media (max-width: 900px) { .xmas-corner { width: 200px; } }
+@media (prefers-reduced-motion: reduce) { .xmas-bell { animation: none; } }

@@ -37,6 +37,7 @@ router.get('/config', (req, res) => {
     facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: publicHero(s),
     saleEndsAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s.saleEndsAt || '') ? `${s.saleEndsAt}:00+05:30` : '',
     snow: s.snow?.on ? { on: true, from: s.snow.from, to: s.snow.to, yearly: !!s.snow.yearly, amount: s.snow.amount === 'medium' ? 'medium' : 'light' } : { on: false },
+    xmas: s.xmas?.on ? { on: true, from: s.xmas.from, to: s.xmas.to, yearly: !!s.xmas.yearly } : { on: false },
     menuTiles: Array.isArray(s.menuTiles) ? s.menuTiles.slice(0, 3) : [], heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,
     paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,
     districts: DISTRICTS, measurementRanges: MEASUREMENT_RANGES,

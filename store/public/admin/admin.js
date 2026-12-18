@@ -911,6 +911,14 @@ async function settings() {
         </div>
         <p class="hint" id="snow-state"></p>
       </div>
+      <div class="card stack" id="xmas-card"><h2>Christmas decoration</h2>
+        <p class="hint">A small pine garland with berries, baubles and lights in the top-left corner of the shop, and a gold bell on computers. It stays clear of the logo and menu, never gets in the way of clicks, and goes away by itself after the last day.</p>
+        <label class="check"><input type="checkbox" id="xmas-on" ${s.xmas?.on ? 'checked' : ''}> Show the Christmas decoration</label>
+        <div class="grid2"><label>First day<input type="date" id="xmas-from" value="${esc(s.xmas?.from || '')}"></label>
+          <label>Last day<input type="date" id="xmas-to" value="${esc(s.xmas?.to || '')}"></label></div>
+        <label class="check"><input type="checkbox" id="xmas-yearly" ${s.xmas?.yearly ? 'checked' : ''}> Every year on these days</label>
+        <p class="hint" id="xmas-state"></p>
+      </div>
       <div class="card stack"><h2>Announcement bar</h2>
         <p class="hint">The strip that scrolls across the top of every page. Pick its colour, then add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
         <div class="ann-colors" role="radiogroup" aria-label="Bar colour"><span>Colour</span>
@@ -1031,23 +1039,27 @@ async function settings() {
   saleLeft();
   const snowVal = () => ({ on: $('#snow-on').checked, from: $('#snow-from').value, to: $('#snow-to').value, yearly: $('#snow-yearly').checked,
     amount: $('#snow-card').querySelector('input[name=snow-amount]:checked')?.value || 'light' });
-  const snowState = () => {
-    const v = snowVal(), out = $('#snow-state');
-    if (!v.on) { out.textContent = 'Snow is off.'; return; }
-    if (!v.from || !v.to) { out.textContent = 'Choose the first and last day.'; return; }
+  const xmasVal = () => ({ on: $('#xmas-on').checked, from: $('#xmas-from').value, to: $('#xmas-to').value, yearly: $('#xmas-yearly').checked });
+  // Is today (Sri Lanka) inside the chosen days? Shown under each seasonal setting.
+  const seasonMsg = (v, off, yes, no) => {
+    if (!v.on) return off;
+    if (!v.from || !v.to) return 'Choose the first and last day.';
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Colombo' }).format(new Date());
     const md = (d) => d.slice(5), [a, b, t] = v.yearly ? [md(v.from), md(v.to), md(today)] : [v.from, v.to, today];
-    const now = a <= b ? a <= t && t <= b : t >= a || t <= b;
-    out.textContent = `${now ? 'Snowing on the site today.' : 'Not snowing today.'} Press Save settings to apply.`;
+    return `${(a <= b ? a <= t && t <= b : t >= a || t <= b) ? yes : no} Press Save settings to apply.`;
   };
+  const snowState = () => { $('#snow-state').textContent = seasonMsg(snowVal(), 'Snow is off.', 'Snowing on the site today.', 'Not snowing today.'); };
+  const xmasState = () => { $('#xmas-state').textContent = seasonMsg(xmasVal(), 'The decoration is off.', 'On the site today.', 'Not shown today.'); };
   $('#snow-card').addEventListener('input', snowState);
-  snowState();
+  $('#xmas-card').addEventListener('input', xmasState);
+  snowState(); xmasState();
   $('#sform').addEventListener('submit', async (e) => {
     e.preventDefault();
     annSync();
     const body = Object.fromEntries(new FormData(e.target));
     delete body['snow-amount'];
     body.snow = snowVal();
+    body.xmas = xmasVal();
     try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
   });
   $('#banner-save').addEventListener('click', async (e) => {

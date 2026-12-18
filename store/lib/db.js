@@ -131,6 +131,8 @@ export const DEFAULT_SETTINGS = {
   giftPage: null,
   // Falling snow on the shop: on/off, first and last day (YYYY-MM-DD, Sri Lanka), repeat each year, light | medium.
   snow: { on: true, from: '2026-12-01', to: '2026-12-31', yearly: true, amount: 'light' },
+  // Christmas garland in the top-left corner (and a bell on wide screens), same date rules as snow.
+  xmas: { on: true, from: '2026-12-01', to: '2026-12-31', yearly: true },
 };
 
 export function getSettings() {
