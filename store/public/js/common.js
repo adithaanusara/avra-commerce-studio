@@ -209,12 +209,16 @@ function cardStart(media) {
 function cardStop(media) {
   const st = cardStates.get(media);
   if (!st) return;
-  clearInterval(st.timer); cardShow(st, 0);
+  clearInterval(st.timer); st.timer = 0; cardShow(st, 0);
 }
 document.addEventListener('pointerover', (e) => {
   if (e.pointerType !== 'mouse') return;
   const media = e.target.closest?.('.card')?.querySelector('.card-media[data-imgs]') || null;
-  if (media === hoverMedia) return;
+  if (media === hoverMedia) {
+    // Back from a colour swatch onto the photo: cycle that colour's photos.
+    if (media && !e.target.closest('.card-swatches') && !cardStates.get(media)?.timer) cardStart(media);
+    return;
+  }
   if (hoverMedia) cardStop(hoverMedia);
   hoverMedia = media;
   if (media) cardStart(media);
