@@ -8,7 +8,7 @@
   --line: #ececec;
   --accent: #0b0b0b;
   --accent-ink: #ffffff;
-  --accent-soft: #f7f7f7;
+  --accent-soft: #fafafa;
   --brand: #f5c32c;
   --sale: #d12f2f;
   --ok: #2f7a4a;
@@ -215,7 +215,7 @@ h1, h2, h3 { font-family: var(--sans); font-weight: 600; line-height: 1.2; margi
 .price.on-sale .now { color: var(--sale); }
 .bnpl { font-size: 12px; color: var(--muted); margin-top: 3px; }
 .bnpl b { color: var(--ink-2); font-weight: 500; }
-.skeleton { background: linear-gradient(90deg, #f6f6f6, #fcfcfc, #f6f6f6); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--radius); }
+.skeleton { background: linear-gradient(90deg, #f4f4f4, #fafafa, #f4f4f4); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: var(--radius); }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
 .skel-line { height: 13px; margin-top: 8px; width: 80%; }
@@ -562,7 +562,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-sale-tag { display: inline-block; background: var(--sale); color: #fff; padding: 3px 8px; margin-right: 8px; letter-spacing: .16em; font-weight: 600; }
 .lk-all { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; border-bottom: 1.5px solid currentColor; padding-bottom: 3px; white-space: nowrap; }
 .lk-all svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
-.lk { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0; align-items: stretch; background: linear-gradient(180deg, #f3f3f4 0%, #ececee 62%, #e6e6e8 100%); }
+.lk { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0; align-items: stretch; background: #fafafa; }
 
 /* Stage */
 .lk-stage { position: relative; height: clamp(520px, 74vh, 780px); overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
@@ -914,7 +914,7 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1, .cat-head 
 .pdp-info .buy-row .btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
 .pdp-info .wish-actions { gap: 18px; margin-top: 14px; }
 .pdp-info .wish-actions .link-btn { font-size: 14px; color: #111; }
-.pdp-info .trust { background: #f2f2f2; border: 1px solid #e6e6e6; border-radius: 4px; padding: 18px 20px; gap: 12px; font-size: 15px; color: #111; font-weight: 500; }
+.pdp-info .trust { background: #fafafa; border: 1px solid #e6e6e6; border-radius: 4px; padding: 18px 20px; gap: 12px; font-size: 15px; color: #111; font-weight: 500; }
 .pdp-info .trust svg { stroke: #111; width: 22px; height: 22px; }
 .pdp-info .accordion summary { font-size: 17px; font-weight: 700; letter-spacing: 0; text-transform: none; padding: 20px 0; align-items: center; }
 .pdp-info .accordion summary::after { content: ''; width: 9px; height: 9px; border-right: 1.6px solid #555; border-bottom: 1.6px solid #555; transform: rotate(45deg); margin: -4px 4px 0 0; transition: transform .2s; }
@@ -986,7 +986,7 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1, .cat-head 
 .mn-top { padding: 14px 20px 8px; }
 .mn-close { margin-left: -8px; }
 .mn-close svg { width: 24px; height: 24px; }
-.mn-search { display: flex; align-items: center; gap: 12px; margin-top: 14px; height: 48px; padding: 0 16px; background: #f3f3f3; border-radius: 10px; }
+.mn-search { display: flex; align-items: center; gap: 12px; margin-top: 14px; height: 48px; padding: 0 16px; background: #fafafa; border: 1px solid var(--line); border-radius: 10px; }
 .mn-search svg { width: 18px; height: 18px; flex: none; color: #8a8a8a; }
 .mn-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; padding: 0; font: inherit; font-size: 16px; color: #111; outline: none; }
 .mn-search input::placeholder { color: #9a9a9a; }
@@ -1056,7 +1056,7 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1, .cat-head 
 .ac-orders { display: grid; gap: 12px; }
 .ac-order { display: flex; align-items: center; gap: 16px; padding: 14px; border: 1px solid var(--line); color: #111; transition: border-color .2s ease; }
 .ac-order:hover { border-color: #111; }
-.ac-order img, .ac-ph { width: 64px; height: 80px; object-fit: cover; flex: none; background: #f1f1f1; }
+.ac-order img, .ac-ph { width: 64px; height: 80px; object-fit: cover; flex: none; background: #fafafa; }
 .ac-o-main { flex: 1; min-width: 0; display: grid; gap: 3px; }
 .ac-o-main > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #444; font-size: 14px; }
 .ac-o-main small { color: #777; font-size: 13px; }
