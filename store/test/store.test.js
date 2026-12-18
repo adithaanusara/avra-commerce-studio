@@ -596,13 +596,14 @@ test('fabrics: admin adds cloth to a design, shoppers order it made to order', a
   p = await (await req(`/api/admin/products/${id}/fabrics/${lin.id}`, { method: 'PUT', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'White linen', move: -1 }) })).json();
   assert.deepEqual(p.fabrics.map((f) => f.name), ['White linen', 'Blue cotton']);
 
-  // Ordering: sold out ready-made, but a fabric order is made to order; colour not needed; bad fabric refused.
+  // Ordering: sold out ready-made, but a fabric order is made to order; the colour is still chosen; bad fabric refused.
   const order = (it) => createOrder({ customer, paymentMethod: 'payhere', items: [{ productId: id, qty: 1, size: 'S', ...it }] }, ['payhere']);
   assert.throws(() => order({ color: 'Red' }), (e) => e.status === 400, 'ready-made sold out');
   assert.throws(() => order({ fabric: 'nope' }), (e) => e.status === 400, 'unknown fabric');
+  assert.throws(() => order({ fabric: blue.id }), (e) => e.status === 400, 'colour still needed with a fabric');
   const o = order({ fabric: blue.id, color: 'Red' });
   assert.equal(o.items[0].fabric.name, 'Blue cotton');
-  assert.equal(o.items[0].color, undefined);
+  assert.equal(o.items[0].color, 'Red');
   await applyPayment(o.order_no, 'paid', 'test');
   assert.equal(db.prepare('SELECT stock FROM products WHERE id = ?').get(id).stock, 0);
   const view = await (await req(`/api/orders/${o.order_no}?t=${o.access_token}`)).json();

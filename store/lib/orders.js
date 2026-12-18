@@ -100,7 +100,7 @@ export function createOrder(body, enabledMethods) {
       const sizes = json(p.sizes, []);
       if (sizes.length && !sizes.includes(size)) throw bad(`Size ${size} is not available for ${p.name}.`);
     }
-    // A fabric choice means the piece is made to order in that cloth: no ready-made stock used, no colour choice.
+    // A fabric choice means the piece is made to order in that cloth: no ready-made stock used.
     let fabric = null;
     if (raw.fabric != null && raw.fabric !== '') {
       const f = productFabrics(p).find((x) => x.id === String(raw.fabric));
@@ -113,7 +113,7 @@ export function createOrder(body, enabledMethods) {
       if (wanted.get(p.id) > p.stock) throw bad(`Only ${p.stock} left of ${p.name}.`);
     }
     const photos = json(p.images, []);
-    const colors = fabric ? [] : productColors(photos).map((c) => c.name);
+    const colors = productColors(photos).map((c) => c.name);
     let color = null;
     if (colors.length) {
       color = str(raw.color, { max: 40, name: 'Colour' }) || null;

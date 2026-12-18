@@ -1244,3 +1244,7 @@ small.pack-in { display: block; }
    Sized in em so it fits the letter on every screen. */
 .logo-last { position: relative; display: inline-block; }
 .logo-hat { position: absolute; z-index: 2; left: calc(50% + .02em); top: -.43em; width: 1.32em !important; height: auto !important; max-width: none; transform: translateX(-50%) rotate(-5deg); transform-origin: 45% 62%; pointer-events: none; filter: none !important; }
+
+/* Product options the shopper still has to choose */
+.opt-need { font-style: normal; font-weight: 400; color: var(--muted); }
+.fab-btn.fab-shown { width: auto; padding: 0 12px; background: #fff; font-size: 12px; letter-spacing: .04em; color: var(--ink); }

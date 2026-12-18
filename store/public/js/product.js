@@ -28,8 +28,13 @@ main.classList.remove('skeleton');
 const colors = p.colors || [];
 const fabrics = p.fabrics || [];
 state.fabric = null; // a fabric from p.fabrics = made to order in that cloth
+// With two or more fabrics the shopper must choose one (or "As shown") before adding to the bag.
+const needFabric = fabrics.length >= 2;
+state.fabricChosen = !needFabric;
 const photosFor = (c) => (c ? p.images.filter((im) => !im.color || im.color === c) : p.images);
-state.color = colors.length ? (colors.find((c) => c.name === params.get('color')) || colors[0]).name : null;
+// The shopper picks the colour; a ?color= link (from a colour swatch) counts as their choice.
+state.color = colors.find((c) => c.name === params.get('color'))?.name || null;
+const shownColor = () => state.color || colors[0]?.name || null;
 
 /** A scroll-snap track: native swipe on touch; arrows, thumbs and keys call go(). */
 function slider(track, onChange, signal) {
@@ -70,8 +75,8 @@ function renderGallery() {
   galleryAbort?.abort();
   galleryAbort = new AbortController();
   const { signal } = galleryAbort;
-  imgs = photosFor(state.color); n = imgs.length;
-  const label = `${p.name}${state.color ? ` – ${state.color}` : ''}`;
+  imgs = photosFor(shownColor()); n = imgs.length;
+  const label = `${p.name}${shownColor() ? ` – ${shownColor()}` : ''}`;
   const alt = (i) => esc(`${label}${n > 1 ? ` – photo ${i + 1} of ${n}` : ''}`);
   const navBtns = (cls) => (n > 1 ? `<button type="button" class="${cls} prev" data-step="-1" aria-label="Previous photo">${icon('left')}</button><button type="button" class="${cls} next" data-step="1" aria-label="Next photo">${icon('right')}</button>` : '');
   main.innerHTML = `
@@ -136,12 +141,13 @@ $('#info').innerHTML = `
   ${priceHtml(p)}
   ${bnplLine(p.price, cfg)}
   ${p.sku ? `<div class="sku">SKU: ${esc(p.sku)}</div>` : ''}
-  ${colors.length ? `<div class="opt-label"><span><strong>Select colour:</strong> <b id="color-name">${esc(state.color)}</b></span></div>
+  ${colors.length ? `<div class="opt-label"><span><strong>Select colour:</strong> <b id="color-name">${state.color ? esc(state.color) : '<i class="opt-need">Choose a colour</i>'}</b></span></div>
   <div class="colors" id="colors" role="group" aria-label="Colour">
     ${colors.map((c) => `<button type="button" class="color-btn" data-color="${esc(c.name)}" aria-pressed="${c.name === state.color}" title="${esc(c.name)}"><img src="${esc(c.thumb)}" alt="${esc(c.name)}"></button>`).join('')}
   </div>` : ''}
-  ${fabrics.length ? `<div class="opt-label"><span><strong>Fabric:</strong> <b id="fabric-name">As shown</b></span></div>
+  ${fabrics.length ? `<div class="opt-label"><span><strong>Fabric:</strong> <b id="fabric-name">${needFabric ? '<i class="opt-need">Choose a fabric</i>' : 'As shown'}</b></span></div>
   <div class="fabrics" id="fabrics" role="group" aria-label="Fabric">
+    ${needFabric ? `<button type="button" class="fab-btn fab-shown" data-fabric="" aria-pressed="false" title="As shown in the photos" aria-label="As shown in the photos">As shown</button>` : ''}
     ${fabrics.map((f) => `<button type="button" class="fab-btn" data-fabric="${esc(f.id)}" aria-pressed="false" title="${esc(f.name)}" aria-label="${esc(f.name)}"><img src="${esc(f.thumb)}" alt="" loading="lazy" decoding="async"></button>`).join('')}
   </div>
   <p class="fab-note" id="fab-preview" hidden></p>` : ''}
@@ -194,25 +200,29 @@ pinInfo();
 /* ---------- Colour selection ---------- */
 $$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {
   if (b.dataset.color === state.color) return;
+  const redraw = b.dataset.color !== shownColor();
   state.color = b.dataset.color;
   $$('#colors .color-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   $('#color-name').textContent = state.color;
-  renderGallery();
+  $('#pdp-error').hidden = true;
+  if (redraw) renderGallery();
   const u = new URL(location.href); u.searchParams.set('color', state.color); history.replaceState(null, '', u);
 }));
 
 /* ---------- Fabric selection (made to order in the chosen cloth) ---------- */
 $$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
   // Tap a fabric to choose it; tap it again to go back to the design as shown.
-  const f = state.fabric?.id === b.dataset.fabric ? null : fabrics.find((x) => x.id === b.dataset.fabric) || null;
+  // With "As shown" on the list, every tap is a choice (tapping the chosen one again keeps it).
+  const f = needFabric ? fabrics.find((x) => x.id === b.dataset.fabric) || null
+    : state.fabric?.id === b.dataset.fabric ? null : fabrics.find((x) => x.id === b.dataset.fabric) || null;
   state.fabric = f;
-  $$('#fabrics .fab-btn').forEach((x) => x.setAttribute('aria-pressed', String(!!f && x === b)));
+  state.fabricChosen = true;
+  $$('#fabrics .fab-btn').forEach((x) => x.setAttribute('aria-pressed', String(needFabric ? x === b : !!f && x === b)));
   $('#fabric-name').textContent = f ? f.name : 'As shown';
   const pv = $('#fab-preview');
   pv.hidden = !f;
   pv.innerHTML = f ? `Made to order in this fabric · 7–14 working days · <button type="button" class="fab-zoom">See closer</button>` : '';
   pv.querySelector('.fab-zoom')?.addEventListener('click', () => openFabricViewer(fabrics.indexOf(f)));
-  $('#colors')?.classList.toggle('dimmed', !!f);
   // Ready-made stock doesn't matter for a made-to-order fabric.
   $$('#sizes .size-btn:not(.custom-size)').forEach((x) => { x.disabled = soldOut && !f; });
   if (soldOut && !f && state.size && state.size !== 'Custom') selectSize(null);
@@ -344,7 +354,9 @@ qty.onchange = () => setQty(+qty.value);
 function addToCart() {
   const error = $('#pdp-error');
   const fail = (msg) => { error.textContent = msg; error.hidden = false; return false; };
-  if (!state.size) return fail('Please choose a size.');
+  if (colors.length && !state.color) { $('#colors')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return fail('Please choose a colour.'); }
+  if (!state.fabricChosen) { $('#fabrics')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return fail('Please choose a fabric.'); }
+  if (!state.size) { $('#sizes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return fail('Please choose a size.'); }
   if (state.size === 'Custom') {
     if (!state.custom) return fail('Add your measurements — create your 3D avatar or enter them manually.');
     const m = state.custom.measurements;
@@ -352,7 +364,7 @@ function addToCart() {
   } else if (soldOut && !state.fabric) return fail('This size is sold out.');
   cart.add({
     productId: p.id, slug: p.slug, name: p.name, price: p.price, image: photosFor(state.color)[0]?.thumb || null,
-    color: state.fabric ? null : state.color, size: state.size, qty: state.qty, custom: state.size === 'Custom' ? state.custom : null,
+    color: state.color, size: state.size, qty: state.qty, custom: state.size === 'Custom' ? state.custom : null,
     fabric: state.fabric ? { id: state.fabric.id, name: state.fabric.name, thumb: state.fabric.thumb } : null,
   });
   return true;

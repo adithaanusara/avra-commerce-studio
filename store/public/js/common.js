@@ -140,7 +140,7 @@ export function productCard(p, cfg) {
   }).join('')}</div>` : '';
   return `<article class="card${!p.inStock ? ' is-out' : ''}">
     <div class="card-fig">
-      <a href="${many ? `${href}?color=${encodeURIComponent(p.colors[0].name)}` : href}" class="card-media" aria-label="${esc(p.name)}"${n > 1 || many ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
+      <a href="${href}" class="card-media" aria-label="${esc(p.name)}"${n > 1 || many ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
         ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
         ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
         ${!p.inStock ? '<span class="sold-tag">Sold out</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
