@@ -455,8 +455,6 @@ async function renderLayout() {
           ${cfg.contactPhone ? `<li><a href="tel:${esc(cfg.contactPhone.replace(/\s/g, ''))}">${esc(cfg.contactPhone)}</a></li>` : ''}
           ${cfg.contactEmail ? `<li><a href="mailto:${esc(cfg.contactEmail)}">${esc(cfg.contactEmail)}</a></li>` : ''}
         </ul>
-          <h4 class="pay-title">Secure payments</h4>
-          <div class="pay-logos"><span>VISA</span><span>Mastercard</span><span>AMEX</span>${cfg.paymentMethods?.includes('payhere') ? '<span>PayHere</span>' : ''}${cfg.paymentMethods?.includes('koko') ? '<span>Koko</span>' : ''}</div>
         </div>
       </div>
       <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a class="footer-credit" href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
