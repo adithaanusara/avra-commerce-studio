@@ -1236,4 +1236,4 @@ small.pack-in { display: block; }
 /* Christmas: Santa hat sitting on the last letter of the TUUTOO lettering (Admin -> Settings -> Snow).
    Sized in em so it fits the letter on every screen. */
 .logo-last { position: relative; display: inline-block; }
-.logo-hat { position: absolute; z-index: 2; left: calc(50% + .2em); top: -.64em; width: 1.3em !important; height: auto !important; max-width: none; transform: translateX(-50%) scaleX(-1) rotate(-18deg); transform-origin: 50% 85%; pointer-events: none; filter: none !important; }
+.logo-hat { position: absolute; z-index: 2; left: calc(50% + .05em); top: -.38em; width: 1.12em !important; height: auto !important; max-width: none; transform: translateX(-50%) scaleX(-1) rotate(-8deg); transform-origin: 60% 78%; pointer-events: none; filter: none !important; }
