@@ -104,6 +104,21 @@ for (const [i, [sku, name, category, price, imgs, type, length, sleeve, desc]] o
   createdTT++;
 }
 
+// Tribal portrait kurta comes in two colours: the black studio photos are "Black", the white set is "White".
+// Runs once (skipped when the photos already carry colours, e.g. after edits in the admin).
+{
+  const row = db.prepare('SELECT id, images FROM products WHERE sku = ?').get('TT-007');
+  const imgs = row ? json(row.images, []) : [];
+  if (row && imgs.length && !imgs.some((im) => im.color) && fs.existsSync(path.join(IMG, 'tt-kurta-white-1.webp'))) {
+    const white = [];
+    for (let k = 1; fs.existsSync(path.join(IMG, `tt-kurta-white-${k}.webp`)); k++) white.push({ ...(await saveProductImage(read(`tt-kurta-white-${k}.webp`))), color: 'White' });
+    db.prepare('UPDATE products SET name = ?, description = ?, images = ? WHERE id = ?').run(
+      'Tribal Portrait Kurta',
+      'Long cotton kurta with a framed tribal portrait panel on the front and a smaller matching panel on the back. In black with white piping, or all white. Side slits and pockets.\n\nAvailable in standard sizes or tailored to your measurements.\nGentle hand wash.',
+      JSON.stringify([...imgs.map((im) => ({ ...im, color: 'Black' })), ...white]), row.id);
+  }
+}
+
 const s = getSettings();
 if (!s.hero?.length) {
   const slides = [

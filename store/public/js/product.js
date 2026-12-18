@@ -136,7 +136,7 @@ $('#info').innerHTML = `
   ${priceHtml(p)}
   ${bnplLine(p.price, cfg)}
   ${p.sku ? `<div class="sku">SKU: ${esc(p.sku)}</div>` : ''}
-  ${colors.length ? `<div class="opt-label"><span><strong>Colour:</strong> <b id="color-name">${esc(state.color)}</b></span></div>
+  ${colors.length ? `<div class="opt-label"><span><strong>Select colour:</strong> <b id="color-name">${esc(state.color)}</b></span></div>
   <div class="colors" id="colors" role="group" aria-label="Colour">
     ${colors.map((c) => `<button type="button" class="color-btn" data-color="${esc(c.name)}" aria-pressed="${c.name === state.color}" title="${esc(c.name)}"><img src="${esc(c.thumb)}" alt="${esc(c.name)}"></button>`).join('')}
   </div>` : ''}

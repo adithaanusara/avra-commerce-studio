@@ -131,14 +131,22 @@ export function productCard(p, cfg) {
   const photos = first ? p.images.filter((im) => !im.color || im.color === first) : p.images;
   const img = photos[0], alt = photos[1], n = photos.length;
   const off = p.comparePrice ? Math.round((1 - p.price / p.comparePrice) * 100) : 0;
+  const href = `/product/${encodeURIComponent(p.slug)}`;
+  const many = p.colors?.length > 1;
+  // Other colours of this design: round swatches on the photo; hovering one shows that colour's photos.
+  const swatches = many ? `<div class="card-swatches" role="group" aria-label="Colours">${p.colors.map((c, k) => {
+    const ph = p.images.filter((im) => !im.color || im.color === c.name).map((im) => im.thumb);
+    return `<a href="${href}?color=${encodeURIComponent(c.name)}" class="card-sw${k ? '' : ' on'}" data-imgs="${esc(ph.join('|'))}" title="${esc(c.name)}" aria-label="${esc(p.name)} – ${esc(c.name)}"><img src="${esc(c.thumb)}" alt="" loading="lazy" decoding="async"></a>`;
+  }).join('')}</div>` : '';
   return `<article class="card${!p.inStock ? ' is-out' : ''}">
     <div class="card-fig">
-      <a href="/product/${encodeURIComponent(p.slug)}" class="card-media" aria-label="${esc(p.name)}"${n > 1 ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
+      <a href="${many ? `${href}?color=${encodeURIComponent(p.colors[0].name)}` : href}" class="card-media" aria-label="${esc(p.name)}"${n > 1 || many ? ` data-imgs="${esc(photos.map((im) => im.thumb).join('|'))}"` : ''}>
         ${img ? `<img src="${esc(img.thumb)}" alt="${esc(p.name)}" loading="lazy" decoding="async">` : ''}
         ${alt ? `<img class="alt" src="${esc(alt.thumb)}" alt="" loading="lazy" decoding="async">` : ''}
         ${!p.inStock ? '<span class="sold-tag">Sold out</span>' : off ? `<span class="badge sale">${off}% off</span>` : ''}
-        ${n > 1 ? `<span class="card-dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>` : ''}
+        ${n > 1 || many ? `<span class="card-dots" aria-hidden="true">${n > 1 ? '<i></i>'.repeat(n) : ''}</span>` : ''}
       </a>
+      ${swatches}
     </div>
     <div class="card-actions">
       <button type="button" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}" aria-label="Add to wishlist" title="Wishlist">${icon('heart')}</button>
@@ -146,7 +154,7 @@ export function productCard(p, cfg) {
     </div>
     <div class="card-body">
       ${p.category ? `<div class="card-cat">${esc(p.category.name)}</div>` : ''}
-      <h3 class="card-title"><a href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a></h3>
+      <h3 class="card-title"><a href="${href}">${esc(p.name)}</a></h3>
       ${priceHtml(p)}
       ${p.colors?.length > 1 ? `<div class="card-colors">${p.colors.length} colours</div>` : ''}
       ${bnplLine(p.price, cfg)}
@@ -212,6 +220,33 @@ document.addEventListener('pointerover', (e) => {
   if (media) cardStart(media);
 });
 document.documentElement.addEventListener('mouseleave', () => { if (hoverMedia) { cardStop(hoverMedia); hoverMedia = null; } });
+
+/* Colour swatches on a card: hovering (or focusing) one swaps the card to that colour's photos. */
+function cardColor(sw) {
+  const card = sw.closest('.card'), media = card?.querySelector('.card-media');
+  if (!media) return;
+  const old = cardStates.get(media);
+  if (sw.classList.contains('on')) { if (old) cardStop(media); return; }
+  const list = (sw.dataset.imgs || '').split('|').filter(Boolean);
+  if (!list.length) return;
+  card.querySelectorAll('.card-sw').forEach((x) => x.classList.toggle('on', x === sw));
+  if (old) { clearInterval(old.timer); clearTimeout(old.fade); cardStates.delete(media); }
+  const name = media.querySelector(':scope > img')?.alt || '';
+  media.querySelectorAll(':scope > img').forEach((im) => im.remove());
+  media.classList.remove('cyc');
+  const dots = media.querySelector('.card-dots');
+  if (dots) dots.innerHTML = list.length > 1 ? '<i></i>'.repeat(list.length) : '';
+  const first = document.createElement('img');
+  first.src = list[0]; first.alt = name; first.decoding = 'async';
+  media.prepend(first);
+  media.dataset.imgs = list.join('|');
+  const link = sw.getAttribute('href');
+  media.setAttribute('href', link);
+  card.querySelector('.card-title a')?.setAttribute('href', link);
+  cardState(media);   // shows the first photo of the new colour; the rest load for the hover cycle
+}
+document.addEventListener('pointerover', (e) => { if (e.pointerType === 'mouse') { const sw = e.target.closest?.('.card-sw'); if (sw) cardColor(sw); } });
+document.addEventListener('focusin', (e) => { const sw = e.target.closest?.('.card-sw'); if (sw) cardColor(sw); });
 
 export function skeletonCards(n = 8) {
   return Array.from({ length: n }, () => `<div class="card"><div class="card-media skeleton"></div><div class="card-body"><div class="skeleton skel-line"></div><div class="skeleton skel-line short"></div></div></div>`).join('');
