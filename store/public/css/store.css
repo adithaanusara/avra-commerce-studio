@@ -666,11 +666,6 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-add:active { transform: scale(.98); }
 .lk-add.adding { background: #a51d1d; }
 .lk-add.added { background: var(--ok); }
-.lk-complete { width: 100%; margin-top: 16px; min-height: 52px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; background: #111; color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; transition: background .25s; }
-.lk-complete:hover { background: #2a2a2a; }
-.lk-complete:disabled { opacity: .7; }
-.lk-total { letter-spacing: .04em; font-size: 13px; text-transform: none; white-space: nowrap; }
-.lk-total s { color: #9a9a9a; font-weight: 400; margin-right: 6px; }
 
 @media (max-width: 900px) {
   .lk { grid-template-columns: 1fr; }
@@ -684,10 +679,6 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
   .lk-items::-webkit-scrollbar { display: none; }
   .lk-item { scroll-snap-align: start; }
   .lk-hang { height: 200px; }
-  .lk-complete { padding: 0 16px; font-size: 11px; letter-spacing: .12em; }
-  .lk-complete > span:first-child { white-space: nowrap; }
-  .lk-total { font-size: 12px; }
-  .lk-total s { display: none; }
   .lk-all { display: none; }
   .lk-stage-badge { top: 8px; left: 8px; font-size: 9px; letter-spacing: .1em; padding: 5px 8px; }
 }
@@ -844,7 +835,6 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lookbook.pin-m .lk-sizes { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 8px 0; }
 .lookbook.pin-m .lk-sizes::-webkit-scrollbar { display: none; }
 .lookbook.pin-m .lk-sizes button { flex: none; }
-.lookbook.pin-m .lk-complete { margin-top: 10px; min-height: 46px; }
 
 /* Shop the look: garments hang for real. Shoulders drape over the hanger arms, soft wall shadow,
    fabric shading (masked to the cut-out) and a slow idle sway */

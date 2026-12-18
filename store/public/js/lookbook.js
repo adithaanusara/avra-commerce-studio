@@ -57,11 +57,8 @@ export async function initLookbook() {
     const seen = new Set();
     const shown = idx.map((i) => looks[(i + n) % n].products[0]).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
     onRail = shown;
-    const now = shown.reduce((a, p) => a + p.price, 0), was = shown.reduce((a, p) => a + p.comparePrice, 0);
     $('#lk-count').textContent = `${pad(cur + 1)} / ${pad(n)}`;
     $('#lk-stage-badge').textContent = `Up to ${Math.max(...shown.map(off))}% off`;
-    $('#lk-total').innerHTML = `<s>${money(was)}</s> <b>${money(now)}</b>`;
-    $('#lk-complete').hidden = shown.length < 2;
     items.classList.toggle('single', shown.length === 1);
     items.innerHTML = shown.map((p) => {
       const im = photo(p), size = sizeFor(p);
@@ -153,7 +150,6 @@ export async function initLookbook() {
     busy = true;
     const btns = cards.map((c) => $('[data-add]', c));
     btns.forEach((b) => { b.classList.add('adding'); b.textContent = 'Adding'; });
-    $('#lk-complete').disabled = true;
     try {
       for (const [k, c] of cards.entries()) {
         if (k) await wait(140);
@@ -162,7 +158,7 @@ export async function initLookbook() {
       }
       toast(cards.length > 1 ? `${cards.length} sale pieces added to your bag` : 'Added to your bag');
     } finally {
-      busy = false; $('#lk-complete').disabled = false;
+      busy = false;
       setTimeout(() => btns.forEach((b) => { if (b.isConnected) { b.classList.remove('added', 'adding'); b.textContent = 'Add'; } }), 1800);
     }
   }
@@ -179,7 +175,6 @@ export async function initLookbook() {
     const add = e.target.closest('[data-add]');
     if (add) addFrom([add.closest('.lk-item')]);
   });
-  $('#lk-complete').addEventListener('click', () => addFrom($$('.lk-item', items)));
   $('#lk-prev').addEventListener('click', () => go(cur - 1));
   $('#lk-next').addEventListener('click', () => go(cur + 1));
   $('#lk-prev').hidden = $('#lk-next').hidden = n < 2;
