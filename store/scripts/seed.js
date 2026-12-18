@@ -9,8 +9,8 @@ import path from 'node:path';
 import { db, getSettings, saveSettings } from '../lib/db.js';
 import '../lib/products.js'; // runs the product-table migrations (3D columns)
 import { ROOT } from '../lib/config.js';
-import { saveProductImage, saveBannerImage, deleteImageFiles } from '../lib/images.js';
-import { slugify, json } from '../lib/util.js';
+import { saveProductImage, saveBannerImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
+import { slugify, json, randomToken } from '../lib/util.js';
 
 const IMG = path.join(ROOT, 'seed-data', 'images');
 const read = (f) => fs.readFileSync(path.join(IMG, f));
@@ -139,6 +139,24 @@ if (!s.hero?.length) {
     const cut = async (f) => { const file = path.join(ROOT, 'seed-data', 'tryon', f); return fs.existsSync(file) ? JSON.stringify(await saveBannerImage(fs.readFileSync(file), { maxWidth: 1200, minWidth: 150 })) : null; };
     db.prepare('UPDATE products SET garment_style = ?, try_on_back = ?, try_on_cut = ?, try_on_back_cut = ? WHERE id = ?')
       .run(t.style, imgs[t.back]?.tryon || null, await cut(t.front), await cut(t.backCut), row.id);
+  }
+}
+
+// Sample fabrics (seed-data/fabrics) on each Tuutoo piece, so "made to order in this fabric" shows on the
+// preview. Only added when a product has no fabrics yet — Admin → Products → Fabrics can change them.
+{
+  const samples = [['Navy polka cotton', 'navy-polka'], ['Cream cherry linen', 'cream-cherry'], ['Sage gingham', 'sage-gingham'],
+    ['Blush stripe cotton', 'blush-stripe'], ['Mustard linen', 'mustard-linen'], ['Black floral rayon', 'black-floral']];
+  const dir = path.join(ROOT, 'seed-data', 'fabrics');
+  for (const [sku] of tuutoo) {
+    const row = db.prepare('SELECT id, fabrics FROM products WHERE sku = ?').get(sku);
+    if (!row || (json(row.fabrics, []) || []).length) continue;
+    const list = [];
+    for (const [name, f] of samples) {
+      const file = path.join(dir, `${f}.webp`);
+      if (fs.existsSync(file)) list.push({ id: randomToken(6), name, ...(await saveFabricImage(fs.readFileSync(file))) });
+    }
+    if (list.length) db.prepare('UPDATE products SET fabrics = ? WHERE id = ?').run(JSON.stringify(list), row.id);
   }
 }
 
