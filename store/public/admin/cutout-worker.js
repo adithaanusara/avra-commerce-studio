@@ -141,45 +141,30 @@ function blur(f, W, H, r) {
   return a;
 }
 
-// Skin tones (YCbCr box): hands resting on a dress keep their own colour in the fabric preview.
-function isSkin(rgba, i) {
-  const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
-  const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
-  return r > g && g > b && r - b > 25 && cb > 77 && cb < 127 && cr > 135 && cr < 175;
-}
-
 // Tops: the cloth model sometimes misses a panel (e.g. a dark embroidered yoke). Within each row, between the
 // leftmost and rightmost garment pixel, add person pixels whose colour is common in the garment already found.
 // Skin and hair are not in the garment's palette, and a head beside a raised sleeve is not between two garment edges.
-// whole: for the fabric preview mask — scan down to the hem, and in the lower part of the garment reach out to the
-// person's own edges (the model can miss a whole side panel of a skirt); skin, hair and background still stay out.
-function fillGaps(m, rgba, person, W, H, whole = false) {
+function fillGaps(m, rgba, person, W, H) {
   const bins = new Uint32Array(4096); let total = 0;
   const bin = (i) => ((rgba[i * 4] >> 4) << 8) | ((rgba[i * 4 + 1] >> 4) << 4) | (rgba[i * 4 + 2] >> 4);
   for (let i = 0; i < m.length; i++) if (m[i]) { bins[bin(i)]++; total++; }
   if (!total) return;
   const common = (b) => bins[b] > total * 0.002;
-  const skin = (i) => isSkin(rgba, i);
   let top = -1, bottom = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (m[y * W + x]) { if (top < 0) top = y; bottom = y; break; }
-  const last = whole ? bottom : top + Math.round((bottom - top) * 0.7); // yokes and panels sit high; skirts peek in at the hem
-  const wide = whole ? top + Math.round((bottom - top) * 0.4) : H;
+  const last = top + Math.round((bottom - top) * 0.7); // yokes and panels sit high; skirts peek in at the hem
   const add = [];
   for (let y = Math.max(0, top); y <= last; y++) {
     let a = -1, z = -1;
     for (let x = 0; x < W; x++) if (m[y * W + x]) { if (a < 0) a = x; z = x; }
-    if (a < 0) continue;
-    if (y >= wide) { while (a > 0 && person[y * W + a - 1] > 140) a--; while (z < W - 1 && person[y * W + z + 1] > 140) z++; a--; z++; }
-    if (z - a < 4) continue;
-    for (let x = a + 1; x < z; x++) { const i = y * W + x; if (!m[i] && person[i] > 140 && common(bin(i)) && !(whole && skin(i))) add.push(i); }
+    if (a < 0 || z - a < 4) continue;
+    for (let x = a + 1; x < z; x++) { const i = y * W + x; if (!m[i] && person[i] > 140 && common(bin(i))) add.push(i); }
   }
   for (const i of add) m[i] = 1;
 }
 
 // part: 'all' (default, whole outfit), 'upper' (tops only, for shirts) or 'garment' (one-piece: dress, or top+bottom when no dress class).
-// frame: return a mask of the whole photo (white where the clothes are, clear elsewhere), not a trimmed cut-out —
-// the shop lays a chosen fabric into that area of the same photo.
-async function cut(id, bitmap, part = 'all', frame = false) {
+async function cut(id, bitmap, part = 'all') {
   const k = Math.min(1, WORK / Math.max(bitmap.width, bitmap.height));
   const W = Math.round(bitmap.width * k), H = Math.round(bitmap.height * k);
   const base = new OffscreenCanvas(W, H), bg = base.getContext('2d');
@@ -226,7 +211,7 @@ async function cut(id, bitmap, part = 'all', frame = false) {
   const clothBig = upscale(cm, C, W, H), personBig = upscale(pm, P, W, H);
   let m = new Uint8Array(W * H);
   for (let i = 0; i < m.length; i++) m[i] = clothBig[i] > 110 ? 1 : 0;
-  if (part === 'upper' || frame) fillGaps(m, bg.getImageData(0, 0, W, H).data, personBig, W, H, frame && part !== 'upper');
+  if (part === 'upper') fillGaps(m, bg.getImageData(0, 0, W, H).data, personBig, W, H);
   const r = Math.max(1, Math.round(Math.max(3, W / 160) / 2));
   for (let it = 0; it < 2; it++) m = dilate(m, W, H, r);
   for (let it = 0; it < 2; it++) m = erode(m, W, H, r);
@@ -244,22 +229,6 @@ async function cut(id, bitmap, part = 'all', frame = false) {
     if (a > 12) { const x = i % W, y = (i - x) / W; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) throw new Error('No clothes found in this photo. Try a photo where the outfit is clearly visible.');
-  if (frame) {
-    const mk = new OffscreenCanvas(W, H), mg = mk.getContext('2d');
-    const md = mg.createImageData(W, H);
-    // Hands and arms over the clothes stay as photographed — unless the cloth itself is skin-toned (blush, beige).
-    const src = bg.getImageData(0, 0, W, H).data;
-    let inMask = 0, skinny = 0;
-    for (let i = 0; i < m.length; i++) if (px.data[i * 4 + 3] > 128) { inMask++; if (isSkin(src, i)) skinny++; }
-    if (skinny < inMask * 0.3) for (let i = 0; i < m.length; i++) if (isSkin(src, i)) px.data[i * 4 + 3] = 0;
-    for (let i = 0; i < m.length; i++) { md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = px.data[i * 4 + 3]; }
-    mg.putImageData(md, 0, 0);
-    const fs = Math.min(1, 1000 / H), out = new OffscreenCanvas(Math.round(W * fs), Math.round(H * fs)), og = out.getContext('2d');
-    og.imageSmoothingQuality = 'high';
-    og.drawImage(mk, 0, 0, out.width, out.height);
-    say(id, 'Done', 1);
-    return out.convertToBlob({ type: 'image/webp', quality: 0.9 });
-  }
   bg.putImageData(px, 0, 0);
   const pad = 8;
   x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(W - 1, x1 + pad); y1 = Math.min(H - 1, y1 + pad);
@@ -271,7 +240,7 @@ async function cut(id, bitmap, part = 'all', frame = false) {
   return out.convertToBlob({ type: 'image/webp', quality: 0.92 });
 }
 
-onmessage = async ({ data: { id, bitmap, part, frame } }) => {
-  try { postMessage({ id, blob: await cut(id, bitmap, part, frame) }); }
+onmessage = async ({ data: { id, bitmap, part } }) => {
+  try { postMessage({ id, blob: await cut(id, bitmap, part) }); }
   catch (e) { postMessage({ id, error: e?.message || 'Cut-out failed.' }); }
 };

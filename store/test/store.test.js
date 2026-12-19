@@ -699,31 +699,3 @@ test('dressora try-on: chosen colour photo goes to the relay, callback is signed
     db.prepare("DELETE FROM products WHERE sku = 'DR1'").run();
   }
 });
-
-test('fabric preview masks: admin only, one per photo, only on designs with fabrics, dropped when the photo goes', async () => {
-  const { login } = await import('../lib/auth.js');
-  const { default: sharp } = await import('sharp');
-  const { token, csrf } = login('owner', 'correct-horse-42-battery');
-  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
-  const png = await sharp({ create: { width: 200, height: 300, channels: 4, background: { r: 255, g: 255, b: 255, alpha: 0.8 } } }).png().toBuffer();
-  const imgs = [{ src: '/k.webp', thumb: '/k-t.webp', color: 'Black' }, { src: '/q.webp', thumb: '/q-t.webp', color: 'White' }];
-  const fabrics = [{ id: 'f1', name: 'Blue', src: '/f.webp', thumb: '/f-t.webp' }];
-  const id = Number(db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images, fabrics) VALUES ('FM1','fm-two','Fabric Mask',500000,'["S"]',3,?,?)`).run(JSON.stringify(imgs), JSON.stringify(fabrics)).lastInsertRowid);
-  try {
-    const up = (photo, headers = h) => { const fd = new FormData(); fd.append('photo', photo); fd.append('image', new Blob([png]), 'm.png'); return req(`/api/admin/products/${id}/fabric-mask`, { method: 'POST', headers, body: fd }); };
-    assert.equal((await up('/q.webp', {})).status, 401);
-    assert.equal((await up('/elsewhere.webp')).status, 400, 'only the product\'s own photos');
-    assert.equal((await up('/k.webp')).status, 200);
-    const r = await up('/q.webp');
-    assert.equal(r.status, 200);
-    const masks = (await r.json()).fabricMasks;
-    assert.deepEqual(Object.keys(masks).sort(), ['/k.webp', '/q.webp']);
-    const pub = (await (await req('/api/products/fm-two')).json()).product;
-    assert.match(pub.fabricMasks['/q.webp'], /^\/uploads\/.+\.webp$/);
-    // No fabrics → no masks served; changed photo → the old mask is dropped on save.
-    db.prepare("UPDATE products SET fabrics = '[]' WHERE id = ?").run(id);
-    assert.equal((await (await req('/api/products/fm-two')).json()).product.fabricMasks, undefined);
-    db.prepare('UPDATE products SET fabrics = ?, images = ? WHERE id = ?').run(JSON.stringify(fabrics), JSON.stringify([imgs[0], { ...imgs[1], src: '/q2.webp' }]), id);
-    assert.deepEqual(Object.keys((await (await req('/api/products/fm-two')).json()).product.fabricMasks), ['/k.webp'], 'the replaced photo loses its mask');
-  } finally { db.prepare('DELETE FROM products WHERE id = ?').run(id); }
-});

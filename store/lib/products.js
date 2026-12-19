@@ -71,23 +71,6 @@ export function colorCutouts(id, images, all = getSettings().colorCutouts) {
   return out;
 }
 
-/** A product's fabric preview masks as {photoSrc: maskSrc} (also reads the older {key: {src, from}} form). */
-export function maskMap(stored) {
-  const out = {};
-  for (const [k, v] of Object.entries(stored || {})) {
-    if (typeof v === 'string') out[k] = v;
-    else if (v?.src && v.from) out[v.from] = v.src;
-  }
-  return out;
-}
-
-/** Fabric preview masks for the photos the product still has: {photoSrc: maskSrc}. */
-export function fabricMasks(id, images, all = getSettings().fabricMasks) {
-  const masks = maskMap(all?.[id]), out = {};
-  for (const [photo, src] of Object.entries(masks)) if (images.some((im) => im.src === photo)) out[photo] = src;
-  return out;
-}
-
 const BASE = `SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p LEFT JOIN categories c ON c.id = p.category_id`;
 
 export function listProducts({ category, q, sort, page = 1, limit = 24, featured, sale, admin = false, ids } = {}) {

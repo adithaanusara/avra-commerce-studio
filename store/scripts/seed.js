@@ -187,27 +187,6 @@ if (!s.hero?.length) {
   }
 }
 
-// Fabric preview masks (where the clothes are in each photo), made by the admin cut-out AI and saved in
-// seed-data/fabric-masks as <sku>-<photo number>.webp, so a chosen fabric shows on every photo straight away.
-{
-  const dir = path.join(ROOT, 'seed-data', 'fabric-masks');
-  const all = { ...(getSettings().fabricMasks || {}) };
-  let changed = false;
-  for (const [sku] of tuutoo) {
-    const row = db.prepare('SELECT id, images, fabrics FROM products WHERE sku = ?').get(sku);
-    if (!row || !(json(row.fabrics, []) || []).length) continue;
-    const masks = { ...(all[row.id] || {}) };
-    for (const [n, photo] of json(row.images, []).entries()) {
-      const file = path.join(dir, `${sku.toLowerCase()}-${n + 1}.webp`);
-      if (!photo?.src || masks[photo.src] || !fs.existsSync(file)) continue;
-      masks[photo.src] = (await saveBannerImage(fs.readFileSync(file), { maxWidth: 1000, minWidth: 100 })).src;
-      changed = true;
-    }
-    if (Object.keys(masks).length) all[row.id] = masks;
-  }
-  if (changed) saveSettings({ fabricMasks: all });
-}
-
 // A sample gift pack (seed-data/giftpacks) so the Gift Packs page isn't empty on the preview.
 // Only added when the shop has no gift packs yet — Admin → Gift packs can change or delete it.
 if (!db.prepare('SELECT 1 FROM gift_packs LIMIT 1').get()) {

@@ -1,7 +1,6 @@
 import { ready, api, $, $$, esc, cart, toast, productCard, priceHtml, bnplLine, icon, wishlist } from './common.js';
 import { dropIntoBag } from './bag.js';
 import { mountDressora } from '/dressora/dressora-mount.js';
-import { fabricPreview } from './fabric-preview.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 const params = new URLSearchParams(location.search);
@@ -248,7 +247,7 @@ $$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {
   $$('#colors .color-btn').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   $('#color-name').textContent = state.color;
   $('#pdp-error').hidden = true;
-  if (redraw) { renderGallery(); showFabric(false); }
+  if (redraw) renderGallery();
   // The try-on popup shows (and sends) the chosen colour.
   const fitImg = document.querySelector('.ai-fit-checker__garment-img');
   if (fitImg) fitImg.src = colors.find((c) => c.name === state.color)?.thumb || fitImg.src;
@@ -267,57 +266,13 @@ $$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
   $('#fabric-name').textContent = f ? f.name : 'As shown';
   const pv = $('#fab-preview');
   pv.hidden = !f;
-  pv.innerHTML = f ? `Made to order in this fabric · 7–14 working days · <button type="button" class="fab-zoom">See closer</button>${p.fabricMasks ? '<br><span class="fab-hint">The photo shows a preview in this fabric; the real piece may differ slightly.</span>' : ''}` : '';
+  pv.innerHTML = f ? `Made to order in this fabric · 7–14 working days · <button type="button" class="fab-zoom">See closer</button>` : '';
   pv.querySelector('.fab-zoom')?.addEventListener('click', () => openFabricViewer(fabrics.indexOf(f)));
   // Ready-made stock doesn't matter for a made-to-order fabric.
   $$('#sizes .size-btn:not(.custom-size)').forEach((x) => { x.disabled = soldOut && !f; });
   if (soldOut && !f && state.size && state.size !== 'Custom') selectSize(null);
   $('#pdp-error').hidden = true;
-  showFabric(true);
 }));
-
-// The chosen fabric drawn on the design (2D), on every photo of the shown colour (front, back, side…) and in the
-// full-screen viewer. Each photo needs the mask the admin makes automatically; a photo without one stays as it is.
-let fabricRun = 0;
-async function showFabric(reveal) {
-  const run = ++fabricRun;
-  const slideEls = [...(slides?.children || [])], thumbEls = $$('#thumbs button img'), lbEls = $$('.lb-track img', lb);
-  const sets = imgs.map((im, i) => ({ im, i, mask: p.fabricMasks?.[im.src], els: [slideEls[i]?.querySelector('img'), thumbEls[i], lbEls[i]].filter(Boolean) }));
-  for (const { els } of sets) for (const el of els) el.dataset.orig ||= el.getAttribute('src');
-  const reset = ({ i, els }) => {
-    for (const el of els) el.src = el.dataset.orig;
-    slideEls[i]?.classList.remove('fab-on', 'fab-busy'); slideEls[i]?.querySelector('.fab-tag')?.remove();
-  };
-  if (!state.fabric) { sets.forEach(reset); return; }
-  const f = state.fabric;
-  const todo = sets.filter((x) => x.mask);
-  sets.filter((x) => !x.mask).forEach(reset);
-  todo.forEach(({ i }) => slideEls[i]?.classList.add('fab-busy'));
-  let first = true;
-  for (const set of todo) {
-    const { im, i, mask, els } = set;
-    const slide = slideEls[i];
-    try {
-      const url = await fabricPreview(im.src, mask, f.src);
-      if (run !== fabricRun) return;
-      for (const el of els) el.src = url;
-      if (slide) {
-        slide.classList.add('fab-on');
-        let tag = slide.querySelector('.fab-tag');
-        if (!tag) { tag = document.createElement('span'); tag.className = 'fab-tag'; slide.append(tag); }
-        tag.textContent = `Preview · ${f.name}`;
-      }
-      if (reveal && first) {
-        first = false;
-        if (matchMedia('(min-width: 901px)').matches) {
-          const r = slide?.getBoundingClientRect();
-          if (r && (r.bottom < 120 || r.top > innerHeight)) slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } else if (!todo.some((x) => x.i === gallery?.index)) gallery?.go(i);
-      }
-    } catch { if (run === fabricRun) reset(set); }
-    finally { if (run === fabricRun) slide?.classList.remove('fab-busy'); }
-  }
-}
 
 // "See closer": the fabric photos in the same viewer as the product photos (stays on this page).
 let fabLb = null, fabSlider = null;
