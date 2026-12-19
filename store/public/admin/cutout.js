@@ -17,14 +17,15 @@ function getWorker() {
   return worker;
 }
 
-/** Image file / Blob / same-origin URL → transparent WebP Blob of just the clothes. */
-export async function autoCutout(source, onProgress, part = 'all') {
+/** Image file / Blob / same-origin URL → transparent WebP Blob of just the clothes
+    (frame: a whole-photo mask of where the clothes are, for the shop's fabric preview). */
+export async function autoCutout(source, onProgress, part = 'all', frame = false) {
   const blob = typeof source === 'string' ? await (await fetch(source, { credentials: 'same-origin' })).blob() : source;
   const bitmap = await createImageBitmap(blob);
   const id = ++seq;
   return new Promise((resolve, reject) => {
     jobs.set(id, { resolve, reject, onProgress });
-    getWorker().postMessage({ id, bitmap, part }, [bitmap]);
+    getWorker().postMessage({ id, bitmap, part, frame }, [bitmap]);
   });
 }
 

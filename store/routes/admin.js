@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
-import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
+import { listProducts, getProductById, publicProduct, productFabrics, productColors, maskPhoto, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
@@ -190,7 +190,7 @@ router.delete('/categories/:id', (req, res) => {
 function adminProduct(p) {
   const pub = publicProduct(p);
   return { ...pub, stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []), railCut: (getSettings().cutouts || {})[p.id] || null,
-    colorCuts: (getSettings().colorCutouts || {})[p.id] || {} };
+    colorCuts: (getSettings().colorCutouts || {})[p.id] || {}, fabricMasks: (getSettings().fabricMasks || {})[p.id] || {} };
 }
 
 /** Drops colour cut-outs whose colour is gone or whose first photo changed (all of them when the product is deleted). */
@@ -204,6 +204,18 @@ function pruneColorCuts(id, images = []) {
   if (!changed) return;
   if (Object.keys(cuts).length) all[id] = cuts; else delete all[id];
   saveSettings({ colorCutouts: all });
+}
+
+/** Drops fabric preview masks whose photo changed or whose colour is gone (all of them when the product is deleted). */
+function pruneFabricMasks(id, images = []) {
+  const all = { ...(getSettings().fabricMasks || {}) }, masks = { ...(all[id] || {}) };
+  let changed = false;
+  for (const [key, m] of Object.entries(masks)) {
+    if (maskPhoto(images, key)?.src !== m?.from) { if (m?.src) deleteImageFiles([{ src: m.src }]); delete masks[key]; changed = true; }
+  }
+  if (!changed) return;
+  if (Object.keys(masks).length) all[id] = masks; else delete all[id];
+  saveSettings({ fabricMasks: all });
 }
 
 router.get('/products', (req, res) => {
@@ -405,6 +417,7 @@ router.put('/products/:id', upload.array('images', 20), async (req, res) => {
     front, back, cuts.try_on_cut, cuts.try_on_back_cut, f.garment_type, f.garment_style, f.garment_length, f.sleeve_length, f.customizable, f.featured, f.active, id);
   deleteImageFiles(removed);
   pruneColorCuts(id, images);
+  pruneFabricMasks(id, images);
   saveHomeRows(id, req.body);
   res.json(adminProduct(getProductById(id)));
 });
@@ -427,6 +440,7 @@ router.delete('/products/:id', (req, res) => {
   if (!p) throw new HttpError(404, 'Product not found.');
   db.prepare('DELETE FROM products WHERE id = ?').run(p.id);
   pruneColorCuts(p.id);
+  pruneFabricMasks(p.id);
   deleteImageFiles([...json(p.images, []), ...productFabrics(p), ...[p.size_guide, p.try_on_cut, p.try_on_back_cut].map((v) => json(v, null)).filter((v) => v?.src)]);
   res.json({ ok: true });
 });
@@ -939,6 +953,26 @@ router.post('/products/:id/color-cut', upload.single('image'), async (req, res) 
   cuts[color] = { ...im, from: images.find((x) => x.color === color).src };
   all[id] = cuts;
   saveSettings({ colorCutouts: all });
+  res.json(adminProduct(getProductById(id)));
+});
+
+// Where the clothes are in a colour's first photo (made automatically in the admin), for the shop's fabric preview.
+// color: the colour name, or '_' for a design without colours.
+router.post('/products/:id/fabric-mask', upload.single('image'), async (req, res) => {
+  const id = int(req.params.id, { min: 1, name: 'Product' });
+  const p = getProductById(id);
+  if (!p) throw new HttpError(404, 'Product not found.');
+  if (!req.file) throw bad('Choose the mask image.');
+  const images = json(p.images, []);
+  const key = str(req.body?.color, { max: 40, required: true, name: 'Colour' });
+  const photo = maskPhoto(images, key);
+  if (!photo || (key === '_' && productColors(images).length)) throw bad('That colour is not on this product.');
+  const im = await saveBannerImage(req.file.buffer, { maxWidth: 1000, minWidth: 100 });
+  const all = { ...(getSettings().fabricMasks || {}) }, masks = { ...(all[id] || {}) };
+  if (masks[key]?.src) deleteImageFiles([{ src: masks[key].src }]);
+  masks[key] = { src: im.src, from: photo.src };
+  all[id] = masks;
+  saveSettings({ fabricMasks: all });
   res.json(adminProduct(getProductById(id)));
 });
 

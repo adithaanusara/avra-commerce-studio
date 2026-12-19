@@ -45,7 +45,7 @@ function start(username) {
   $('#login-view').hidden = true; $('#app').hidden = false;
   $('#who').textContent = username; const av = $('.avatar'); if (av) av.textContent = String(username || '?').charAt(0);
   route();
-  setTimeout(() => sweepRailCuts().then(sweepColorCuts), 2500);
+  setTimeout(() => sweepRailCuts().then(sweepColorCuts).then(sweepFabricMasks), 2500);
 }
 
 /* ---------------- Router ---------------- */
@@ -344,6 +344,46 @@ async function ensureColorCuts(prod, say) {
     return prod;
   } finally { colorCutting.delete(prod.id); }
 }
+// Designs with fabrics: a mask of where the clothes are in each colour's first photo (made by the same AI),
+// so the shop can show the design in a chosen fabric. Redone when that photo changes.
+const masking = new Set();
+const maskKeys = (raw) => { const names = [...new Set(raw.map((im) => im.color).filter(Boolean))]; return names.length ? names : (raw.length ? ['_'] : []); };
+async function ensureFabricMasks(prod, say) {
+  const raw = prod?.rawImages || [];
+  if (!prod?.fabrics?.length || masking.has(prod.id)) return prod;
+  const first = (k) => (k === '_' ? raw[0] : raw.find((im) => im.color === k));
+  const need = maskKeys(raw).filter((k) => prod.fabricMasks?.[k]?.from !== first(k)?.src);
+  if (!need.length) return prod;
+  masking.add(prod.id);
+  try {
+    const { autoCutout } = await import('/admin/cutout.js');
+    for (const k of need) {
+      const label = k === '_' ? 'Fabric preview' : `${k} fabric preview`;
+      try {
+        const blob = await autoCutout(first(k).src, ({ stage, pct }) => say(`${label}: ${stage} · ${Math.round(pct * 100)}%`), prod.garmentType === 'shirt' ? 'upper' : 'all', true);
+        const fd = new FormData(); fd.append('color', k); fd.append('image', blob, 'mask.webp');
+        prod = await api(`/products/${prod.id}/fabric-mask`, { method: 'POST', form: fd });
+      } catch (e) { toast(`${label}: ${e.message}`, true); }
+    }
+    return prod;
+  } finally { masking.delete(prod.id); }
+}
+let sweptMasks = false;
+async function sweepFabricMasks() {
+  if (sweptMasks) return; sweptMasks = true;
+  try {
+    let made = 0;
+    for (let page = 1, pages = 1; page <= pages; page++) {
+      const r = await api(`/products?page=${page}`); pages = r.pages;
+      for (const p of r.products) {
+        const before = Object.keys(p.fabricMasks || {}).length;
+        const after = await ensureFabricMasks(p, () => {});
+        made += Math.max(0, Object.keys(after.fabricMasks || {}).length - before);
+      }
+    }
+    if (made) toast(`Fabric previews ready (${made})`);
+  } catch { sweptMasks = false; }
+}
 let sweptColors = false;
 async function sweepColorCuts() {
   if (sweptColors) return; sweptColors = true;
@@ -631,6 +671,7 @@ async function productForm(idArg) {
       saved = await makeTryOnCuts(saved, (msg) => { btn.textContent = msg; }) || saved;
       saved = await ensureRailCut(saved, (msg) => { btn.textContent = msg; });
       saved = await ensureColorCuts(saved, (msg) => { btn.textContent = msg; });
+      saved = await ensureFabricMasks(saved, (msg) => { btn.textContent = msg; });
       if (isNew) location.hash = `#/products/${saved.id}`; else productForm(String(saved.id));
     } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; btn.textContent = 'Save'; }
   });
@@ -643,7 +684,7 @@ function fabricsEditor(p) {
   let busy = false;
   const run = async (fn) => {
     if (busy) return; busy = true;
-    try { list = (await fn()).fabrics || []; draw(); } catch (e) { toast(e.message, true); } finally { busy = false; }
+    try { const r = await fn(); list = r.fabrics || []; draw(); ensureFabricMasks({ ...r, garmentType: r.garmentType ?? p.garmentType }, () => {}).then((m) => { if (m !== r) toast('Fabric preview ready'); }); } catch (e) { toast(e.message, true); } finally { busy = false; }
   };
   function draw() {
     box.innerHTML = `${list.length ? `<div class="fab-list">${list.map((f, n) => `<div class="fab-row" data-fid="${esc(f.id)}">

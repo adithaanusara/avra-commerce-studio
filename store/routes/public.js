@@ -3,7 +3,7 @@ import { publicHero } from '../lib/hero.js';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
-import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow, colorCutouts } from '../lib/products.js';
+import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow, colorCutouts, fabricMasks } from '../lib/products.js';
 import { listPacks, getPackBySlug, getPackById, publicPack, giftPageText } from '../lib/giftpacks.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
 import { HttpError, safeEqual, str, json } from '../lib/util.js';
@@ -125,6 +125,9 @@ router.get('/products/:slug', (req, res) => {
   if (c) product.cutout = c;
   const cc = colorCutouts(p.id, json(p.images, []));
   if (Object.keys(cc).length) product.colorCutouts = cc;
+  // Where the clothes are in each colour's first photo, so a chosen fabric can be shown on the design.
+  const fm = product.fabrics.length ? fabricMasks(p.id, json(p.images, [])) : {};
+  if (Object.keys(fm).length) product.fabricMasks = fm;
   res.json({ product, related: related.map(publicProduct) });
 });
 

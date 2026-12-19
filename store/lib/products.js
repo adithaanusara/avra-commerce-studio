@@ -71,6 +71,16 @@ export function colorCutouts(id, images, all = getSettings().colorCutouts) {
   return out;
 }
 
+/** First photo of a colour ('_' = the product's first photo, for designs without colours). */
+export const maskPhoto = (images, key) => (key === '_' ? images[0] : images.find((im) => im.color === key));
+
+/** Fabric preview masks that still match their photo: {colourName | '_': src}. */
+export function fabricMasks(id, images, all = getSettings().fabricMasks) {
+  const masks = all?.[id] || {}, out = {};
+  for (const [key, m] of Object.entries(masks)) if (m?.src && m.from && maskPhoto(images, key)?.src === m.from) out[key] = m.src;
+  return out;
+}
+
 const BASE = `SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p LEFT JOIN categories c ON c.id = p.category_id`;
 
 export function listProducts({ category, q, sort, page = 1, limit = 24, featured, sale, admin = false, ids } = {}) {
