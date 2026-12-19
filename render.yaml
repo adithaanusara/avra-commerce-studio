@@ -27,3 +27,9 @@ services:
         value: smtp.gmail.com
       - key: SMTP_PORT
         value: "465"
+      # Dressora virtual try-on. Paste the relay address into Render → Environment (never into git or HTML).
+      # Optional: DRESSORA_CALLBACK_SECRET (a long random string; made at start-up when left out).
+      - key: DRESSORA_WEBHOOK_URL
+        sync: false
+      - key: DRESSORA_OUTPUT_RESOLUTION
+        value: "512"

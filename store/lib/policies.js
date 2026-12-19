@@ -10,7 +10,7 @@
 // Every character is HTML-escaped first, so nothing typed here can inject markup or script.
 import { getSettings, saveSettings } from './db.js';
 
-const DEFAULT_DATE = '2026-12-05';
+const DEFAULT_DATE = '2026-12-19';
 export const MAX_POLICY_CHARS = 40000;
 
 const num = (v) => Number(v || 0).toLocaleString('en-US');
@@ -79,6 +79,8 @@ The 3D fitting room estimates your measurements from photos **inside your own br
 
 Measurements estimated from photos are approximate. Please check them; you can edit every value before ordering.
 
+**Virtual try-on (Dressora).** The "Try Fiton With Dressora" button on a product page works differently: it is optional, and only if you choose to use it, the photo you pick **is uploaded** so our try-on partner Dressora can make a picture of you wearing that item. Before it is shared we remove the photo's hidden details (such as location and camera data). Your photo and the product photo are sent to Dressora's service, which creates the try-on picture and sends it back. Your photo is deleted from our server after about 15 minutes, and the try-on picture after about 30 minutes. Recent try-ons are kept only in your own browser on that device for one hour. We do not use these photos for anything else and do not add them to your order.
+
 ## 3. How we use your information
 - To process, tailor, deliver and support your order, including contacting you about it.
 - To handle exchanges, refunds and complaints.
@@ -91,6 +93,7 @@ We do not sell your personal information, and we do not use it for third-party a
 - **Payment providers** — PayHere (card and online payments) and Koko (instalment payments) receive the details needed to take your payment, under their own privacy policies.
 - **WhatsApp (Meta)** — when an order is paid, an order summary (PDF) including your name, contact details, address, items and measurements is sent to our business WhatsApp so our team can prepare it.
 - **Courier partners** — your name, phone and address for delivery.
+- **Dressora (virtual try-on)** — only when you use the try-on button: the photo you upload and the product photo, to create your try-on picture.
 - **Hosting provider** — stores our website and order database.
 - Authorities, when required by law.
 

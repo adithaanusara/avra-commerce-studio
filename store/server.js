@@ -14,6 +14,7 @@ import { publicHero } from './lib/hero.js';
 import { router as publicApi } from './routes/public.js';
 import { router as adminApi } from './routes/admin.js';
 import { router as paymentsApi } from './routes/payments.js';
+import dressoraTryon from './lib/dressora-tryon.cjs';
 
 const PUBLIC = path.join(ROOT, 'public');
 const app = express();
@@ -98,6 +99,33 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+/* ---------- Dressora virtual try-on (same flow as the WordPress plugin) ---------- */
+// The shopper photo is saved under /uploads/dressora-temp/ for the relay to download, the relay posts
+// the result back to /api/dressora/try-on-complete, and the popup polls /try-on-status.
+// The relay address (DRESSORA_WEBHOOK_URL) lives only in the server environment.
+// The callback secret: DRESSORA_CALLBACK_SECRET, else one is made when the server starts
+// (fine on one instance: pending try-ons are kept on this machine anyway).
+const dressoraSecret = process.env.DRESSORA_CALLBACK_SECRET || crypto.randomBytes(32).toString('hex');
+app.use('/api/dressora', dressoraTryon.createDressoraHandler({
+  uploadsDir: config.uploadDir,
+  publicBaseUrl: process.env.PUBLIC_BASE_URL || config.baseUrl,
+  callbackSecret: dressoraSecret,
+  // The garment is the chosen colour's first photo (its jpg), else the product's try-on photo.
+  findProduct: (slug, fields = {}) => {
+    const raw = getProductBySlug(slug);
+    const p = publicProduct(raw);
+    if (!p) return null;
+    const color = String(fields.color || '').slice(0, 60);
+    if (color && p.colors.length && color !== p.colors[0].name) {
+      let images = [];
+      try { images = JSON.parse(raw.images || '[]'); } catch { images = []; }
+      const first = images.find((im) => im.color === color);
+      if (first?.tryon) p.tryOnImage = first.tryon;
+    }
+    return p;
+  },
+}));
+
 app.use('/api', publicApi);
 app.use('/api/admin', adminApi);
 app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found.')));
@@ -105,7 +133,11 @@ app.use('/api', (req, res, next) => next(new HttpError(404, 'Not found.')));
 /* ---------- Uploaded images ---------- */
 app.use('/uploads', express.static(config.uploadDir, {
   maxAge: '30d', immutable: true, index: false, dotfiles: 'deny',
-  setHeaders: (res) => res.set('X-Content-Type-Options', 'nosniff'),
+  setHeaders: (res, filePath) => {
+    res.set('X-Content-Type-Options', 'nosniff');
+    // Try-on photos are personal and short-lived: never cached or indexed.
+    if (filePath.includes(`${path.sep}dressora-temp${path.sep}`)) res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' });
+  },
 }));
 
 /* ---------- onnxruntime-web (only the files the admin cut-out worker loads) ---------- */

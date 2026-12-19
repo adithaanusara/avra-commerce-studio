@@ -313,7 +313,7 @@ test('policies: admin text is rendered safely and only admins can change it', as
   // public page shows the default text with today's settings
   let page = await (await req('/terms.html')).text();
   assert.match(page, /1\. Orders/);
-  assert.match(page, /Last updated: 5 December 2026/);
+  assert.match(page, /Last updated: 19 December 2026/);
   assert.doesNotMatch(page, /<!--policy/);
 
   // not signed in: cannot read or change
@@ -637,4 +637,65 @@ test('colour cut-outs: admin uploads one per colour, shoppers get the chosen col
   db.prepare('UPDATE products SET images = ? WHERE id = ?').run(JSON.stringify([imgs[0], { ...imgs[1], src: '/w2.webp' }]), id);
   assert.equal((await (await req('/api/products/cc-two-tone')).json()).product.colorCutouts, undefined);
   db.prepare('DELETE FROM products WHERE id = ?').run(id);
+});
+
+test('dressora try-on: chosen colour photo goes to the relay, callback is signed, result is copied to the shop', async () => {
+  const sharp = (await import('sharp')).default;
+  const http = await import('node:http');
+  const png = await sharp({ create: { width: 40, height: 60, channels: 3, background: '#a0f' } }).png().toBuffer();
+  const got = [];
+  const relay = http.createServer(async (rq, rs) => {
+    if (rq.url === '/out.png') { rs.setHeader('content-type', 'image/png'); rs.end(png); return; }
+    let b = ''; for await (const c of rq) b += c;
+    got.push(JSON.parse(b));
+    rs.setHeader('content-type', 'application/json'); rs.end('{"ok":true}');
+  });
+  await new Promise((r) => relay.listen(0, '127.0.0.1', r));
+  const relayBase = `http://127.0.0.1:${relay.address().port}`;
+  process.env.DRESSORA_WEBHOOK_URL = relayBase + '/hook';
+  const imgs = [{ src: '/uploads/a.webp', thumb: '/uploads/a-t.webp', tryon: '/uploads/a.jpg', color: 'Black' }, { src: '/uploads/b.webp', thumb: '/uploads/b-t.webp', tryon: '/uploads/b.jpg', color: 'White' }];
+  db.prepare(`INSERT INTO products (sku, slug, name, price, sizes, stock, images, try_on_image) VALUES ('DR1','dr-two','Dr Two',100000,'["M","L"]',3,?, '/uploads/a.jpg')`).run(JSON.stringify(imgs));
+  try {
+    // A phone photo with location data: the copy shared with the relay has no metadata.
+    const photo = await sharp({ create: { width: 300, height: 500, channels: 3, background: '#ccc' } }).withExif({ IFD0: { Make: 'TestPhone' } }).jpeg().toBuffer();
+    const fd = new FormData();
+    fd.append('product_id', 'dr-two'); fd.append('request_id', 'req-1'); fd.append('size', 'L'); fd.append('color', 'White');
+    fd.append('person_image', new Blob([photo], { type: 'image/jpeg' }), 'me.jpg');
+    const start = await (await req('/api/dressora/try-on', { method: 'POST', body: fd })).json();
+    assert.equal(start.status, 'pending');
+    for (let i = 0; i < 50 && !got.length; i++) await new Promise((r) => setTimeout(r, 50));
+    const p = got[0];
+    assert.ok(p.garmentImage.endsWith('/uploads/b.jpg'), 'White photo is the garment');
+    assert.equal(p.size, 'L');
+    assert.match(p.personImage, /\/uploads\/dressora-temp\/person-[a-z0-9]+-[0-9a-f]{32}\.jpg$/);
+    const stored = path.join(tmp, 'uploads', 'dressora-temp', p.personImage.split('/').pop());
+    assert.equal((await sharp(fs.readFileSync(stored)).metadata()).exif, undefined, 'metadata removed');
+    const served = await req('/uploads/dressora-temp/' + p.personImage.split('/').pop());
+    assert.equal(served.headers.get('cache-control'), 'private, no-store');
+
+    const pending = await (await req('/api/dressora/try-on-status', { method: 'POST', json: { request_id: 'req-1' } })).json();
+    assert.equal(pending.status, 'pending');
+    const forged = await req('/api/dressora/try-on-complete', { method: 'POST', json: { requestId: 'req-1', resultImageUrl: relayBase + '/out.png' }, headers: { 'X-AI-Fit-Token': 'wrong' } });
+    assert.equal(forged.status, 403);
+    const ok = await req('/api/dressora/try-on-complete', { method: 'POST', json: { requestId: 'req-1', resultImageUrl: relayBase + '/out.png' }, headers: { 'X-AI-Fit-Token': p.callbackToken } });
+    assert.equal(ok.status, 200);
+    const done = await (await req('/api/dressora/try-on-status', { method: 'POST', json: { request_id: 'req-1' } })).json();
+    assert.equal(done.status, 'completed');
+    assert.match(done.resultImageUrl, /\/uploads\/dressora-temp\/result-[a-z0-9]+-[0-9a-f]{32}\.png$/, 'result copied to the shop');
+
+    // The main colour uses the product's try-on photo; an unknown product is refused.
+    const fd2 = new FormData();
+    fd2.append('product_id', 'dr-two'); fd2.append('request_id', 'req-2');
+    fd2.append('person_image', new Blob([photo], { type: 'image/jpeg' }), 'me.jpg');
+    await req('/api/dressora/try-on', { method: 'POST', body: fd2 });
+    for (let i = 0; i < 50 && got.length < 2; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(got[1].garmentImage.endsWith('/uploads/a.jpg'));
+    assert.equal(got[1].size, 'M');
+    const fd3 = new FormData();
+    fd3.append('product_id', 'nope'); fd3.append('person_image', new Blob([photo], { type: 'image/jpeg' }), 'me.jpg');
+    assert.equal((await req('/api/dressora/try-on', { method: 'POST', body: fd3 })).status, 400);
+  } finally {
+    relay.close(); delete process.env.DRESSORA_WEBHOOK_URL;
+    db.prepare("DELETE FROM products WHERE sku = 'DR1'").run();
+  }
 });

@@ -1,5 +1,6 @@
 import { ready, api, $, $$, esc, cart, toast, productCard, priceHtml, bnplLine, icon, wishlist } from './common.js';
 import { dropIntoBag } from './bag.js';
+import { mountDressora } from '/dressora/dressora-mount.js';
 
 const slug = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
 const params = new URLSearchParams(location.search);
@@ -223,6 +224,13 @@ $('#info').innerHTML = `
   </div>`;
 
 
+// Dressora virtual try-on button, just above "Add to bag" (popup + flow in /dressora/).
+mountDressora({ product: p, getSize: () => state.size, getColor: () => state.color || shownColor() });
+if (state.color && state.color !== colors[0]?.name) {
+  const fitImg = document.querySelector('.ai-fit-checker__garment-img');
+  if (fitImg) fitImg.src = colors.find((c) => c.name === state.color)?.thumb || fitImg.src;
+}
+
 /* ---------- Info column (desktop): pinned just under the header; see .pdp-info in store.css ---------- */
 const pinInfo = () => {
   const header = Math.ceil(document.querySelector('header.site-header')?.getBoundingClientRect().height || 0);
@@ -240,6 +248,9 @@ $$('#colors .color-btn').forEach((b) => b.addEventListener('click', () => {
   $('#color-name').textContent = state.color;
   $('#pdp-error').hidden = true;
   if (redraw) renderGallery();
+  // The try-on popup shows (and sends) the chosen colour.
+  const fitImg = document.querySelector('.ai-fit-checker__garment-img');
+  if (fitImg) fitImg.src = colors.find((c) => c.name === state.color)?.thumb || fitImg.src;
   const u = new URL(location.href); u.searchParams.set('color', state.color); history.replaceState(null, '', u);
 }));
 
