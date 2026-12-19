@@ -276,42 +276,47 @@ $$('#fabrics .fab-btn').forEach((b) => b.addEventListener('click', () => {
   showFabric(true);
 }));
 
-// The chosen fabric drawn on the design (2D): the shown colour's first photo, its clothes filled with the fabric.
-// Needs the mask the admin makes automatically; without one the note above is all that changes.
+// The chosen fabric drawn on the design (2D), on every photo of the shown colour (front, back, side…) and in the
+// full-screen viewer. Each photo needs the mask the admin makes automatically; a photo without one stays as it is.
 let fabricRun = 0;
 async function showFabric(reveal) {
   const run = ++fabricRun;
-  const key = colors.length ? shownColor() : '_';
-  const mask = p.fabricMasks?.[key];
-  const at = colors.length ? imgs.findIndex((im) => im.color === key) : 0;
-  const slide = slides?.children[at], img = slide?.querySelector('img');
-  if (!img) return;
-  const thumb = $$('#thumbs button img')[at];
-  img.dataset.orig ||= img.getAttribute('src');
-  if (thumb) thumb.dataset.orig ||= thumb.getAttribute('src');
-  const restore = () => {
-    img.src = img.dataset.orig; if (thumb) thumb.src = thumb.dataset.orig;
-    slide.classList.remove('fab-on', 'fab-busy'); slide.querySelector('.fab-tag')?.remove();
+  const slideEls = [...(slides?.children || [])], thumbEls = $$('#thumbs button img'), lbEls = $$('.lb-track img', lb);
+  const sets = imgs.map((im, i) => ({ im, i, mask: p.fabricMasks?.[im.src], els: [slideEls[i]?.querySelector('img'), thumbEls[i], lbEls[i]].filter(Boolean) }));
+  for (const { els } of sets) for (const el of els) el.dataset.orig ||= el.getAttribute('src');
+  const reset = ({ i, els }) => {
+    for (const el of els) el.src = el.dataset.orig;
+    slideEls[i]?.classList.remove('fab-on', 'fab-busy'); slideEls[i]?.querySelector('.fab-tag')?.remove();
   };
-  if (!state.fabric || !mask) { restore(); return; }
-  slide.classList.add('fab-busy');
-  try {
-    const url = await fabricPreview(img.dataset.orig, mask, state.fabric.src);
-    if (run !== fabricRun) return;
-    img.src = url; if (thumb) thumb.src = url;
-    slide.classList.add('fab-on');
-    let tag = slide.querySelector('.fab-tag');
-    if (!tag) { tag = document.createElement('span'); tag.className = 'fab-tag'; slide.append(tag); }
-    tag.textContent = `Preview · ${state.fabric.name}`;
-    img.alt = `${p.name} – preview in ${state.fabric.name}`;
-    if (reveal) {
-      if (matchMedia('(min-width: 901px)').matches) {
-        const r = slide.getBoundingClientRect();
-        if (r.bottom < 120 || r.top > innerHeight * 0.6) slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else gallery?.go(at);
-    }
-  } catch { if (run === fabricRun) restore(); }
-  finally { if (run === fabricRun) slide.classList.remove('fab-busy'); }
+  if (!state.fabric) { sets.forEach(reset); return; }
+  const f = state.fabric;
+  const todo = sets.filter((x) => x.mask);
+  sets.filter((x) => !x.mask).forEach(reset);
+  todo.forEach(({ i }) => slideEls[i]?.classList.add('fab-busy'));
+  let first = true;
+  for (const set of todo) {
+    const { im, i, mask, els } = set;
+    const slide = slideEls[i];
+    try {
+      const url = await fabricPreview(im.src, mask, f.src);
+      if (run !== fabricRun) return;
+      for (const el of els) el.src = url;
+      if (slide) {
+        slide.classList.add('fab-on');
+        let tag = slide.querySelector('.fab-tag');
+        if (!tag) { tag = document.createElement('span'); tag.className = 'fab-tag'; slide.append(tag); }
+        tag.textContent = `Preview · ${f.name}`;
+      }
+      if (reveal && first) {
+        first = false;
+        if (matchMedia('(min-width: 901px)').matches) {
+          const r = slide?.getBoundingClientRect();
+          if (r && (r.bottom < 120 || r.top > innerHeight)) slide.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else if (!todo.some((x) => x.i === gallery?.index)) gallery?.go(i);
+      }
+    } catch { if (run === fabricRun) reset(set); }
+    finally { if (run === fabricRun) slide?.classList.remove('fab-busy'); }
+  }
 }
 
 // "See closer": the fabric photos in the same viewer as the product photos (stays on this page).

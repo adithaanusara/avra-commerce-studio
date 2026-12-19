@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
-import { listProducts, getProductById, publicProduct, productFabrics, productColors, maskPhoto, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
+import { listProducts, getProductById, publicProduct, productFabrics, productColors, maskMap, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
@@ -190,7 +190,7 @@ router.delete('/categories/:id', (req, res) => {
 function adminProduct(p) {
   const pub = publicProduct(p);
   return { ...pub, stock: p.stock, active: !!p.active, categoryId: p.category_id, rawImages: json(p.images, []), railCut: (getSettings().cutouts || {})[p.id] || null,
-    colorCuts: (getSettings().colorCutouts || {})[p.id] || {}, fabricMasks: (getSettings().fabricMasks || {})[p.id] || {} };
+    colorCuts: (getSettings().colorCutouts || {})[p.id] || {}, fabricMasks: maskMap((getSettings().fabricMasks || {})[p.id]) };
 }
 
 /** Drops colour cut-outs whose colour is gone or whose first photo changed (all of them when the product is deleted). */
@@ -206,12 +206,12 @@ function pruneColorCuts(id, images = []) {
   saveSettings({ colorCutouts: all });
 }
 
-/** Drops fabric preview masks whose photo changed or whose colour is gone (all of them when the product is deleted). */
+/** Drops fabric preview masks of photos the product no longer has (all of them when the product is deleted). */
 function pruneFabricMasks(id, images = []) {
-  const all = { ...(getSettings().fabricMasks || {}) }, masks = { ...(all[id] || {}) };
-  let changed = false;
-  for (const [key, m] of Object.entries(masks)) {
-    if (maskPhoto(images, key)?.src !== m?.from) { if (m?.src) deleteImageFiles([{ src: m.src }]); delete masks[key]; changed = true; }
+  const all = { ...(getSettings().fabricMasks || {}) }, masks = maskMap(all[id]);
+  let changed = JSON.stringify(masks) !== JSON.stringify(all[id] || {});
+  for (const [photo, src] of Object.entries(masks)) {
+    if (!images.some((im) => im.src === photo)) { deleteImageFiles([{ src }]); delete masks[photo]; changed = true; }
   }
   if (!changed) return;
   if (Object.keys(masks).length) all[id] = masks; else delete all[id];
@@ -956,21 +956,20 @@ router.post('/products/:id/color-cut', upload.single('image'), async (req, res) 
   res.json(adminProduct(getProductById(id)));
 });
 
-// Where the clothes are in a colour's first photo (made automatically in the admin), for the shop's fabric preview.
-// color: the colour name, or '_' for a design without colours.
+// Where the clothes are in one of the product's photos (made automatically in the admin), for the shop's fabric preview.
+// photo: that photo's src.
 router.post('/products/:id/fabric-mask', upload.single('image'), async (req, res) => {
   const id = int(req.params.id, { min: 1, name: 'Product' });
   const p = getProductById(id);
   if (!p) throw new HttpError(404, 'Product not found.');
   if (!req.file) throw bad('Choose the mask image.');
   const images = json(p.images, []);
-  const key = str(req.body?.color, { max: 40, required: true, name: 'Colour' });
-  const photo = maskPhoto(images, key);
-  if (!photo || (key === '_' && productColors(images).length)) throw bad('That colour is not on this product.');
+  const photo = str(req.body?.photo, { max: 200, required: true, name: 'Photo' });
+  if (!images.some((im) => im.src === photo)) throw bad('That photo is not on this product.');
   const im = await saveBannerImage(req.file.buffer, { maxWidth: 1000, minWidth: 100 });
-  const all = { ...(getSettings().fabricMasks || {}) }, masks = { ...(all[id] || {}) };
-  if (masks[key]?.src) deleteImageFiles([{ src: masks[key].src }]);
-  masks[key] = { src: im.src, from: photo.src };
+  const all = { ...(getSettings().fabricMasks || {}) }, masks = maskMap(all[id]);
+  if (masks[photo]) deleteImageFiles([{ src: masks[photo] }]);
+  masks[photo] = im.src;
   all[id] = masks;
   saveSettings({ fabricMasks: all });
   res.json(adminProduct(getProductById(id)));

@@ -65,14 +65,23 @@ async function draw(photoSrc, maskSrc, fabricSrc) {
   g.fillRect(0, 0, W, H);
   const F = g.getImageData(0, 0, W, H).data;
 
-  // Light and shade from the photo, relative to the cloth's tone: below 1 darkens the fabric (folds, a dark
-  // print), above 1 lifts it towards white (highlights, a light print).
-  const k = 28, base = median + k;
-  for (let i = 0; i < P.length; i += 4) {
+  // Light and shade from the photo. Two parts: the fine detail (folds, seams, a printed design) against the
+  // cloth's local tone, and the broad tone against the cloth's median, softened — so a design sewn from several
+  // coloured panels (tiers, a two-tone yoke) doesn't come out as light and dark bands of the new fabric.
+  const k = 28, N = W * H;
+  const lum = new Float32Array(N), wt = new Float32Array(N);
+  for (let i = 0, px = 0; px < N; i += 4, px++) {
+    const a = A[i + 3] / 255;
+    lum[px] = P[i] * 0.299 + P[i + 1] * 0.587 + P[i + 2] * 0.114;
+    wt[px] = a > 0.5 ? 1 : 0;
+  }
+  const local = boxMean(lum, wt, W, H, Math.max(8, Math.round(W / 22)));
+  const base = median + k;
+  for (let i = 0, px = 0; px < N; i += 4, px++) {
     const a = A[i + 3] / 255;
     if (a <= 0.01) continue;
-    const L = P[i] * 0.299 + P[i + 1] * 0.587 + P[i + 2] * 0.114;
-    const s = Math.min(1.7, Math.max(0.22, (L + k) / base));
+    const Lb = local[px] >= 0 ? local[px] : median;
+    const s = Math.min(1.7, Math.max(0.22, ((lum[px] + k) / (Lb + k)) * Math.pow((Lb + k) / base, 0.3)));
     for (let c = 0; c < 3; c++) {
       const f = F[i + c];
       const shaded = s <= 1 ? f * Math.pow(s, 0.95) : f + (255 - f) * Math.min(1, (s - 1) * 0.75);
@@ -83,4 +92,28 @@ async function draw(photoSrc, maskSrc, fabricSrc) {
   const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.92));
   if (!blob) throw new Error('Could not draw the preview');
   return URL.createObjectURL(blob);
+}
+
+// Mean of v over the clothes only (weights w) in a (2r+1)² box, via summed-area tables; -1 where there are none.
+function boxMean(v, w, W, H, r) {
+  const sv = new Float64Array((W + 1) * (H + 1)), sw = new Float64Array((W + 1) * (H + 1));
+  for (let y = 0; y < H; y++) {
+    let rv = 0, rw = 0;
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x; rv += v[i] * w[i]; rw += w[i];
+      const o = (y + 1) * (W + 1) + x + 1;
+      sv[o] = sv[o - W - 1] + rv; sw[o] = sw[o - W - 1] + rw;
+    }
+  }
+  const out = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    const y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1);
+      const a = y1 * (W + 1) + x1, b = y0 * (W + 1) + x1, c = y1 * (W + 1) + x0, d = y0 * (W + 1) + x0;
+      const n = sw[a] - sw[b] - sw[c] + sw[d];
+      out[y * W + x] = n > 0 ? (sv[a] - sv[b] - sv[c] + sv[d]) / n : -1;
+    }
+  }
+  return out;
 }

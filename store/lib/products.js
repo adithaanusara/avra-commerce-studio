@@ -71,13 +71,20 @@ export function colorCutouts(id, images, all = getSettings().colorCutouts) {
   return out;
 }
 
-/** First photo of a colour ('_' = the product's first photo, for designs without colours). */
-export const maskPhoto = (images, key) => (key === '_' ? images[0] : images.find((im) => im.color === key));
+/** A product's fabric preview masks as {photoSrc: maskSrc} (also reads the older {key: {src, from}} form). */
+export function maskMap(stored) {
+  const out = {};
+  for (const [k, v] of Object.entries(stored || {})) {
+    if (typeof v === 'string') out[k] = v;
+    else if (v?.src && v.from) out[v.from] = v.src;
+  }
+  return out;
+}
 
-/** Fabric preview masks that still match their photo: {colourName | '_': src}. */
+/** Fabric preview masks for the photos the product still has: {photoSrc: maskSrc}. */
 export function fabricMasks(id, images, all = getSettings().fabricMasks) {
-  const masks = all?.[id] || {}, out = {};
-  for (const [key, m] of Object.entries(masks)) if (m?.src && m.from && maskPhoto(images, key)?.src === m.from) out[key] = m.src;
+  const masks = maskMap(all?.[id]), out = {};
+  for (const [photo, src] of Object.entries(masks)) if (images.some((im) => im.src === photo)) out[photo] = src;
   return out;
 }
 
