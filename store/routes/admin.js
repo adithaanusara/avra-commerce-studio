@@ -5,7 +5,7 @@ import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
-import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
+import { getOrder, hydrate, invoiceFor } from '../lib/orders.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
@@ -549,12 +549,9 @@ router.patch('/orders/:no', (req, res) => {
 router.get('/orders/:no/pdf', async (req, res) => {
   const o = orderOr404(req.params.no);
   const buf = await invoiceFor(o);
-  res.set('Content-Type', 'application/pdf').set('Content-Disposition', `inline; filename="Order-${o.order_no}.pdf"`).send(buf);
-});
-
-router.post('/orders/:no/whatsapp', async (req, res) => {
-  const o = orderOr404(req.params.no);
-  res.json({ status: await notifyOwner(o) });
+  const mode = req.query.download ? 'attachment' : 'inline';
+  res.set('Content-Type', 'application/pdf').set('Cache-Control', 'private, no-store')
+    .set('Content-Disposition', `${mode}; filename="Order-${o.order_no}.pdf"`).send(buf);
 });
 
 /* ---------------- Settings ---------------- */

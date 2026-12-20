@@ -177,11 +177,13 @@ async function loadSales() {
 }
 function orderTable(rows) {
   if (!rows.length) return '<p class="empty">No orders yet.</p>';
-  return `<div class="table-wrap"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead><tbody>
-    ${rows.map((o) => `<tr class="click" data-order="${esc(o.order_no)}"><td><strong>${esc(o.order_no)}</strong></td><td>${date(o.created_at)}</td><td>${esc(o.customer.firstName)} ${esc(o.customer.lastName)}<br><small>${esc(o.customer.phone)}</small></td><td>${money(o.total)}</td><td>${pill(o.status)}</td></tr>`).join('')}
+  return `<div class="table-wrap"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>PDF</th></tr></thead><tbody>
+    ${rows.map((o) => `<tr class="click" data-order="${esc(o.order_no)}"><td><strong>${esc(o.order_no)}</strong></td><td>${date(o.created_at)}</td><td>${esc(o.customer.firstName)} ${esc(o.customer.lastName)}<br><small>${esc(o.customer.phone)}</small></td><td>${money(o.total)}</td><td>${pill(o.status)}</td><td><a class="btn small outline" data-pdf href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download</a></td></tr>`).join('')}
   </tbody></table></div>`;
 }
-function wireOrderRows() { $$('[data-order]').forEach((r) => r.addEventListener('click', () => (location.hash = `#/orders/${encodeURIComponent(r.dataset.order)}`))); }
+function wireOrderRows() {
+  $$('[data-order]').forEach((r) => r.addEventListener('click', (e) => { if (e.target.closest('[data-pdf]')) return; location.hash = `#/orders/${encodeURIComponent(r.dataset.order)}`; }));
+}
 
 /* ---------------- Orders ---------------- */
 async function orders(page = 1) {
@@ -206,7 +208,7 @@ async function orderDetail(no) {
   const o = await api(`/orders/${encodeURIComponent(no)}`);
   const c = o.customer;
   view.innerHTML = `<div class="head"><h1>Order ${esc(o.order_no)}</h1>
-      <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank">Open PDF</a><button class="btn outline" id="wa">Send PDF to WhatsApp</button><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
+      <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank" rel="noopener">Open PDF</a><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download PDF</a><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
     <div class="form-grid">
       <div>
         <div class="card"><h2>Items</h2>
@@ -239,7 +241,6 @@ async function orderDetail(no) {
           <dt>Email</dt><dd><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>
           <dt>Address</dt><dd>${esc(c.address)}, ${esc(c.city)}${c.district ? ', ' + esc(c.district) : ''} ${esc(c.postalCode || '')}</dd>
           <dt>Placed</dt><dd>${date(o.created_at)}</dd>
-          <dt>WhatsApp PDF</dt><dd>${esc(o.whatsapp_status || 'not sent')}</dd>
         </dl></div>
         <div class="card"><h2>Payment log</h2>${o.events.length ? o.events.map((e) => `<pre class="log">${esc(date(e.created_at))} · ${esc(e.provider)} · ${e.verified ? 'verified' : 'REJECTED'}\n${esc(e.payload)}</pre>`).join('') : '<p class="hint">No gateway callbacks yet.</p>'}</div>
       </div>
@@ -247,11 +248,6 @@ async function orderDetail(no) {
   $('#save-status').addEventListener('click', async () => {
     try { await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body: { status: $('#status').value } }); toast('Status updated'); orderDetail(no); }
     catch (e) { toast(e.message, true); }
-  });
-  $('#wa').addEventListener('click', async (e) => {
-    e.target.disabled = true;
-    try { const r = await api(`/orders/${encodeURIComponent(no)}/whatsapp`, { method: 'POST' }); toast('WhatsApp: ' + r.status, !r.status.startsWith('sent')); orderDetail(no); }
-    catch (err) { toast(err.message, true); e.target.disabled = false; }
   });
 }
 

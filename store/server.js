@@ -274,7 +274,7 @@ export default app;
 if (process.argv[1] && path.resolve(process.argv[1]) === path.join(ROOT, 'server.js')) {
   app.listen(config.port, () => {
     console.log(`Tuutoo store running at ${config.baseUrl} (port ${config.port})`);
-    console.log(`Payments: PayHere ${config.payhere.enabled ? (config.payhere.sandbox ? 'SANDBOX' : 'LIVE') : 'off'} · Koko ${config.koko.enabled ? (config.koko.sandbox ? 'SANDBOX' : 'LIVE') : 'off'} · WhatsApp ${config.whatsapp.enabled ? 'on' : 'off'}`);
+    console.log(`Payments: PayHere ${config.payhere.enabled ? (config.payhere.sandbox ? 'SANDBOX' : 'LIVE') : 'off'} · Koko ${config.koko.enabled ? (config.koko.sandbox ? 'SANDBOX' : 'LIVE') : 'off'}`);
     if (!studioAvailable) console.warn(`3D studio not found at ${config.studioDir}`);
   });
 }

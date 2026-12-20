@@ -29,7 +29,7 @@ Remove demo products when real ones are added: `npm run seed -- --remove-demo`.
 | Custom size: customer types measurements **or** creates a 3D avatar from photos | `public/js/product.js`, `public/js/studio-bridge.js` |
 | PayHere hosted checkout + verified notify callback | `lib/payhere.js`, `routes/payments.js` |
 | Koko instalments (RSA-signed request + verified callback) | `lib/koko.js` |
-| Order PDF → owner's WhatsApp when payment succeeds | `lib/pdf.js`, `lib/whatsapp.js` |
+| Order PDF (open or download from Admin → Orders) | `lib/pdf.js` |
 | Admin: dashboard, orders, status, PDF, resend WhatsApp, products, banners, settings | `public/admin/`, `routes/admin.js` |
 | Privacy, terms, refund, delivery/exchange pages | `tools/pages/*.html` → `python3 tools/build-pages.py` |
 
@@ -62,15 +62,8 @@ Apply as a Koko merchant. They provide a merchant ID, API key, and their public 
 ### Payzy / Mintpay
 Not connected yet. Both need a merchant agreement and API documentation from the provider. Add them as new modules next to `lib/koko.js` once you have the documentation.
 
-## WhatsApp order PDFs
-Uses the official **WhatsApp Business Cloud API** (Meta). Unofficial "WhatsApp Web" bots get numbers banned, so they are not used.
-1. Create a Meta Business account → developers.facebook.com → create an app → add **WhatsApp**.
-2. Add and verify a business phone number. Note the **Phone number ID**. Create a **System User** with a permanent token (`whatsapp_business_messaging` permission).
-3. Create a **utility** message template, for example `new_order`, with header type **Document** and body `New order {{1}} — total {{2}}. PDF attached.` Wait for approval.
-4. Fill `WHATSAPP_*` in `.env`. In Admin → Settings, enter the owner's WhatsApp number.
-5. Use **Send PDF to WhatsApp** on any order to test. The status is shown on the order page.
-
-If WhatsApp isn't configured, PDFs are still generated and can be opened from each order in the admin.
+## Order PDFs
+When a payment is confirmed, the order PDF is generated and saved. In Admin → Orders, use **Download** on any row, or **Open PDF** / **Download PDF** on the order page.
 
 ## Deploy (VPS recommended, e.g. DigitalOcean/Linode/AWS Lightsail, Ubuntu)
 SQLite and uploaded images need a persistent disk, so use a VPS (not serverless hosting).

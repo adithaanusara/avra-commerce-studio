@@ -177,6 +177,11 @@ test('admin: auth, CSRF and brute-force lockout', async () => {
   const pdf = await req(`/api/admin/orders/${o.order_no}/pdf`, { headers: { cookie } });
   assert.equal(pdf.status, 200);
   assert.equal(Buffer.from(await pdf.arrayBuffer()).subarray(0, 4).toString(), '%PDF');
+  assert.match(pdf.headers.get('content-disposition'), /^inline;/);
+  const dl = await req(`/api/admin/orders/${o.order_no}/pdf?download=1`, { headers: { cookie } });
+  assert.match(dl.headers.get('content-disposition'), new RegExp(`^attachment; filename="Order-${o.order_no}\\.pdf"`));
+  assert.equal(dl.headers.get('cache-control'), 'private, no-store');
+  assert.equal((await req(`/api/admin/orders/${o.order_no}/pdf?download=1`)).status, 401);
   // lockout after 5 failures
   db.prepare('INSERT INTO admins (username, password_hash) VALUES (?, ?)').run('victim', hashPassword('another-pass-123456'));
   for (let i = 0; i < 5; i++) await req('/api/admin/login', { method: 'POST', json: { username: 'victim', password: 'x' } });
@@ -313,7 +318,7 @@ test('policies: admin text is rendered safely and only admins can change it', as
   // public page shows the default text with today's settings
   let page = await (await req('/terms.html')).text();
   assert.match(page, /1\. Orders/);
-  assert.match(page, /Last updated: 19 December 2026/);
+  assert.match(page, /Last updated: 20 December 2026/);
   assert.doesNotMatch(page, /<!--policy/);
 
   // not signed in: cannot read or change

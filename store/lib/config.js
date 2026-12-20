@@ -65,14 +65,6 @@ export const config = {
     get checkoutUrl() { return this.sandbox ? 'https://devapi.paykoko.com/api/merchants/orderCreate' : 'https://prodapi.paykoko.com/api/merchants/orderCreate'; },
   },
 
-  whatsapp: {
-    enabled: Boolean(env.WHATSAPP_TOKEN && env.WHATSAPP_PHONE_NUMBER_ID),
-    token: env.WHATSAPP_TOKEN || '',
-    phoneNumberId: env.WHATSAPP_PHONE_NUMBER_ID || '',
-    templateName: env.WHATSAPP_TEMPLATE_NAME || '',   // approved template with a DOCUMENT header
-    templateLang: env.WHATSAPP_TEMPLATE_LANG || 'en',
-    apiVersion: env.WHATSAPP_API_VERSION || 'v21.0',
-  },
 };
 
 if (production && !config.baseUrl.startsWith('https://')) {

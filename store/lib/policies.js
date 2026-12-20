@@ -10,7 +10,7 @@
 // Every character is HTML-escaped first, so nothing typed here can inject markup or script.
 import { getSettings, saveSettings } from './db.js';
 
-const DEFAULT_DATE = '2026-12-19';
+const DEFAULT_DATE = '2026-12-20';
 export const MAX_POLICY_CHARS = 40000;
 
 const num = (v) => Number(v || 0).toLocaleString('en-US');
@@ -91,7 +91,6 @@ We do not sell your personal information, and we do not use it for third-party a
 
 ## 4. Who we share it with
 - **Payment providers** — PayHere (card and online payments) and Koko (instalment payments) receive the details needed to take your payment, under their own privacy policies.
-- **WhatsApp (Meta)** — when an order is paid, an order summary (PDF) including your name, contact details, address, items and measurements is sent to our business WhatsApp so our team can prepare it.
 - **Courier partners** — your name, phone and address for delivery.
 - **Dressora (virtual try-on)** — only when you use the try-on button: the photo you upload and the product photo, to create your try-on picture.
 - **Hosting provider** — stores our website and order database.

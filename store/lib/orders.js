@@ -5,7 +5,6 @@ import { config } from './config.js';
 import { bad, str, int, json, randomToken, normalizeSriLankaPhone } from './util.js';
 import { orderPdf } from './pdf.js';
 import { productColors, productFabrics } from './products.js';
-import { sendOrderPdf } from './whatsapp.js';
 import { packOrderLine } from './giftpacks.js';
 
 // Allowed custom measurement keys and plausible ranges (cm).
@@ -156,7 +155,7 @@ export function publicOrder(o) {
 
 /**
  * Apply a verified gateway result. Idempotent: a repeated "paid" callback will
- * not decrement stock or message the owner twice.
+ * not decrement stock or build the invoice twice.
  */
 export async function applyPayment(orderNo, status, ref) {
   const result = tx(() => {
@@ -179,7 +178,7 @@ export async function applyPayment(orderNo, status, ref) {
     }
     return { order: getOrder(orderNo), changed: status === 'paid' };
   });
-  if (result?.changed) notifyOwner(result.order).catch((e) => console.error('[notify]', e));
+  if (result?.changed) invoiceFor(result.order).catch((e) => console.error('[invoice]', e));
   return result?.order || null;
 }
 
@@ -190,9 +189,3 @@ export async function invoiceFor(order) {
   return buf;
 }
 
-export async function notifyOwner(order) {
-  const buf = await invoiceFor(order);
-  const status = await sendOrderPdf(order, buf);
-  db.prepare('UPDATE orders SET whatsapp_status = ? WHERE order_no = ?').run(status, order.order_no);
-  return status;
-}
