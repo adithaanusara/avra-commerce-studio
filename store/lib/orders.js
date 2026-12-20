@@ -6,6 +6,11 @@ import { bad, str, int, json, randomToken, normalizeSriLankaPhone } from './util
 import { orderPdf } from './pdf.js';
 import { productColors, productFabrics } from './products.js';
 import { packOrderLine } from './giftpacks.js';
+import { emailOrderAlert } from './order-mail.js';
+
+if (!db.prepare('PRAGMA table_info(orders)').all().some((c) => c.name === 'alert_status')) {
+  db.exec('ALTER TABLE orders ADD COLUMN alert_status TEXT');
+}
 
 // Allowed custom measurement keys and plausible ranges (cm).
 export const MEASUREMENT_RANGES = {
@@ -155,7 +160,7 @@ export function publicOrder(o) {
 
 /**
  * Apply a verified gateway result. Idempotent: a repeated "paid" callback will
- * not decrement stock or build the invoice twice.
+ * not decrement stock or email the owner twice.
  */
 export async function applyPayment(orderNo, status, ref) {
   const result = tx(() => {
@@ -178,7 +183,7 @@ export async function applyPayment(orderNo, status, ref) {
     }
     return { order: getOrder(orderNo), changed: status === 'paid' };
   });
-  if (result?.changed) invoiceFor(result.order).catch((e) => console.error('[invoice]', e));
+  if (result?.changed) notifyOwner(result.order).catch((e) => console.error('[notify]', e));
   return result?.order || null;
 }
 
@@ -187,5 +192,13 @@ export async function invoiceFor(order) {
   fs.mkdirSync(config.invoiceDir, { recursive: true });
   fs.writeFileSync(path.join(config.invoiceDir, `${order.order_no}.pdf`), buf, { mode: 0o600 });
   return buf;
+}
+
+/** Make the PDF and email it to the owner; the result is shown on the order in the admin. */
+export async function notifyOwner(order) {
+  const buf = await invoiceFor(order);
+  const status = await emailOrderAlert(order, buf);
+  db.prepare('UPDATE orders SET alert_status = ? WHERE order_no = ?').run(status, order.order_no);
+  return status;
 }
 

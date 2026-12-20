@@ -94,6 +94,8 @@ We do not sell your personal information, and we do not use it for third-party a
 - **Courier partners** — your name, phone and address for delivery.
 - **Dressora (virtual try-on)** — only when you use the try-on button: the photo you upload and the product photo, to create your try-on picture.
 - **Hosting provider** — stores our website and order database.
+- **Email provider** — when an order is paid, its details and order PDF are emailed to our team’s inbox so we can prepare it.
+- **WhatsApp (Meta)** — only if you choose to message us there, for example with the “Send order on WhatsApp” button. You see the message before you send it.
 - Authorities, when required by law.
 
 ## 5. Cookies and local storage

@@ -208,7 +208,7 @@ async function orderDetail(no) {
   const o = await api(`/orders/${encodeURIComponent(no)}`);
   const c = o.customer;
   view.innerHTML = `<div class="head"><h1>Order ${esc(o.order_no)}</h1>
-      <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank" rel="noopener">Open PDF</a><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download PDF</a><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
+      <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank" rel="noopener">Open PDF</a><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download PDF</a><button class="btn outline" id="mail">Email PDF to owner</button><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
     <div class="form-grid">
       <div>
         <div class="card"><h2>Items</h2>
@@ -241,6 +241,7 @@ async function orderDetail(no) {
           <dt>Email</dt><dd><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>
           <dt>Address</dt><dd>${esc(c.address)}, ${esc(c.city)}${c.district ? ', ' + esc(c.district) : ''} ${esc(c.postalCode || '')}</dd>
           <dt>Placed</dt><dd>${date(o.created_at)}</dd>
+          <dt>Order email</dt><dd>${esc(o.alert_status || 'not sent')}</dd>
         </dl></div>
         <div class="card"><h2>Payment log</h2>${o.events.length ? o.events.map((e) => `<pre class="log">${esc(date(e.created_at))} · ${esc(e.provider)} · ${e.verified ? 'verified' : 'REJECTED'}\n${esc(e.payload)}</pre>`).join('') : '<p class="hint">No gateway callbacks yet.</p>'}</div>
       </div>
@@ -248,6 +249,11 @@ async function orderDetail(no) {
   $('#save-status').addEventListener('click', async () => {
     try { await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body: { status: $('#status').value } }); toast('Status updated'); orderDetail(no); }
     catch (e) { toast(e.message, true); }
+  });
+  $('#mail').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { const r = await api(`/orders/${encodeURIComponent(no)}/email`, { method: 'POST' }); toast('Email: ' + r.status, !r.status.startsWith('sent')); orderDetail(no); }
+    catch (err) { toast(err.message, true); e.target.disabled = false; }
   });
 }
 
@@ -1008,7 +1014,8 @@ async function settings() {
         <button type="button" class="btn outline small ann-add" id="ann-add">+ Add message</button>
       </div>
       <div class="card stack"><h2>Orders &amp; WhatsApp</h2>
-        ${f('ownerWhatsapp', 'Owner WhatsApp number (receives order PDFs)', 'tel', 'Sri Lankan mobile, e.g. 0771234567. Also shown as the chat button on the site.')}
+        ${f('orderEmail', 'Order alert email', 'email', s._mail?.ready ? `Every paid order is emailed here with its PDF.${!s.orderEmail && s._mail.alertTo ? ` Empty = ${s._mail.alertTo}.` : ''}` : 'Email (SMTP) is not set up on the server yet, so alerts cannot be sent.')}
+        ${f('ownerWhatsapp', 'Owner WhatsApp number', 'tel', 'Sri Lankan mobile, e.g. 0771234567. The chat button on the site and the “Send order on WhatsApp” button open it.')}
         <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
       </div>
       <div class="card stack"><h2>Contact &amp; social</h2>

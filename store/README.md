@@ -63,7 +63,7 @@ Apply as a Koko merchant. They provide a merchant ID, API key, and their public 
 Not connected yet. Both need a merchant agreement and API documentation from the provider. Add them as new modules next to `lib/koko.js` once you have the documentation.
 
 ## Order PDFs
-When a payment is confirmed, the order PDF is generated and saved. In Admin → Orders, use **Download** on any row, or **Open PDF** / **Download PDF** on the order page.
+When a payment is confirmed, the order PDF is generated and saved. It is also emailed to Settings → **Order alert email** (or `ADMIN_EMAIL`) when SMTP is set up; the order page shows whether the email went out, and **Email PDF to owner** sends it again. On the customer's thank-you page, **Send order on WhatsApp** opens WhatsApp with the order number filled in (the customer presses Send). In Admin → Orders, use **Download** on any row, or **Open PDF** / **Download PDF** on the order page.
 
 ## Deploy (VPS recommended, e.g. DigitalOcean/Linode/AWS Lightsail, Ubuntu)
 SQLite and uploaded images need a persistent disk, so use a VPS (not serverless hosting).

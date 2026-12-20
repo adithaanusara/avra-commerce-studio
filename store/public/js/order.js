@@ -1,4 +1,4 @@
-import { ready, api, $, esc, money, cart, icon } from './common.js';
+import { ready, api, $, esc, money, cart, icon, SOCIAL } from './common.js';
 
 const params = new URLSearchParams(location.search);
 const no = params.get('no'), t = params.get('t');
@@ -13,6 +13,13 @@ function postToGateway({ action, fields }) {
   for (const [k, v] of Object.entries(fields)) { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v ?? ''; f.append(i); }
   document.body.append(f); f.submit();
 }
+
+// Ready-made WhatsApp text the customer can send to the shop (they press Send themselves).
+function waOrderText(o) {
+  const items = o.items.map((i) => `• ${i.name}${i.color ? ` (${i.color})` : ''}${i.size ? ` · ${i.size}` : ''} × ${i.qty}`);
+  return [`Hi TUUTOO, I placed order ${o.orderNo}.`, ...items, `Total: ${money(o.total)}`, `Name: ${o.customer.firstName || ''} ${o.customer.lastName || ''}`.trim()].join('\n');
+}
+const waLink = (text) => `https://wa.me/${encodeURIComponent(cfg.whatsapp)}?text=${encodeURIComponent(text)}`;
 
 function render(o) {
   const paid = o.paymentStatus === 'paid';
@@ -29,8 +36,9 @@ function render(o) {
       <div><span>Delivery</span><span>${o.shipping ? money(o.shipping) : 'Free'}</span></div>
       <div class="grand"><span>Total</span><span>${money(o.total)}</span></div></div>
     <p class="hint">Save this page link to check your order status later.</p>
+    ${paid && cfg.whatsapp ? `<div class="wa-order"><p>Send your order number to us on WhatsApp so we can confirm delivery faster.</p><a class="btn wa-order-btn" href="${esc(waLink(waOrderText(o)))}" target="_blank" rel="noopener noreferrer">${SOCIAL.whatsapp}<span>Send order ${esc(o.orderNo)} on WhatsApp</span></a></div>` : ''}
     ${!paid ? `<p><button class="btn" id="retry">Try payment again</button></p>` : `<p><a class="btn outline" href="/shop.html">Continue shopping</a></p>`}
-    ${cfg.whatsapp ? `<p><a class="link-btn" href="https://wa.me/${esc(cfg.whatsapp)}?text=${encodeURIComponent('Hi, about my order ' + o.orderNo)}" target="_blank" rel="noopener noreferrer">Questions? Message us on WhatsApp</a></p>` : ''}`;
+    ${!paid && cfg.whatsapp ? `<p><a class="link-btn" href="${esc(waLink('Hi, about my order ' + o.orderNo))}" target="_blank" rel="noopener noreferrer">Questions? Message us on WhatsApp</a></p>` : ''}`;
   $('#retry')?.addEventListener('click', async (e) => {
     e.target.disabled = true;
     try { const r = await api(`/orders/${encodeURIComponent(no)}/pay`, { method: 'POST', body: { t } }); postToGateway(r.payment); }

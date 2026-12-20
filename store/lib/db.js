@@ -103,7 +103,8 @@ export const DEFAULT_SETTINGS = {
   announcementText: '#ffffff',
   shippingFee: 400,          // LKR
   freeShippingOver: 10000,   // LKR, 0 disables
-  ownerWhatsapp: '94716555950', // business WhatsApp: order PDFs go here and the chat button opens it
+  ownerWhatsapp: '94716555950', // business WhatsApp: the chat buttons open it
+  orderEmail: '',            // gets an email with the PDF for every paid order ('' = ADMIN_EMAIL)
   contactPhone: '+94 71 655 5950',
   contactEmail: '',
   address: 'Colombo, Sri Lanka',   // full postal address of the business (PayHere asks for it)

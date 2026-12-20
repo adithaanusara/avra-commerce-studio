@@ -704,3 +704,31 @@ test('dressora try-on: chosen colour photo goes to the relay, callback is signed
     db.prepare("DELETE FROM products WHERE sku = 'DR1'").run();
   }
 });
+
+test('order alert email: owner gets the order details and PDF, customer text is escaped', async () => {
+  const { orderAlertMail, emailOrderAlert } = await import('../lib/order-mail.js');
+  const order = {
+    order_no: 'TT-MAIL1', payment_method: 'payhere', subtotal: 500000, shipping: 0, total: 500000, notes: '<b>leave at gate</b>',
+    customer: { firstName: 'Ann\r\nBcc: x@evil.test', lastName: '<script>', phone: '0771234567', email: 'a@example.com', address: '1 Main St', city: 'Colombo' },
+    items: [{ name: 'Test dress', color: 'Red', size: 'M', qty: 2, price: 250000 }],
+  };
+  const m = orderAlertMail(order);
+  assert.doesNotMatch(m.subject, /[\r\n]/, 'no header injection through the subject');
+  assert.match(m.subject, /^New order TT-MAIL1 — Rs\./);
+  assert.match(m.text, /Test dress · Red · Size M × 2/);
+  assert.match(m.text, /\/admin\/#\/orders\/TT-MAIL1/);
+  assert.doesNotMatch(m.html, /<script>|<b>leave/, 'customer input is escaped in the HTML');
+  assert.equal(await emailOrderAlert(order, Buffer.from('%PDF')), 'email not set up', 'no SMTP in tests');
+
+  const { login } = await import('../lib/auth.js');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const cookie = `tt_admin=${token}`;
+  const put = (orderEmail) => req('/api/admin/settings', { method: 'PUT', headers: { cookie, 'x-csrf-token': csrf }, json: { orderEmail } });
+  assert.equal((await put('not-an-email')).status, 400);
+  assert.equal((await put('Owner@Example.com')).status, 200);
+  const s = await (await req('/api/admin/settings', { headers: { cookie } })).json();
+  assert.equal(s.orderEmail, 'owner@example.com');
+  assert.equal(s._mail.alertTo, 'owner@example.com');
+  assert.equal((await req('/api/config')).headers.get('content-type')?.includes('json') && JSON.stringify(await (await req('/api/config')).json()).includes('owner@example.com'), false, 'alert email is not public');
+  assert.equal((await put('')).status, 200);
+});

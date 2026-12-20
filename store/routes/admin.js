@@ -5,7 +5,9 @@ import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
-import { getOrder, hydrate, invoiceFor } from '../lib/orders.js';
+import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
+import { orderAlertTo } from '../lib/order-mail.js';
+import { mailReady } from '../lib/mail.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
@@ -554,12 +556,17 @@ router.get('/orders/:no/pdf', async (req, res) => {
     .set('Content-Disposition', `${mode}; filename="Order-${o.order_no}.pdf"`).send(buf);
 });
 
+router.post('/orders/:no/email', async (req, res) => {
+  const o = orderOr404(req.params.no);
+  res.json({ status: await notifyOwner(o) });
+});
+
 /* ---------------- Settings ---------------- */
 /* Customer accounts: search, and a one-time password reset link to send the customer (e.g. on WhatsApp). */
 router.get('/customers', (req, res) => res.json({ customers: listCustomers(str(req.query.q, { max: 80 })) }));
 router.post('/customers/reset-link', (req, res) => res.json({ link: createResetLink(str(req.body?.email, { max: 120, required: true, name: 'Email' })) }));
 
-router.get('/settings', (req, res) => res.json(getSettings()));
+router.get('/settings', (req, res) => res.json({ ...getSettings(), _mail: { ready: mailReady(), alertTo: orderAlertTo() } }));
 
 router.put('/settings', (req, res) => {
   const b = req.body || {};
@@ -592,6 +599,11 @@ router.put('/settings', (req, res) => {
     patch.heroLink = v || '/shop.html';
   }
   if ('contactPhone' in b) patch.contactPhone = str(b.contactPhone, { max: 30 });
+  if ('orderEmail' in b) {
+    const v = str(b.orderEmail, { max: 120 }).toLowerCase();
+    if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw bad('Order alert email does not look like an email address.');
+    patch.orderEmail = v;
+  }
   if ('ownerWhatsapp' in b) {
     const v = str(b.ownerWhatsapp, { max: 20 });
     if (v && !normalizeSriLankaPhone(v)) throw bad('Owner WhatsApp must be a Sri Lankan mobile number, e.g. 0771234567.');
