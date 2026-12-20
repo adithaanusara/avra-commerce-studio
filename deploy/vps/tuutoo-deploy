@@ -1,0 +1,32 @@
+#!/bin/bash
+# Deploy the pushed branch: check out, install, back up the DB, restart, health check.
+set -euo pipefail
+REPO=/srv/tuutoo/repo.git
+APP=/srv/tuutoo/app
+BRANCH=${1:-main}
+LOG=/srv/tuutoo/deploy.log
+exec > >(tee -a "$LOG") 2>&1
+echo "=== deploy $(date '+%F %T') branch=$BRANCH ==="
+
+git --git-dir="$REPO" --work-tree="$APP" checkout -f "$BRANCH"
+git --git-dir="$REPO" --work-tree="$APP" clean -fdq -e store/node_modules
+echo "commit $(git --git-dir="$REPO" rev-parse --short "$BRANCH")"
+chown -R tuutoo:tuutoo "$APP"
+
+cd "$APP/store"
+sudo -u tuutoo -H npm ci --omit=dev --no-audit --no-fund --loglevel=error
+
+# First deploy only: load the catalogue from seed-data.
+if [ ! -f /srv/tuutoo/data/store.db ]; then
+  echo "first deploy: seeding catalogue"
+  sudo -u tuutoo -H bash -c 'set -a; . /srv/tuutoo/env.public; set +a; npm run --silent seed'
+fi
+
+/usr/local/bin/tuutoo-backup pre-deploy || echo "backup skipped"
+systemctl restart tuutoo
+for i in $(seq 1 20); do
+  if curl -fsS -o /dev/null http://127.0.0.1:3000/; then echo "healthy after ${i}s"; exit 0; fi
+  sleep 1
+done
+echo "!! site did not come up; recent log:"; journalctl -u tuutoo -n 40 --no-pager
+exit 1

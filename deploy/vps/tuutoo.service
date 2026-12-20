@@ -1,0 +1,29 @@
+[Unit]
+Description=TUUTOO Clothing store
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=tuutoo
+Group=tuutoo
+WorkingDirectory=/srv/tuutoo/app/store
+EnvironmentFile=/srv/tuutoo/env.public
+EnvironmentFile=/etc/tuutoo/secrets.env
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/tuutoo/data
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+#!/bin/bash
+# Create the shop admin or reset its password. Asks for the password (not shown).
+# Usage: tuutoo-admin [username]   (default: owner)
+set -euo pipefail
+cd /srv/tuutoo/app/store
+exec sudo -u tuutoo -H bash -c "set -a; . /srv/tuutoo/env.public; set +a; exec node scripts/create-admin.js \"${1:-owner}\" 2>/dev/null"

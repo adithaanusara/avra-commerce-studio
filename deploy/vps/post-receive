@@ -1,0 +1,9 @@
+#!/bin/bash
+# Deploy when main is pushed.
+while read -r old new ref; do
+  if [ "$ref" = "refs/heads/main" ]; then
+    /usr/local/bin/tuutoo-deploy main
+  else
+    echo "pushed $ref (only main is deployed)"
+  fi
+done

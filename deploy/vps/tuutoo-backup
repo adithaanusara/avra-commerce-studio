@@ -1,0 +1,14 @@
+#!/bin/bash
+# Back up the shop database (consistent copy) and uploaded photos/invoices. Keeps 14 days.
+set -euo pipefail
+DATA=/srv/tuutoo/data
+OUT=/srv/tuutoo/backups
+TAG=$(date +%F-%H%M)${1:+-$1}
+umask 077
+[ -f "$DATA/store.db" ] || { echo "no database yet"; exit 0; }
+sqlite3 "$DATA/store.db" ".backup '$OUT/store-$TAG.db'"
+gzip -f "$OUT/store-$TAG.db"
+tar -czf "$OUT/files-$TAG.tar.gz" -C "$DATA" --exclude=uploads/dressora-temp --exclude=models uploads invoices 2>/dev/null || true
+find "$OUT" -type f -mtime +14 -delete
+chown -R tuutoo:tuutoo "$OUT"
+echo "backup $TAG: $(du -sh "$OUT" | cut -f1) in $OUT"
