@@ -21,17 +21,30 @@ function waOrderText(o) {
 }
 const waLink = (text) => `https://wa.me/${encodeURIComponent(cfg.whatsapp)}?text=${encodeURIComponent(text)}`;
 
+// Where a paid order is now: confirmed → being prepared → ready → with courier → delivered.
+const STAGES = [['paid', 'Confirmed'], ['processing', 'Being prepared'], ['ready', 'Ready to ship'], ['shipped', 'With courier'], ['delivered', 'Delivered']];
+function stageTracker(o) {
+  const at = STAGES.findIndex(([k]) => k === o.status);
+  if (at < 0) return '';
+  const steps = STAGES.map(([, label], i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"${i === at ? ' aria-current="step"' : ''}>${esc(label)}</li>`).join('');
+  const track = o.courier
+    ? `<div class="ship-info"><span>Courier</span><strong>${esc(o.courier)}</strong>${o.trackingNo ? `<span>Tracking number</span><strong class="trk">${esc(o.trackingNo)}</strong>` : ''}${o.trackingUrl ? `<a class="link-btn" href="${esc(o.trackingUrl)}" target="_blank" rel="noopener noreferrer">Track your parcel</a>` : ''}</div>`
+    : '';
+  return `<ol class="order-stages" aria-label="Order progress">${steps}</ol>${track}`;
+}
+
 function render(o) {
   const paid = o.paymentStatus === 'paid';
   const failed = ['failed', 'cancelled'].includes(o.status) || params.get('cancelled') === '1';
   if (paid) cart.clear();
   const head = paid
-    ? `<div class="status-icon ok">${icon('check')}</div><h1>Thank you${o.customer.firstName ? ', ' + esc(o.customer.firstName) : ''}!</h1><p>Your payment was successful and your order is confirmed. We’ll contact you on WhatsApp or phone about delivery.</p>`
+    ? `<div class="status-icon ok">${icon('check')}</div><h1>Thank you${o.customer.firstName ? ', ' + esc(o.customer.firstName) : ''}!</h1><p>Your payment was successful and your order is confirmed. We’ve emailed you a confirmation, and we’ll email you again when it’s with the courier.</p>`
     : failed
       ? `<div class="status-icon err">${icon('x')}</div><h1>Payment not completed</h1><p>Your payment was cancelled or declined. Nothing was charged. You can try again below.</p>`
       : `<div class="status-icon">${icon('clock')}</div><h1>Confirming your payment…</h1><p>This usually takes a few seconds. Please keep this page open.</p>`;
   card.innerHTML = `${head}
     <p><strong>Order ${esc(o.orderNo)}</strong></p>
+    ${paid ? stageTracker(o) : ''}
     <div class="totals">${o.items.map((i) => `<div><span>${esc(i.name)}${i.color ? ` · ${esc(i.color)}` : ''}${i.fabric ? ` · Fabric: ${esc(i.fabric.name)}` : ''} · ${esc(i.size)} × ${i.qty}${i.pack ? `<small class="pack-in">${[...i.pack.items.map((x) => `${esc(x.name)} (${esc(x.size)}${x.color ? ', ' + esc(x.color) : ''})`), ...(i.pack.extras || []).map(esc)].join(' · ')}</small>` : ''}</span><span>${money(i.price * i.qty)}</span></div>`).join('')}
       <div><span>Delivery</span><span>${o.shipping ? money(o.shipping) : 'Free'}</span></div>
       <div class="grand"><span>Total</span><span>${money(o.total)}</span></div></div>

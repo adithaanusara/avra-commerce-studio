@@ -8,7 +8,7 @@ export const MEASUREMENT_LABELS = {
 };
 
 const STATUS = {
-  pending_payment: 'Awaiting payment', paid: 'Paid', processing: 'Processing', shipped: 'Shipped',
+  pending_payment: 'Awaiting payment', paid: 'Paid', processing: 'Preparing', ready: 'Ready to ship', shipped: 'With courier',
   delivered: 'Delivered', cancelled: 'Cancelled', failed: 'Payment failed',
 };
 

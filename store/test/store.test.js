@@ -318,7 +318,7 @@ test('policies: admin text is rendered safely and only admins can change it', as
   // public page shows the default text with today's settings
   let page = await (await req('/terms.html')).text();
   assert.match(page, /1\. Orders/);
-  assert.match(page, /Last updated: 20 December 2026/);
+  assert.match(page, /Last updated: 23 December 2026/);
   assert.doesNotMatch(page, /<!--policy/);
 
   // not signed in: cannot read or change
@@ -731,4 +731,69 @@ test('order alert email: owner gets the order details and PDF, customer text is 
   assert.equal(s._mail.alertTo, 'owner@example.com');
   assert.equal((await req('/api/config')).headers.get('content-type')?.includes('json') && JSON.stringify(await (await req('/api/config')).json()).includes('owner@example.com'), false, 'alert email is not public');
   assert.equal((await put('')).status, 200);
+});
+
+test('customer emails and order stages: thank-you + courier email, editable wording, courier details', async () => {
+  const { renderCustomerMail, sendCustomerMail } = await import('../lib/customer-mail.js');
+  const order = {
+    order_no: 'TT-CM1', access_token: 'tok', subtotal: 500000, shipping: 0, total: 500000,
+    customer: { firstName: 'Ann\r\nBcc: x@evil.test', lastName: '<script>', email: 'a@example.com', address: '<b>1 Main St</b>', city: 'Colombo' },
+    items: [{ name: 'Test dress', color: 'Red', size: 'M', qty: 2, price: 250000 }],
+  };
+  let m = renderCustomerMail('confirmation', order);
+  assert.doesNotMatch(m.subject, /[\r\n]/, 'no header injection through the subject');
+  assert.match(m.subject, /TT-CM1/);
+  assert.match(m.text, /^Hi Ann Bcc: x@evil\.test,/, 'customer name filled in');
+  assert.match(m.text, /Test dress · Red · Size M × 2/);
+  assert.match(m.text, /order\.html\?no=TT-CM1&t=tok/);
+  assert.doesNotMatch(m.html, /<script>|<b>1 Main/, 'customer input is escaped');
+  m = renderCustomerMail('shipped', { ...order, courier: 'Domex', tracking_no: '', tracking_url: '' });
+  assert.match(m.text, /handed over to Domex/);
+  assert.doesNotMatch(m.text, /Tracking number:|Track your parcel:/, 'tracking lines left out when empty');
+  m = renderCustomerMail('shipped', { ...order, courier: 'Domex', tracking_no: 'DX1', tracking_url: 'https://track.example/DX1' });
+  assert.match(m.text, /Tracking number: DX1/);
+  assert.match(m.text, /Track your parcel: https:\/\/track\.example\/DX1/);
+  assert.equal(await sendCustomerMail('confirmation', { ...order, order_no: 'NOPE' }), 'email not set up', 'no SMTP in tests');
+
+  const { login } = await import('../lib/auth.js');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  // Wording can be changed, is validated, and "original wording" is stored as the default.
+  const put = (customerMails) => req('/api/admin/settings', { method: 'PUT', headers: h, json: { customerMails } });
+  assert.equal((await put({ confirmation: { on: true, subject: 'Hi', body: 'x'.repeat(4001) } })).status, 400);
+  assert.equal((await put({ confirmation: { on: false, subject: 'Thanks {firstName}! Order {orderNo}', body: 'Dear {firstName}, we got {orderNo}.' } })).status, 200);
+  let s = await (await req('/api/admin/settings', { headers: h })).json();
+  assert.equal(s.customerMails.confirmation.subject, 'Thanks {firstName}! Order {orderNo}');
+  assert.equal(s.customerMails.confirmation.on, false);
+  assert.match(s.customerMails.shipped.body, /handed over to \{courier\}/, 'unsaved email keeps the default');
+  const pv = await (await req('/api/admin/settings/customer-mail/preview', { method: 'POST', headers: h, json: { kind: 'confirmation', subject: 'Order {orderNo} for {firstName}', body: 'Hello {firstName}' } })).json();
+  assert.equal(pv.subject, 'Order TT-SAMPLE for Nethmi');
+  assert.equal(await sendCustomerMail('confirmation', { ...order, order_no: 'NOPE' }), 'turned off in Settings');
+  assert.equal((await put({ confirmation: { ...s._mail.defaults.confirmation } })).status, 200);
+  s = await (await req('/api/admin/settings', { headers: h })).json();
+  assert.equal(s.customerMails.confirmation.subject, s._mail.defaults.confirmation.subject);
+  assert.equal(JSON.stringify(await (await req('/api/config')).json()).includes('customerMails'), false, 'templates are not public');
+
+  // Stages: unpaid orders can't be prepared; "with courier" needs the courier; details show to the customer.
+  const unpaid = db.prepare("SELECT order_no FROM orders WHERE payment_status != 'paid' LIMIT 1").get();
+  const patch = (no, json) => req(`/api/admin/orders/${no}`, { method: 'PATCH', headers: h, json });
+  assert.equal((await patch(unpaid.order_no, { status: 'processing' })).status, 400);
+  const paid = db.prepare("SELECT order_no, access_token FROM orders WHERE payment_status = 'paid' LIMIT 1").get();
+  assert.equal((await patch(paid.order_no, { status: 'ready' })).status, 200);
+  assert.equal((await patch(paid.order_no, { status: 'shipped', courier: '' })).status, 400, 'courier required');
+  assert.equal((await patch(paid.order_no, { status: 'shipped', courier: 'Domex', trackingUrl: 'http://x.test' })).status, 400, 'https tracking link only');
+  assert.equal((await patch(paid.order_no, { status: 'shipped', courier: 'Domex', trackingNo: 'DX<1>' })).status, 400, 'tracking number characters');
+  const r = await (await patch(paid.order_no, { status: 'shipped', courier: 'Domex', trackingNo: 'DX123', notify: true })).json();
+  assert.equal(r.mail, 'email not set up');
+  const pub = await (await req(`/api/orders/${paid.order_no}?t=${paid.access_token}`)).json();
+  assert.equal(pub.status, 'shipped');
+  assert.equal(pub.courier, 'Domex');
+  assert.equal(pub.trackingNo, 'DX123');
+  const ad = await (await req(`/api/admin/orders/${paid.order_no}`, { headers: h })).json();
+  assert.equal(JSON.parse(ad.customer_mail).shipped, 'email not set up');
+  assert.ok(ad.shipped_at, 'shipped time saved');
+  assert.deepEqual((await (await req('/api/admin/couriers', { headers: h })).json()).couriers, ['Domex']);
+  assert.equal((await req('/api/admin/couriers')).status, 401);
+  const resend = await req(`/api/admin/orders/${paid.order_no}/customer-mail`, { method: 'POST', headers: h, json: { kind: 'shipped' } });
+  assert.equal((await resend.json()).status, 'email not set up');
 });

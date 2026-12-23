@@ -1,7 +1,7 @@
 import { ready, api, $, esc, money, accountReady, accountState, accountApi, authForms, wireAuthForms, toast } from './common.js';
 
 const STATUS = {
-  pending_payment: 'Awaiting payment', paid: 'Paid', processing: 'Being prepared', shipped: 'On the way',
+  pending_payment: 'Awaiting payment', paid: 'Confirmed', processing: 'Being prepared', ready: 'Ready to ship', shipped: 'With courier',
   delivered: 'Delivered', cancelled: 'Cancelled', failed: 'Payment failed',
 };
 const main = $('#ac-main');

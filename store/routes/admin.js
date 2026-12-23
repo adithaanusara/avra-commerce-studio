@@ -5,9 +5,10 @@ import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
-import { getOrder, hydrate, invoiceFor, notifyOwner } from '../lib/orders.js';
+import { getOrder, hydrate, invoiceFor, notifyOwner, ORDER_STATUSES, FULFILMENT_STATUSES } from '../lib/orders.js';
+import { customerMails, cleanCustomerMails, renderCustomerMail, sendCustomerMail, DEFAULT_CUSTOMER_MAILS, PLACEHOLDERS as MAIL_PLACEHOLDERS, CUSTOMER_MAIL_KINDS } from '../lib/customer-mail.js';
 import { orderAlertTo } from '../lib/order-mail.js';
-import { mailReady } from '../lib/mail.js';
+import { mailReady, sendMail } from '../lib/mail.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
 import { parseCsv, csvCell } from '../lib/csv.js';
@@ -70,7 +71,7 @@ router.get('/stats', (req, res) => {
     activeProducts: q('SELECT COUNT(*) n FROM products WHERE active = 1').n,
     lowStock: q('SELECT COUNT(*) n FROM products WHERE active = 1 AND stock <= 2').n,
     ordersToday: q(`SELECT COUNT(*) n FROM orders WHERE payment_status = 'paid' AND date(created_at) = date('now')`).n,
-    toProcess: q(`SELECT COUNT(*) n FROM orders WHERE status IN ('paid','processing')`).n,
+    toProcess: q(`SELECT COUNT(*) n FROM orders WHERE status IN ('paid','processing','ready')`).n,
     revenue30: q(`SELECT COALESCE(SUM(total),0) s FROM orders WHERE payment_status = 'paid' AND created_at >= datetime('now','-30 days')`).s,
     paid30: q(`SELECT COUNT(*) n FROM orders WHERE payment_status = 'paid' AND created_at >= datetime('now','-30 days')`).n,
     recent: db.prepare(`SELECT order_no, status, payment_status, total, customer, created_at FROM orders ORDER BY id DESC LIMIT 8`).all()
@@ -511,7 +512,6 @@ router.post('/products/bulk-images', bulkUpload.array('images', 60), async (req,
 });
 
 /* ---------------- Orders ---------------- */
-const ORDER_STATUSES = ['pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'cancelled', 'failed'];
 
 router.get('/orders', (req, res) => {
   const where = [], args = [];
@@ -539,13 +539,53 @@ router.get('/orders/:no', (req, res) => {
   res.json(o);
 });
 
-router.patch('/orders/:no', (req, res) => {
+// Courier names used before, for the suggestions list on the order page.
+router.get('/couriers', (req, res) => {
+  res.json({ couriers: db.prepare(`SELECT courier, MAX(id) last FROM orders WHERE courier IS NOT NULL AND courier != '' GROUP BY courier ORDER BY last DESC LIMIT 20`).all().map((r) => r.courier) });
+});
+
+/**
+ * Change an order's stage. "shipped" needs the courier name (tracking number and link optional);
+ * with notify: true the customer is emailed the "handed to courier" message.
+ */
+router.patch('/orders/:no', async (req, res) => {
   const o = orderOr404(req.params.no);
-  const status = str(req.body?.status, { max: 30 });
+  const b = req.body || {};
+  const status = str(b.status, { max: 30 });
   if (!ORDER_STATUSES.includes(status)) throw bad('Invalid status.');
   if (status === 'paid' && o.payment_status !== 'paid') throw bad('Payment status comes from the payment gateway. It cannot be set to paid manually.');
-  db.prepare(`UPDATE orders SET status = ?, updated_at = datetime('now') WHERE id = ?`).run(status, o.id);
-  res.json({ ok: true });
+  if (FULFILMENT_STATUSES.includes(status) && o.payment_status !== 'paid') throw bad('This order is not paid yet, so it cannot be prepared or shipped.');
+  let courier = o.courier || '', trackingNo = o.tracking_no || '', trackingUrl = o.tracking_url || '';
+  if ('courier' in b) courier = str(b.courier, { max: 60, name: 'Courier' });
+  if ('trackingNo' in b) {
+    trackingNo = str(b.trackingNo, { max: 60, name: 'Tracking number' });
+    if (trackingNo && !/^[A-Za-z0-9][A-Za-z0-9 ./_-]*$/.test(trackingNo)) throw bad('Tracking number can only have letters, numbers, spaces and - / . _');
+  }
+  if ('trackingUrl' in b) {
+    trackingUrl = str(b.trackingUrl, { max: 300, name: 'Tracking link' });
+    if (trackingUrl) {
+      let u; try { u = new URL(trackingUrl); } catch { u = null; }
+      if (!u || u.protocol !== 'https:') throw bad('Tracking link must be a full https:// link.');
+      trackingUrl = u.href;
+    }
+  }
+  if (status === 'shipped' && !courier) throw bad('Enter the courier company to mark this order as handed to the courier.');
+  const shippedNow = status === 'shipped' && o.status !== 'shipped';
+  db.prepare(`UPDATE orders SET status = ?, courier = ?, tracking_no = ?, tracking_url = ?, shipped_at = CASE WHEN ? THEN datetime('now') ELSE shipped_at END, updated_at = datetime('now') WHERE id = ?`)
+    .run(status, courier || null, trackingNo || null, trackingUrl || null, shippedNow ? 1 : 0, o.id);
+  let mail = null;
+  if (b.notify && status === 'shipped') mail = await sendCustomerMail('shipped', getOrder(o.order_no), { force: true });
+  res.json({ ok: true, mail });
+});
+
+// Send (or resend) a customer email for this order.
+router.post('/orders/:no/customer-mail', async (req, res) => {
+  const o = orderOr404(req.params.no);
+  const kind = String(req.body?.kind || '');
+  if (!CUSTOMER_MAIL_KINDS.includes(kind)) throw bad('Unknown email.');
+  if (o.payment_status !== 'paid') throw bad('This order is not paid yet.');
+  if (kind === 'shipped' && !o.courier) throw bad('Add the courier first.');
+  res.json({ status: await sendCustomerMail(kind, o, { force: true }) });
 });
 
 router.get('/orders/:no/pdf', async (req, res) => {
@@ -566,7 +606,31 @@ router.post('/orders/:no/email', async (req, res) => {
 router.get('/customers', (req, res) => res.json({ customers: listCustomers(str(req.query.q, { max: 80 })) }));
 router.post('/customers/reset-link', (req, res) => res.json({ link: createResetLink(str(req.body?.email, { max: 120, required: true, name: 'Email' })) }));
 
-router.get('/settings', (req, res) => res.json({ ...getSettings(), _mail: { ready: mailReady(), alertTo: orderAlertTo() } }));
+router.get('/settings', (req, res) => res.json({
+  ...getSettings(), customerMails: customerMails(),
+  _mail: { ready: mailReady(), alertTo: orderAlertTo(), defaults: DEFAULT_CUSTOMER_MAILS, placeholders: MAIL_PLACEHOLDERS },
+}));
+
+// Preview a customer email (saved or unsaved wording) with a made-up order, and optionally send it to the owner.
+const SAMPLE_ORDER = {
+  order_no: 'TT-SAMPLE', access_token: 'sample', total: 540000, subtotal: 500000, shipping: 40000,
+  customer: { firstName: 'Nethmi', lastName: 'Perera', email: '', address: 'No. 12, Flower Road', city: 'Colombo 07', district: 'Colombo' },
+  items: [{ name: 'Linen Wrap Dress', color: 'Sage', size: 'M', qty: 1 }, { name: 'Satin Slip Skirt', color: 'Black', size: 'S', qty: 1 }],
+  courier: 'Domex', tracking_no: 'DX123456789', tracking_url: '',
+};
+router.post('/settings/customer-mail/preview', async (req, res) => {
+  const kind = String(req.body?.kind || '');
+  if (!CUSTOMER_MAIL_KINDS.includes(kind)) throw bad('Unknown email.');
+  const t = cleanCustomerMails({ [kind]: req.body })[kind];
+  const d = DEFAULT_CUSTOMER_MAILS[kind];
+  const mail = renderCustomerMail(kind, SAMPLE_ORDER, { subject: t.subject || d.subject, body: t.body || d.body });
+  if (!req.body?.send) return res.json(mail);
+  const to = orderAlertTo();
+  if (!mailReady()) throw bad('Email is not set up on the server yet.');
+  if (!to) throw bad('Add an order alert email first.');
+  await sendMail({ to, subject: `[Sample] ${mail.subject}`, text: mail.text, html: mail.html });
+  res.json({ sentTo: to });
+});
 
 router.put('/settings', (req, res) => {
   const b = req.body || {};
@@ -604,6 +668,7 @@ router.put('/settings', (req, res) => {
     if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw bad('Order alert email does not look like an email address.');
     patch.orderEmail = v;
   }
+  if ('customerMails' in b) patch.customerMails = cleanCustomerMails(b.customerMails);
   if ('ownerWhatsapp' in b) {
     const v = str(b.ownerWhatsapp, { max: 20 });
     if (v && !normalizeSriLankaPhone(v)) throw bad('Owner WhatsApp must be a Sri Lankan mobile number, e.g. 0771234567.');

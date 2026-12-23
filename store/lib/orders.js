@@ -7,10 +7,19 @@ import { orderPdf } from './pdf.js';
 import { productColors, productFabrics } from './products.js';
 import { packOrderLine } from './giftpacks.js';
 import { emailOrderAlert } from './order-mail.js';
+import { sendCustomerMail } from './customer-mail.js';
 
-if (!db.prepare('PRAGMA table_info(orders)').all().some((c) => c.name === 'alert_status')) {
-  db.exec('ALTER TABLE orders ADD COLUMN alert_status TEXT');
+// Later columns: owner alert result, courier details, and the customer emails sent ({kind: status}).
+{
+  const have = new Set(db.prepare('PRAGMA table_info(orders)').all().map((c) => c.name));
+  for (const [col, type] of [['alert_status', 'TEXT'], ['courier', 'TEXT'], ['tracking_no', 'TEXT'], ['tracking_url', 'TEXT'], ['shipped_at', 'TEXT'], ['customer_mail', 'TEXT']]) {
+    if (!have.has(col)) db.exec(`ALTER TABLE orders ADD COLUMN ${col} ${type}`);
+  }
 }
+
+// Order stages after payment, in order. "paid" = new order waiting to be prepared.
+export const ORDER_STATUSES = ['pending_payment', 'paid', 'processing', 'ready', 'shipped', 'delivered', 'cancelled', 'failed'];
+export const FULFILMENT_STATUSES = ['processing', 'ready', 'shipped', 'delivered'];
 
 // Allowed custom measurement keys and plausible ranges (cm).
 export const MEASUREMENT_RANGES = {
@@ -155,12 +164,13 @@ export function publicOrder(o) {
       ...(pack ? { pack: { items: pack.items.map(({ name: n, size: sz, color: c }) => ({ name: n, size: sz, ...(c ? { color: c } : {}) })), extras: pack.extras } } : {}) })),
     subtotal: o.subtotal, shipping: o.shipping, total: o.total, createdAt: o.created_at,
     customer: { firstName: o.customer.firstName, city: o.customer.city },
+    ...(['shipped', 'delivered'].includes(o.status) && o.courier ? { courier: o.courier, trackingNo: o.tracking_no || '', trackingUrl: o.tracking_url || '' } : {}),
   };
 }
 
 /**
  * Apply a verified gateway result. Idempotent: a repeated "paid" callback will
- * not decrement stock or email the owner twice.
+ * not decrement stock or email the owner or customer twice.
  */
 export async function applyPayment(orderNo, status, ref) {
   const result = tx(() => {
@@ -183,7 +193,10 @@ export async function applyPayment(orderNo, status, ref) {
     }
     return { order: getOrder(orderNo), changed: status === 'paid' };
   });
-  if (result?.changed) notifyOwner(result.order).catch((e) => console.error('[notify]', e));
+  if (result?.changed) {
+    notifyOwner(result.order).catch((e) => console.error('[notify]', e));
+    sendCustomerMail('confirmation', result.order).catch((e) => console.error('[customer mail]', e));
+  }
   return result?.order || null;
 }
 

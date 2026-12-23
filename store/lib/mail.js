@@ -6,7 +6,7 @@ let transport = null;
 /** True when the server can send email (SMTP set in .env, or the dev console log). */
 export const mailReady = () => config.mail.enabled || config.mail.devLog;
 
-export async function sendMail({ to, subject, text, html, attachments }) {
+export async function sendMail({ to, subject, text, html, attachments, replyTo }) {
   if (config.mail.devLog && !config.mail.enabled) {
     console.log(`[mail:dev] to=${to} subject=${subject}${attachments?.length ? ` attachments=${attachments.map((a) => a.filename).join(',')}` : ''}\n${text}`);
     return;
@@ -17,7 +17,7 @@ export async function sendMail({ to, subject, text, html, attachments }) {
     auth: { user: config.mail.user, pass: config.mail.pass },
     connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 20000,
   });
-  await transport.sendMail({ from: config.mail.from, to, subject, text, html, ...(attachments ? { attachments } : {}) });
+  await transport.sendMail({ from: config.mail.from, to, subject, text, html, ...(replyTo ? { replyTo } : {}), ...(attachments ? { attachments } : {}) });
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

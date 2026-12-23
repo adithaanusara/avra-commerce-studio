@@ -4,7 +4,10 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = (c) => 'Rs. ' + (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const date = (s) => new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString('en-GB', { timeZone: 'Asia/Colombo', dateStyle: 'medium', timeStyle: 'short' });
-const STATUS = { pending_payment: 'Awaiting payment', paid: 'Paid — new', processing: 'Processing', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled', failed: 'Payment failed' };
+const STATUS = { pending_payment: 'Awaiting payment', paid: 'Paid — new', processing: 'Preparing', ready: 'Ready to ship', shipped: 'Handed to courier', delivered: 'Delivered', cancelled: 'Cancelled', failed: 'Payment failed' };
+const STAGES = ['paid', 'processing', 'ready', 'shipped', 'delivered'];
+const COURIERS = ['Domex', 'Koombiyo Delivery', 'Pronto Lanka', 'Prompt Xpress', 'Certis Lanka', 'Royal Express', 'Sri Lanka Post', 'Own delivery'];
+const mailState = (v) => (!v ? 'not sent' : v.startsWith('sent ') ? `sent ${date(v.slice(5).replace('T', ' ').replace(/\.\d+Z$/, ''))}` : v);
 const SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free size'];
 const MLABEL = { height: 'Height', bust: 'Bust', chest: 'Bust', waist: 'Waist', hips: 'Hips', shoulder: 'Shoulder', arm: 'Arm length', inseam: 'Inseam', length: 'Dress length', sleeve: 'Sleeve' };
 let csrf = '';
@@ -207,6 +210,9 @@ async function orders(page = 1) {
 async function orderDetail(no) {
   const o = await api(`/orders/${encodeURIComponent(no)}`);
   const c = o.customer;
+  const paid = o.payment_status === 'paid';
+  const stageAt = STAGES.indexOf(o.status);
+  let cm = {}; try { cm = JSON.parse(o.customer_mail || '{}') || {}; } catch {}
   view.innerHTML = `<div class="head"><h1>Order ${esc(o.order_no)}</h1>
       <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank" rel="noopener">Open PDF</a><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download PDF</a><button class="btn outline" id="mail">Email PDF to owner</button><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
     <div class="form-grid">
@@ -228,28 +234,58 @@ async function orderDetail(no) {
         ${o.notes ? `<div class="card"><h2>Customer note</h2>${esc(o.notes)}</div>` : ''}
       </div>
       <div>
-        <div class="card"><h2>Status</h2>
+        <div class="card stack"><h2>Order stage</h2>
           <p>${pill(o.status)} · Payment ${pill(o.payment_status, o.payment_status)} via <strong>${esc(o.payment_method)}</strong></p>
           ${o.payment_ref ? `<p class="hint">Gateway reference: ${esc(o.payment_ref)}</p>` : ''}
-          <label>Update order status<select id="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-          <p class="hint">“Paid” can only be set by the payment gateway.</p>
-          <button class="btn" id="save-status">Save status</button>
+          ${paid ? `<ol class="stages">${STAGES.map((k, i) => `<li class="${i < stageAt ? 'done' : i === stageAt ? 'now' : ''}">${esc(STATUS[k].replace(' — new', ''))}</li>`).join('')}</ol>` : ''}
+          <label>Change stage<select id="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <div id="ship-box" class="stack ship-box" hidden>
+            <label>Courier company<input id="courier" list="courier-list" maxlength="60" value="${esc(o.courier || '')}" placeholder="e.g. Domex"><datalist id="courier-list"></datalist></label>
+            <div class="grid2"><label>Tracking number<input id="tracking-no" maxlength="60" value="${esc(o.tracking_no || '')}" placeholder="Optional"></label>
+              <label>Tracking link<input id="tracking-url" type="url" maxlength="300" value="${esc(o.tracking_url || '')}" placeholder="Optional, https://…"></label></div>
+            <label class="check"><input type="checkbox" id="notify" ${o.status === 'shipped' ? '' : 'checked'}> Email the customer that it’s with the courier</label>
+          </div>
+          <p class="hint">“Paid” can only be set by the payment gateway. Stages after it need a paid order.</p>
+          <button class="btn" id="save-status">Save stage</button>
         </div>
+        <div class="card"><h2>Customer emails</h2><dl class="kv">
+          <dt>Thank-you email</dt><dd>${esc(mailState(cm.confirmation))}${paid ? ` <button class="btn small outline" data-cmail="confirmation">${cm.confirmation ? 'Resend' : 'Send'}</button>` : ''}</dd>
+          <dt>Courier email</dt><dd>${esc(mailState(cm.shipped))}${paid && o.courier ? ` <button class="btn small outline" data-cmail="shipped">${cm.shipped ? 'Resend' : 'Send'}</button>` : ''}</dd>
+        </dl><p class="hint">Edit the wording in Settings → Customer emails.</p></div>
         <div class="card"><h2>Customer</h2><dl class="kv">
           <dt>Name</dt><dd>${esc(c.firstName)} ${esc(c.lastName)}</dd>
           <dt>Phone</dt><dd><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></dd>
           <dt>Email</dt><dd><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>
           <dt>Address</dt><dd>${esc(c.address)}, ${esc(c.city)}${c.district ? ', ' + esc(c.district) : ''} ${esc(c.postalCode || '')}</dd>
           <dt>Placed</dt><dd>${date(o.created_at)}</dd>
-          <dt>Order email</dt><dd>${esc(o.alert_status || 'not sent')}</dd>
+          <dt>Owner email</dt><dd>${esc(mailState(o.alert_status))}</dd>
         </dl></div>
         <div class="card"><h2>Payment log</h2>${o.events.length ? o.events.map((e) => `<pre class="log">${esc(date(e.created_at))} · ${esc(e.provider)} · ${e.verified ? 'verified' : 'REJECTED'}\n${esc(e.payload)}</pre>`).join('') : '<p class="hint">No gateway callbacks yet.</p>'}</div>
       </div>
     </div>`;
-  $('#save-status').addEventListener('click', async () => {
-    try { await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body: { status: $('#status').value } }); toast('Status updated'); orderDetail(no); }
-    catch (e) { toast(e.message, true); }
+  const shipBox = () => { $('#ship-box').hidden = !['shipped', 'delivered'].includes($('#status').value); };
+  $('#status').addEventListener('change', shipBox); shipBox();
+  api('/couriers').then((r) => {
+    $('#courier-list').innerHTML = [...new Set([...r.couriers, ...COURIERS])].map((n) => `<option value="${esc(n)}">`).join('');
+    if (!$('#courier').value && r.couriers[0]) $('#courier').value = r.couriers[0];
+  }).catch(() => {});
+  $('#save-status').addEventListener('click', async (e) => {
+    const status = $('#status').value;
+    const body = { status };
+    if (!$('#ship-box').hidden) Object.assign(body, { courier: $('#courier').value.trim(), trackingNo: $('#tracking-no').value.trim(), trackingUrl: $('#tracking-url').value.trim(), notify: status === 'shipped' && $('#notify').checked });
+    if (status === 'shipped' && !body.courier) { $('#courier').focus(); return toast('Enter the courier company', true); }
+    e.target.disabled = true;
+    try {
+      const r = await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body });
+      toast(r.mail ? `Stage saved · Customer email: ${mailState(r.mail)}` : 'Stage saved', !!r.mail && !r.mail.startsWith('sent'));
+      orderDetail(no);
+    } catch (err) { toast(err.message, true); e.target.disabled = false; }
   });
+  $$('[data-cmail]').forEach((b) => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try { const r = await api(`/orders/${encodeURIComponent(no)}/customer-mail`, { method: 'POST', body: { kind: b.dataset.cmail } }); toast('Customer email: ' + mailState(r.status), !r.status.startsWith('sent')); orderDetail(no); }
+    catch (err) { toast(err.message, true); b.disabled = false; }
+  }));
   $('#mail').addEventListener('click', async (e) => {
     e.target.disabled = true;
     try { const r = await api(`/orders/${encodeURIComponent(no)}/email`, { method: 'POST' }); toast('Email: ' + r.status, !r.status.startsWith('sent')); orderDetail(no); }
@@ -1018,6 +1054,19 @@ async function settings() {
         ${f('ownerWhatsapp', 'Owner WhatsApp number', 'tel', 'Sri Lankan mobile, e.g. 0771234567. The chat button on the site and the “Send order on WhatsApp” button open it.')}
         <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
       </div>
+      <div class="card stack" id="cmail-card"><h2>Customer emails</h2>
+        <p class="hint">Emails your customers get automatically. Change the wording any time. Words in curly brackets are filled in for each order, e.g. <code>{firstName}</code> becomes the customer’s first name. Lines with <code>{trackingNo}</code> or <code>{trackingLink}</code> are left out when there is no tracking number or link.${s._mail?.ready ? '' : ' <b>Email (SMTP) is not set up on the server yet, so these cannot be sent.</b>'}</p>
+        <p class="hint">${Object.entries(s._mail?.placeholders || {}).map(([k, v]) => `<code>{${esc(k)}}</code> ${esc(v)}`).join(' · ')}</p>
+        ${[['confirmation', 'Thank-you email', 'Sent by itself when the customer’s payment goes through.'], ['shipped', 'Courier email', 'Sent when you move an order to “Handed to courier” and tick “Email the customer”.']].map(([k, title, when]) => `<div class="cmail" data-kind="${k}">
+          <h3>${title}</h3><p class="hint">${when}</p>
+          ${k === 'confirmation' ? `<label class="check"><input type="checkbox" class="cm-on" ${s.customerMails?.[k]?.on !== false ? 'checked' : ''}> Send this email</label>` : ''}
+          <label>Subject<input class="cm-subject" maxlength="160" value="${esc(s.customerMails?.[k]?.subject || '')}"></label>
+          <label>Message<textarea class="cm-body" rows="12" maxlength="4000">${esc(s.customerMails?.[k]?.body || '')}</textarea></label>
+          <div class="tools"><button type="button" class="btn small outline cm-preview">Preview</button><button type="button" class="btn small outline cm-test">Send a sample to me</button><button type="button" class="btn small outline cm-reset">Back to the original wording</button></div>
+          <pre class="log cm-out" hidden></pre>
+        </div>`).join('')}
+        <p class="hint">Customers who reply to these emails reach the <b>Email</b> in Contact below.</p>
+      </div>
       <div class="card stack"><h2>Contact &amp; social</h2>
         <div class="grid2">${f('legalName', 'Registered business name', 'text', 'Exactly as on your business registration (shown on Contact, Terms and the footer; PayHere checks this).')}${f('businessReg', 'Business registration (BR) no.')}</div>
         <div class="grid2">${f('contactPhone', 'Phone')}${f('contactEmail', 'Email', 'email')}</div>${f('address', 'Business postal address', 'text', 'Full address, e.g. No. 12, Galle Road, Colombo 03')}
@@ -1130,12 +1179,33 @@ async function settings() {
   const snowState = () => { $('#snow-state').textContent = seasonMsg(snowVal(), 'Snow is off.', 'Snowing on the site today.', 'Not snowing today.'); };
   $('#snow-card').addEventListener('input', snowState);
   snowState();
+  const cmailOne = (box) => ({ on: $('.cm-on', box)?.checked ?? true, subject: $('.cm-subject', box).value, body: $('.cm-body', box).value });
+  const cmailVal = () => Object.fromEntries($$('.cmail').map((box) => [box.dataset.kind, cmailOne(box)]));
+  $$('.cmail').forEach((box) => {
+    const kind = box.dataset.kind, out = $('.cm-out', box);
+    $('.cm-reset', box).addEventListener('click', () => {
+      const d = s._mail?.defaults?.[kind]; if (!d) return;
+      $('.cm-subject', box).value = d.subject; $('.cm-body', box).value = d.body;
+      toast('Original wording back. Press Save settings to keep it.');
+    });
+    $('.cm-preview', box).addEventListener('click', async () => {
+      try { const r = await api('/settings/customer-mail/preview', { method: 'POST', body: { kind, ...cmailOne(box) } }); out.textContent = `Subject: ${r.subject}\n\n${r.text}`; out.hidden = false; }
+      catch (err) { toast(err.message, true); }
+    });
+    $('.cm-test', box).addEventListener('click', async (e) => {
+      e.target.disabled = true;
+      try { const r = await api('/settings/customer-mail/preview', { method: 'POST', body: { kind, ...cmailOne(box), send: true } }); toast(`Sample sent to ${r.sentTo}`); }
+      catch (err) { toast(err.message, true); }
+      e.target.disabled = false;
+    });
+  });
   $('#sform').addEventListener('submit', async (e) => {
     e.preventDefault();
     annSync();
     const body = Object.fromEntries(new FormData(e.target));
     delete body['snow-amount'];
     body.snow = snowVal();
+    body.customerMails = cmailVal();
     try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
   });
   $('#banner-save').addEventListener('click', async (e) => {

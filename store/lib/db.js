@@ -105,6 +105,9 @@ export const DEFAULT_SETTINGS = {
   freeShippingOver: 10000,   // LKR, 0 disables
   ownerWhatsapp: '94716555950', // business WhatsApp: the chat buttons open it
   orderEmail: '',            // gets an email with the PDF for every paid order ('' = ADMIN_EMAIL)
+  // Customer emails (thank-you on payment, "handed to courier"): {confirmation|shipped: {on, subject, body}}.
+  // Empty subject/body = built-in wording (lib/customer-mail.js).
+  customerMails: {},
   contactPhone: '+94 71 655 5950',
   contactEmail: '',
   address: 'Colombo, Sri Lanka',   // full postal address of the business (PayHere asks for it)

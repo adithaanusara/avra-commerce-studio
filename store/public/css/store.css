@@ -1085,7 +1085,7 @@ h1, .section-head h2, .lookbook .lk-head h2, .lk-title, .pdp-info h1, .cat-head 
 .ac-o-main small { color: #777; font-size: 13px; }
 .ac-o-side { display: grid; justify-items: end; gap: 6px; text-align: right; }
 .ac-status { padding: 3px 10px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: #f1f1f1; color: #333; white-space: nowrap; }
-.ac-status.s-paid, .ac-status.s-processing { background: #fff4d6; color: #7a5600; }
+.ac-status.s-paid, .ac-status.s-processing, .ac-status.s-ready { background: #fff4d6; color: #7a5600; }
 .ac-status.s-shipped { background: #e3effd; color: #164f9c; }
 .ac-status.s-delivered { background: #e4f5e9; color: #1d6b38; }
 .ac-status.s-cancelled, .ac-status.s-failed { background: #fdecea; color: #b3261e; }
@@ -1265,3 +1265,15 @@ small.pack-in { display: block; }
 .wa-order-btn:hover { background: #18773f; border-color: #18773f; }
 .wa-order-btn svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
 @media (max-width: 720px) { .wa-order-btn { width: 100%; } }
+
+/* Order page: progress after payment and courier details */
+.order-stages { list-style: none; display: flex; gap: 4px; padding: 0; margin: 14px 0 12px; counter-reset: st; }
+.order-stages li { counter-increment: st; flex: 1 1 0; padding: 8px 4px; background: #f1f1ef; color: #6b6b68; font-size: 12px; font-weight: 600; text-align: center; line-height: 1.3; }
+.order-stages li::before { content: counter(st); display: block; font-size: 11px; opacity: .7; }
+.order-stages li.done { background: #e4f5e9; color: #1d6b38; }
+.order-stages li.now { background: #141414; color: #fff; }
+.ship-info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; align-items: baseline; padding: 12px 14px; margin: 0 0 14px; background: #f6f6f3; text-align: left; }
+.ship-info span { color: #6b6b68; font-size: 13px; }
+.ship-info .trk { letter-spacing: .05em; word-break: break-all; }
+.ship-info .link-btn { grid-column: 1 / -1; justify-self: start; }
+@media (max-width: 520px) { .order-stages li { font-size: 10px; padding: 7px 2px; } }
