@@ -147,8 +147,8 @@ html:has(body.tt-bridged) { background: #fff; }
 .tt-in input { text-align: center; -moz-appearance: textfield; appearance: textfield; }
 .tt-in input::-webkit-outer-spin-button, .tt-in input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .tt-in i { flex: none; font-size: 12px; }
-.tt-step { flex: none; align-self: center; margin: 0; min-height: 0; box-shadow: none; display: grid; place-items: center; padding: 0 0 2px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: var(--tt-soft); color: var(--tt-ink); font-size: 20px; line-height: 1; cursor: pointer; touch-action: manipulation; }
-.tt-step:hover { background: #ececea; }
-.tt-step:active { background: var(--tt-ink); color: #fff; }
-.tt-field.guess .tt-step { background: #fff3c4; }
-@media (max-width: 380px) { .tt-in { width: 146px; } .tt-step { width: 30px; } }
+.tt-stepper { flex: none; align-self: center; margin: 0; min-height: 0; box-shadow: none; display: grid; place-items: center; padding: 0 0 2px; width: 34px; height: 34px; border: 0; border-radius: 8px; background: var(--tt-soft); color: var(--tt-ink); font-size: 20px; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.tt-stepper:hover { background: #ececea; }
+.tt-stepper:active { background: var(--tt-ink); color: #fff; }
+.tt-field.guess .tt-stepper { background: #fff3c4; }
+@media (max-width: 380px) { .tt-in { width: 146px; } .tt-stepper { width: 30px; } }

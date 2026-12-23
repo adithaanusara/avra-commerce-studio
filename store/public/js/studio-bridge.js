@@ -615,10 +615,10 @@ function wireManual(flow) {
 }
 
 // − / + next to each size box: 1 cm a press. An empty box starts from a typical value (from the height when known).
-const stepBtn = (f, d) => `<button type="button" class="tt-step" data-d="${d}" aria-label="${d < 0 ? 'Less' : 'More'} ${f.label.toLowerCase()}">${d < 0 ? '−' : '+'}</button>`;
+const stepBtn = (f, d) => `<button type="button" class="tt-stepper" data-d="${d}" aria-label="${d < 0 ? 'Less' : 'More'} ${f.label.toLowerCase()}">${d < 0 ? '−' : '+'}</button>`;
 function wireSteppers(box) {
   box.addEventListener('click', (e) => {
-    const btn = e.target.closest('.tt-step');
+    const btn = e.target.closest('.tt-stepper');
     if (!btn) return;
     const el = btn.parentElement.querySelector('input');
     const f = FIELDS.find((x) => x.id === (el.dataset.s || el.dataset.m));
