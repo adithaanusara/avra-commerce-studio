@@ -539,7 +539,10 @@ function wireDrawers() {
     panels[name]?.classList.add('open'); overlay?.classList.add('open');
     if (name !== 'search') document.body.style.overflow = 'hidden';
     if (name === 'search') setTimeout(() => $('#search-panel input')?.focus(), 50);
-    if (name === 'cart') renderMiniCart();
+    if (name === 'cart') {
+      renderMiniCart().then(() => staggerIn($('#cart-drawer')));
+      refreshCart();
+    }
   };
   for (const b of $$('[data-open]')) b.addEventListener('click', (e) => {
     if (b.dataset.open === 'cart' && location.pathname.startsWith('/cart')) return;
@@ -612,11 +615,32 @@ export function applyBars(root = document) { for (const i of $$('.bar i[data-w]'
 /** What is inside a gift pack line: "Dress (M) · Top (S, Red) · Greeting card". */
 export const packSummary = (i) => (i.picks || []).map((x) => `${esc(x.name)} (${esc(x.size)}${x.color ? ', ' + esc(x.color) : ''})`).concat((i.extras || []).map(esc)).join(' · ');
 
+export const lineImg = (i) => (i.image ? `<img src="${esc(i.image)}" alt="" loading="lazy" decoding="async">` : '<span class="img-ph" aria-hidden="true"></span>');
+
+// Bag lines drift in from the right one after another when the bag opens.
+export function staggerIn(root) {
+  if (!root || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  [...root.querySelectorAll('.cart-line, .drawer-foot > *')].forEach((el, n) => {
+    el.animate([{ opacity: 0, transform: 'translateX(28px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 560, delay: 180 + Math.min(n, 8) * 70, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'backwards' });
+  });
+}
+
+// A photo that fails to load (e.g. replaced in the admin) becomes the placeholder and the bag is refreshed.
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement) || !img.closest('.cart-line')) return;
+  const ph = document.createElement('span');
+  ph.className = 'img-ph'; ph.setAttribute('aria-hidden', 'true');
+  img.replaceWith(ph);
+  if (!refreshCart.once) { refreshCart.once = true; refreshCart(); }
+}, true);
+
 export function cartLineHtml(i) {
   if (i.packId) {
     const href = `/gift-packs/${encodeURIComponent(i.slug)}`;
     return `<div class="cart-line" data-id="${esc(i.id)}">
-    <a href="${href}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
+    <a href="${href}">${lineImg(i)}</a>
     <div>
       <a class="name" href="${href}">${esc(i.name)}</a>
       <div class="meta"><span class="tag tag-gift">Gift pack</span></div>
@@ -631,7 +655,7 @@ export function cartLineHtml(i) {
   }
   const m = i.custom?.measurements;
   return `<div class="cart-line" data-id="${esc(i.id)}">
-    <a href="/product/${encodeURIComponent(i.slug)}">${i.image ? `<img src="${esc(i.image)}" alt="">` : '<img alt="">'}</a>
+    <a href="/product/${encodeURIComponent(i.slug)}">${lineImg(i)}</a>
     <div>
       <a class="name" href="/product/${encodeURIComponent(i.slug)}">${esc(i.name)}</a>
       <div class="meta">${i.color ? `Colour: ${esc(i.color)} · ` : ''}${i.fabric ? `Fabric: ${esc(i.fabric.name)} · ` : ''}Size: ${esc(i.size)}${i.fabric ? '<span class="tag">Made to order</span>' : ''}${i.custom ? `<span class="tag">${i.custom.source === '3d-avatar' ? '3D fit' : 'Custom'}</span>` : ''}</div>
