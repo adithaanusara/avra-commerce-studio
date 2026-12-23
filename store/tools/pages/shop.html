@@ -11,18 +11,21 @@
     <div class="shop-bar-end">
       <strong class="result-count" id="result-count">Loading…</strong>
       <div class="cols" id="cols" role="group" aria-label="Products per row"></div>
-      <label class="sort-box">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h6"/></svg>
-        <span class="sr-only">Sort products</span>
-        <select id="sort">
-          <option value="">Sort by</option>
-          <option value="best">Best selling</option>
-          <option value="newest">Newest</option>
-          <option value="price-asc">Price: low to high</option>
-          <option value="price-desc">Price: high to low</option>
-          <option value="name">Name A–Z</option>
-        </select>
-      </label>
+      <div class="sort-dd" id="sort-dd">
+        <button type="button" class="sort-btn" id="sort-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-menu">
+          <svg class="sort-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h6"/></svg>
+          <span class="sr-only">Sort products: </span><span class="sort-cur" id="sort-cur">Sort by</span>
+          <svg class="sort-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <ul class="sort-menu" id="sort-menu" role="listbox" aria-label="Sort products" tabindex="-1">
+          <li role="option" data-v="">Featured</li>
+          <li role="option" data-v="best">Best selling</li>
+          <li role="option" data-v="newest">Newest</li>
+          <li role="option" data-v="price-asc">Price: low to high</li>
+          <li role="option" data-v="price-desc">Price: high to low</li>
+          <li role="option" data-v="name">Name A–Z</li>
+        </ul>
+      </div>
     </div>
   </div>
   <div class="active-filters" id="active-filters" hidden></div>

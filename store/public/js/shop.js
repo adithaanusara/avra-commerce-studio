@@ -12,7 +12,6 @@ const SIZE_SHOW = 5;
 let facets = null, moreSizes = false;
 
 $('#grid').innerHTML = skeletonCards(8);
-$('#sort').value = state.sort;
 
 const cfg = await ready;
 const cats = await api('/categories').catch(() => []);
@@ -63,7 +62,7 @@ const filterCount = () => state.sizes.length + (state.stock ? 1 : 0) + (state.mi
    Everything is skipped for shoppers who turn off animations. */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(.22,.61,.36,1)';
-const LEAVE_MS = 200;
+const LEAVE_MS = 420;
 const onScreen = (r) => r.bottom > -200 && r.top < innerHeight + 200;
 function enter(cards) {
   if (reduce.matches) return;
@@ -318,7 +317,51 @@ document.addEventListener('click', (e) => {
   if (e.target.closest('[data-clear-all]')) clearAll();
 });
 
-$('#sort').addEventListener('change', (e) => { state.sort = e.target.value; state.page = 1; syncUrl(); load(); });
+/* ---------- sort dropdown: slides down slowly, closes smoothly, keyboard + screen reader friendly ---------- */
+const dd = $('#sort-dd'), sbtn = $('#sort-btn'), menu = $('#sort-menu');
+const opts = [...menu.querySelectorAll('[role=option]')];
+opts.forEach((o, i) => { o.id = `sort-opt-${i}`; o.style.setProperty('--i', i); });
+let active = 0;
+function paintSort() {
+  opts.forEach((o) => o.setAttribute('aria-selected', String(o.dataset.v === state.sort)));
+  $('#sort-cur').textContent = state.sort ? opts.find((o) => o.dataset.v === state.sort)?.textContent || 'Sort by' : 'Sort by';
+}
+function setActive(i) {
+  active = (i + opts.length) % opts.length;
+  opts.forEach((o, k) => o.classList.toggle('act', k === active));
+  menu.setAttribute('aria-activedescendant', opts[active].id);
+}
+function openSort(open) {
+  if (open === dd.classList.contains('open')) return;
+  dd.classList.toggle('open', open);
+  sbtn.setAttribute('aria-expanded', String(open));
+  if (open) { setActive(Math.max(0, opts.findIndex((o) => o.dataset.v === state.sort))); menu.focus({ preventScroll: true }); }
+}
+function pickSort(i) {
+  const v = opts[i].dataset.v;
+  openSort(false);
+  sbtn.focus({ preventScroll: true });
+  if (v === state.sort) return;
+  state.sort = v; state.page = 1;
+  paintSort(); syncUrl();
+  // Let the menu fold away first, then swap the products.
+  setTimeout(() => load(), reduce.matches ? 0 : 180);
+}
+sbtn.addEventListener('click', () => openSort(!dd.classList.contains('open')));
+sbtn.addEventListener('keydown', (e) => { if (['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); openSort(true); } });
+menu.addEventListener('click', (e) => { const o = e.target.closest('[role=option]'); if (o) pickSort(opts.indexOf(o)); });
+menu.addEventListener('mousemove', (e) => { const o = e.target.closest('[role=option]'); if (o && opts.indexOf(o) !== active) setActive(opts.indexOf(o)); });
+menu.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); setActive(active + 1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); setActive(active - 1); }
+  else if (e.key === 'Home') { e.preventDefault(); setActive(0); }
+  else if (e.key === 'End') { e.preventDefault(); setActive(opts.length - 1); }
+  else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickSort(active); }
+  else if (e.key === 'Escape') { e.preventDefault(); openSort(false); sbtn.focus(); }
+  else if (e.key === 'Tab') openSort(false);
+});
+document.addEventListener('pointerdown', (e) => { if (!dd.contains(e.target)) openSort(false); });
+paintSort();
 $('#load-more').addEventListener('click', () => { state.page++; load(true); });
 renderActive();
 load();
