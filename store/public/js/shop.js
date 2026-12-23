@@ -19,7 +19,6 @@ const cats = await api('/categories').catch(() => []);
 const current = cats.find((c) => c.slug === state.category);
 const title = state.q ? `Search: “${state.q}”` : state.sale ? 'Sale' : current ? current.name : 'Shop all';
 $('#shop-title').textContent = title;
-$('#crumb').textContent = title;
 document.title = `${title} — ${cfg.storeName}`;
 
 // Category chips start a fresh view (filters cleared); sort is kept.
@@ -32,9 +31,12 @@ const href = (patch) => {
   if (next.sale) p.set('sale', '1');
   return '/shop.html' + (p.toString() ? '?' + p : '');
 };
-$('#chips').innerHTML = [`<a class="chip ${!state.category && !state.sale ? 'active' : ''}" href="${href({ category: '', sale: false })}">All</a>`]
-  .concat(cats.filter((c) => c.count > 0).map((c) => `<a class="chip ${c.slug === state.category ? 'active' : ''}" href="${href({ category: c.slug, sale: false })}">${esc(c.name)}</a>`))
-  .join('');
+// Category links for the top of the filter panel (they open a fresh view of that category).
+const catLinks = () => {
+  const list = [{ slug: '', name: 'All', on: !state.category && !state.sale }]
+    .concat(cats.filter((c) => c.count > 0).map((c) => ({ slug: c.slug, name: c.name, count: c.count, on: c.slug === state.category })));
+  return `<section class="f-sec"><h3>Category</h3>${list.map((c) => `<a class="f-opt f-cat${c.on ? ' on' : ''}" href="${href({ category: c.slug, sale: false })}"${c.on ? ' aria-current="page"' : ''}><span class="f-dot" aria-hidden="true"></span><span class="f-label">${esc(c.name)}</span>${c.count != null ? `<span class="f-count">(${c.count})</span>` : ''}</a>`).join('')}</section>`;
+};
 
 /* ---------- query string ---------- */
 function query(extra = {}) {
@@ -115,6 +117,7 @@ function renderFilters() {
   const { lo, hi } = priceBounds();
   const from = state.min ?? lo, to = state.max ?? hi;
   $('#filters-body').innerHTML = `
+    ${catLinks()}
     ${sizes.length ? `<section class="f-sec"><h3>Size</h3>
       ${shownSizes.map((s) => opt('size', s.size, s.size, s.count, state.sizes.includes(s.size))).join('')}
       ${sizes.length > SIZE_SHOW ? `<button type="button" class="f-more" id="f-more" aria-expanded="${moreSizes}">${moreSizes ? '− Show less' : '+ Show more'}</button>` : ''}

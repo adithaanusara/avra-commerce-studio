@@ -1377,3 +1377,9 @@ small.pack-in { display: block; }
 @keyframes f-in { from { transform: translateX(-100%); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .filters { animation: none; } }
 @media (max-width: 720px) { .filters-foot .btn { white-space: nowrap; font-size: 12px; padding-left: 10px; padding-right: 10px; } .sort-box select { max-width: 150px; } }
+
+/* Shop: no page heading block, the toolbar starts the page */
+.shop-bar:first-of-type { padding-top: clamp(18px, 3vw, 34px); }
+.f-cat { color: inherit; text-decoration: none; }
+.f-cat.on .f-dot { border-color: var(--ink); }
+.f-cat.on .f-dot::after { transform: scale(1); }
