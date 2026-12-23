@@ -57,6 +57,59 @@ function syncUrl() {
 }
 const filterCount = () => state.sizes.length + (state.stock ? 1 : 0) + (state.min != null || state.max != null ? 1 : 0);
 
+/* ---------- motion ----------
+   Changing the sort or a filter fades the old products down, then the new ones rise in one after another.
+   Changing products-per-row or opening the filter panel slides every card to its new place (FLIP).
+   Everything is skipped for shoppers who turn off animations. */
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(.22,.61,.36,1)';
+const LEAVE_MS = 200;
+const onScreen = (r) => r.bottom > -200 && r.top < innerHeight + 200;
+function enter(cards) {
+  if (reduce.matches) return;
+  let i = 0;
+  for (const c of cards) {
+    if (!onScreen(c.getBoundingClientRect())) continue;
+    c.animate([{ opacity: 0, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 520, delay: Math.min(i++, 11) * 55, easing: EASE, fill: 'backwards' });
+  }
+}
+function flip(mutate) {
+  const grid = $('#grid');
+  if (reduce.matches) { mutate(); return; }
+  const cards = [...grid.children];
+  const before = new Map(cards.map((c) => [c, c.getBoundingClientRect()]));
+  mutate();
+  for (const c of cards) {
+    const a = before.get(c), b = c.getBoundingClientRect();
+    if (!b.width || !(onScreen(a) || onScreen(b))) continue;
+    const dx = a.left - b.left, dy = a.top - b.top, s = a.width / b.width;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(s - 1) < 0.01) continue;
+    c.animate([{ transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${s})` }, { transformOrigin: '0 0', transform: 'none' }],
+      { duration: 560, easing: EASE });
+  }
+}
+let leftAt = 0;
+function leave() {
+  const grid = $('#grid');
+  grid.style.setProperty('min-height', `${grid.offsetHeight}px`);
+  grid.classList.add('is-leaving');
+  leftAt = performance.now();
+  // Bring the toolbar back into view if the shopper had scrolled down the list.
+  const bar = $('.shop-bar');
+  const top = bar.getBoundingClientRect().top;
+  if (top < 0) scrollTo({ top: scrollY + top - 90, behavior: reduce.matches ? 'auto' : 'smooth' });
+}
+async function swapIn(html) {
+  const grid = $('#grid');
+  const wait = LEAVE_MS - (performance.now() - leftAt);
+  if (wait > 0 && !reduce.matches) await new Promise((r) => setTimeout(r, wait));
+  grid.innerHTML = html;
+  grid.classList.remove('is-leaving');
+  enter([...grid.children]);
+  setTimeout(() => grid.style.removeProperty('min-height'), 650);
+}
+
 /* ---------- products ---------- */
 let loadSeq = 0;
 async function load(append = false) {
@@ -65,18 +118,27 @@ async function load(append = false) {
   if (state.sort) q.set('sort', state.sort);
   const btn = $('#load-more');
   btn.disabled = true;
+  const first = !$('#grid').querySelector('.card, .empty') ;
+  if (!append && !first) leave();
   try {
     const r = await api('/products?' + q);
     if (seq !== loadSeq) return;
     const html = r.products.map((p) => productCard(p, cfg)).join('');
-    if (append) $('#grid').insertAdjacentHTML('beforeend', html);
-    else $('#grid').innerHTML = html || `<div class="empty">No products match these filters.${filterCount() ? ' <button type="button" class="link-btn" data-clear-all>Clear filters</button>' : ' Try another category or search.'}</div>`;
+    if (append) {
+      const n = $('#grid').children.length;
+      $('#grid').insertAdjacentHTML('beforeend', html);
+      enter([...$('#grid').children].slice(n));
+    } else {
+      await swapIn(html || `<div class="empty">No products match these filters.${filterCount() ? ' <button type="button" class="link-btn" data-clear-all>Clear filters</button>' : ' Try another category or search.'}</div>`);
+      if (seq !== loadSeq) return;
+    }
     state.shown = append ? state.shown + r.products.length : r.products.length;
     $('#result-count').textContent = `${r.total} product${r.total === 1 ? '' : 's'}`;
     $('#filters-done').textContent = `Show ${r.total} product${r.total === 1 ? '' : 's'}`;
     $('#shown-count').textContent = r.total ? `Showing ${state.shown} of ${r.total}` : '';
     btn.hidden = r.page >= r.pages;
   } catch (e) {
+    $('#grid').classList.remove('is-leaving');
     $('#grid').innerHTML = `<p class="empty">${esc(e.message)}</p>`;
   } finally { btn.disabled = false; }
 }
@@ -96,8 +158,9 @@ function paintCols() {
 $('#cols').addEventListener('click', (e) => {
   const b = e.target.closest('[data-cols]');
   if (!b) return;
+  if (b.classList.contains('on')) return;
   localStorage.setItem(`tt-cols-${colKey()}`, b.dataset.cols);
-  paintCols();
+  flip(paintCols);
 });
 mq.addEventListener('change', paintCols);
 paintCols();
@@ -176,14 +239,34 @@ function clearAll() {
 
 const panel = $('#filters'), scrim = $('#filters-scrim'), fbtn = $('#filter-btn');
 const isDrawer = () => mq.matches;
+let closing = null;
 function openPanel(open) {
-  panel.hidden = !open;
   fbtn.setAttribute('aria-expanded', String(open));
-  $('#shop-body').classList.toggle('with-filters', open);
-  scrim.hidden = !(open && isDrawer());
-  document.body.classList.toggle('filters-open', open && isDrawer());
-  if (open && isDrawer()) $('#filters-close').focus();
-  if (!open && isDrawer()) fbtn.focus();
+  closing?.cancel(); closing = null;
+  if (isDrawer()) {
+    if (open) {
+      panel.hidden = false; scrim.hidden = false;
+      document.body.classList.add('filters-open');
+      $('#filters-close').focus();
+    } else if (!panel.hidden) {
+      // Slide the drawer back out before hiding it.
+      document.body.classList.remove('filters-open');
+      const done = () => { panel.hidden = true; scrim.hidden = true; closing = null; };
+      if (reduce.matches) done();
+      else {
+        scrim.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out' });
+        closing = panel.animate([{ transform: 'none' }, { transform: 'translateX(-100%)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)' });
+        closing.onfinish = done;
+      }
+      fbtn.focus();
+    }
+    return;
+  }
+  // Wide screens: the products slide over to make room for the panel (or to fill it).
+  scrim.hidden = true;
+  document.body.classList.remove('filters-open');
+  flip(() => { panel.hidden = !open; $('#shop-body').classList.toggle('with-filters', open); });
+  if (open && !reduce.matches) panel.animate([{ opacity: 0, transform: 'translateX(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 420, easing: EASE });
 }
 fbtn.addEventListener('click', () => openPanel(panel.hidden));
 $('#filters-close').addEventListener('click', () => openPanel(false));

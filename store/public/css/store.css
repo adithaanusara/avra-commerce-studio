@@ -1383,3 +1383,11 @@ small.pack-in { display: block; }
 .f-cat { color: inherit; text-decoration: none; }
 .f-cat.on .f-dot { border-color: var(--ink); }
 .f-cat.on .f-dot::after { transform: scale(1); }
+
+/* Shop motion: old products fade back while the new list loads */
+#grid { transition: opacity .2s ease, transform .2s ease; }
+#grid.is-leaving { opacity: .25; transform: translateY(6px); pointer-events: none; }
+.af-chip { transition: border-color .15s, background .15s, transform .15s; }
+.af-chip:active { transform: scale(.96); }
+.f-dot, .f-dot::after { transition-duration: .2s; }
+@media (prefers-reduced-motion: reduce) { #grid, #grid.is-leaving { transition: none; transform: none; } }
