@@ -203,6 +203,7 @@ $('#info').innerHTML = `
   </div>
   <div class="opt-label"><span>Quantity</span></div>
   <div class="qty"><button type="button" id="qty-dec" aria-label="Decrease">−</button><input id="qty" type="number" min="1" max="20" value="1" aria-label="Quantity"><button type="button" id="qty-inc" aria-label="Increase">+</button></div>
+  <p class="notice error pdp-error" id="pdp-error" hidden role="alert"></p>
   <div class="buy-row">
     <button class="btn" id="add" type="button">Add to bag ${icon('bag')}</button>
     <button class="btn outline" id="buy" type="button">Buy now</button>
@@ -211,7 +212,6 @@ $('#info').innerHTML = `
     <button type="button" class="link-btn" data-wish="${p.id}" aria-pressed="${wishlist.has(p.id)}">♡ Add to wishlist</button>
     <button type="button" class="link-btn" data-compare="${p.id}">⇄ Compare</button>
   </div>
-  <p class="notice error" id="pdp-error" hidden role="alert"></p>
   <div class="trust">
     <div>${icon('truck')} Islandwide delivery${cfg.freeShippingOver ? ` · free over Rs. ${Number(cfg.freeShippingOver).toLocaleString('en-US')}` : ''}</div>
     <div>${icon('swap')} ${cfg.exchangeDays || 7}-day exchange on ready-to-wear sizes</div>
@@ -398,10 +398,26 @@ qty.onchange = () => setQty(+qty.value);
 
 function addToCart() {
   const error = $('#pdp-error');
-  const fail = (msg) => { error.textContent = msg; error.hidden = false; return false; };
-  if (colors.length && !state.color) { $('#colors')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return fail('Please choose a colour.'); }
-  if (!state.fabricChosen) { $('#fabrics')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return fail('Please choose a fabric.'); }
-  if (!state.size) { $('#sizes')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); return fail('Please choose a size.'); }
+  // The message sits right above Add to bag; the choice it is about gets a soft highlight.
+  const fail = (msg, sel) => {
+    error.textContent = msg; error.hidden = false;
+    error.classList.remove('show'); void error.offsetWidth; error.classList.add('show');
+    const el = sel && $(sel);
+    if (el) { el.classList.remove('need-pick'); void el.offsetWidth; el.classList.add('need-pick'); setTimeout(() => el.classList.remove('need-pick'), 1600); }
+    // The message must be on screen. Show the choice too when both fit between the header and the phone tab bar;
+    // otherwise keep the message and Add to bag in view.
+    const top = 76, bottom = innerHeight - (matchMedia('(max-width: 720px)').matches ? 92 : 16);
+    const r = (el || error).getBoundingClientRect(), m = error.getBoundingClientRect(), b = $('#add').getBoundingClientRect();
+    const span = m.bottom - r.top, room = bottom - top;
+    let dy = 0;
+    if (span <= room) { if (r.top < top || m.bottom > bottom) dy = r.top - (top + (room - span) / 2); }
+    else dy = b.bottom - bottom + 8;
+    if (dy) scrollBy({ top: dy, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    return false;
+  };
+  if (colors.length && !state.color) return fail('Please choose a colour.', '#colors');
+  if (!state.fabricChosen) return fail('Please choose a fabric.', '#fabrics');
+  if (!state.size) return fail('Please choose a size.', '#sizes');
   if (state.size === 'Custom') {
     if (!state.custom) return fail('Add your measurements — create your 3D avatar or enter them manually.');
     const m = state.custom.measurements;

@@ -170,7 +170,8 @@ export function mountDressora({ product, getSize, getColor }) {
 			${logo ? `<span class="ai-fit-checker__launch-mark"><img src="${esc(logo)}" alt="" class="ai-fit-checker__launch-logo" width="72" height="72" /></span>` : '<span class="ai-fit-checker__launch-word">Dressora</span>'}
 		</button>`;
 
-	const buy = document.querySelector('#info .buy-row');
+	// Above the "please choose a size" message, so that message stays right on top of Add to bag.
+	const buy = document.querySelector('#info #pdp-error') || document.querySelector('#info .buy-row');
 	if (buy) buy.insertAdjacentElement('beforebegin', button);
 	else document.getElementById('info')?.appendChild(button);
 
