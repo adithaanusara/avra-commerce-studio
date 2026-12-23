@@ -207,14 +207,115 @@ async function orders(page = 1) {
   $('#next')?.addEventListener('click', () => orders(page + 1));
 }
 
+/* Order progress: one clear next step at a time, and a courier form that shows the customer's email before it goes. */
+const NEXT = {
+  paid: { say: 'New paid order. Press the button when you start packing it.', go: 'processing', btn: 'Start preparing' },
+  processing: { say: 'Being prepared. Press the button when it is packed.', go: 'ready', btn: 'Packed – ready to ship' },
+  ready: { say: 'Packed and ready. When you give it to the courier, fill in the courier details below.' },
+  shipped: { say: 'With the courier. Press the button when the customer has received it.', go: 'delivered', btn: 'Mark as delivered' },
+  delivered: { say: 'Delivered. All done!' },
+};
+function shipForm(o) {
+  const again = o.status === 'shipped' || o.status === 'delivered';
+  return `<div class="ship-form stack" id="ship-form" ${['ready'].includes(o.status) ? '' : 'hidden'}>
+    <h3>${again ? 'Change courier details' : 'Hand to courier'}</h3>
+    <div class="grid2">
+      <label>Courier company<input id="courier" list="courier-list" maxlength="60" value="${esc(o.courier || '')}" placeholder="e.g. Domex" autocomplete="off"><datalist id="courier-list"></datalist></label>
+      <label>Tracking number<input id="tracking-no" maxlength="60" value="${esc(o.tracking_no || '')}" placeholder="From the courier receipt" autocomplete="off"></label>
+    </div>
+    <details class="more"${o.tracking_url ? ' open' : ''}><summary>Add the courier’s tracking website link (optional)</summary>
+      <label>Tracking link<input id="tracking-url" type="url" maxlength="300" value="${esc(o.tracking_url || '')}" placeholder="https://…"></label></details>
+    <div class="mail-preview"><div class="mp-head">The customer will get this email</div><pre id="ship-preview">Type the courier company to see the email.</pre></div>
+    <div class="row-btns">
+      <button type="button" class="btn big" id="ship-send">${again ? 'Save and email the customer again' : 'Save and email the customer'}</button>
+      <button type="button" class="btn outline" id="ship-quiet">Save without emailing</button>
+      ${again ? '<button type="button" class="btn outline" id="ship-cancel">Cancel</button>' : ''}
+    </div>
+  </div>`;
+}
+function progressCard(o) {
+  if (o.payment_status !== 'paid') {
+    return `<div class="card next-card"><div class="next-top"><h2>Order progress</h2>${pill(o.status)}</div>
+      <p class="next-say">${o.status === 'cancelled' ? 'This order is cancelled.' : 'Waiting for the customer’s payment. Nothing to do yet.'}</p>${manualStage(o)}</div>`;
+  }
+  const at = STAGES.indexOf(o.status), n = NEXT[o.status];
+  const courierBox = o.courier && ['shipped', 'delivered'].includes(o.status)
+    ? `<dl class="courier-box"><dt>Courier</dt><dd>${esc(o.courier)}</dd><dt>Tracking number</dt><dd>${esc(o.tracking_no || '—')}</dd>${o.tracking_url ? `<dt>Tracking link</dt><dd><a href="${esc(o.tracking_url)}" target="_blank" rel="noopener noreferrer">Open</a></dd>` : ''}</dl>`
+    : '';
+  return `<div class="card next-card">
+    <div class="next-top"><h2>Order progress</h2>${pill(o.status)}</div>
+    ${at >= 0 ? `<ol class="stages">${STAGES.map((k, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}">${esc(STATUS[k].replace(' — new', ''))}</li>`).join('')}</ol>` : ''}
+    ${n ? `<p class="next-say">${esc(n.say)}</p>` : ''}
+    ${courierBox}
+    <div class="row-btns">
+      ${n?.go ? `<button type="button" class="btn big" data-go="${n.go}">${esc(n.btn)}</button>` : ''}
+      ${['paid', 'processing'].includes(o.status) ? '<button type="button" class="btn outline" data-show-ship>Already gave it to the courier?</button>' : ''}
+      ${['shipped', 'delivered'].includes(o.status) ? '<button type="button" class="btn outline" data-show-ship>Change courier details</button>' : ''}
+    </div>
+    ${at >= 0 ? shipForm(o) : ''}
+    ${manualStage(o)}
+  </div>`;
+}
+function manualStage(o) {
+  return `<details class="more manual"><summary>Change the stage by hand (to fix a mistake or cancel)</summary>
+    <div class="row-btns"><select id="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select>
+    <button type="button" class="btn outline" id="save-status">Save stage</button></div>
+    <p class="hint">“Paid” is set only by the payment gateway. Handed to courier needs the courier details, so use the form above for it.</p></details>`;
+}
+function wireProgress(o, reload) {
+  const no = o.order_no;
+  const patch = async (body, btn) => {
+    if (btn) btn.disabled = true;
+    try {
+      const r = await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body });
+      toast(r.mail ? (r.mail.startsWith('sent') ? 'Saved. Email sent to the customer.' : `Saved, but the email was not sent: ${r.mail}`) : 'Saved', !!r.mail && !r.mail.startsWith('sent'));
+      reload();
+    } catch (err) { toast(err.message, true); if (btn) btn.disabled = false; }
+  };
+  $$('[data-go]').forEach((b) => b.addEventListener('click', () => patch({ status: b.dataset.go }, b)));
+  $('#save-status')?.addEventListener('click', (e) => {
+    const status = $('#status').value;
+    if (status === 'shipped' && !o.courier) { $('#ship-form')?.removeAttribute('hidden'); $('#courier')?.focus(); return toast('Fill in the courier details first', true); }
+    patch({ status }, e.target);
+  });
+  const form = $('#ship-form');
+  if (!form) return;
+  $$('[data-show-ship]').forEach((b) => b.addEventListener('click', () => { form.hidden = false; $('#courier').focus(); form.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }));
+  $('#ship-cancel')?.addEventListener('click', () => { form.hidden = true; });
+  api('/couriers').then((r) => {
+    $('#courier-list').innerHTML = [...new Set([...r.couriers, ...COURIERS])].map((n) => `<option value="${esc(n)}">`).join('');
+    if (!$('#courier').value && r.couriers[0]) { $('#courier').value = r.couriers[0]; preview(); }
+  }).catch(() => {});
+  const vals = () => ({ courier: $('#courier').value.trim(), trackingNo: $('#tracking-no').value.trim(), trackingUrl: $('#tracking-url').value.trim() });
+  let t;
+  const preview = () => {
+    clearTimeout(t);
+    t = setTimeout(async () => {
+      const v = vals();
+      if (!v.courier) { $('#ship-preview').textContent = 'Type the courier company to see the email.'; return; }
+      try { const r = await api(`/orders/${encodeURIComponent(no)}/customer-mail/preview`, { method: 'POST', body: { kind: 'shipped', ...v } }); $('#ship-preview').textContent = `To: ${r.to}\nSubject: ${r.subject}\n\n${r.text}`; }
+      catch (err) { $('#ship-preview').textContent = err.message; }
+    }, 300);
+  };
+  form.addEventListener('input', preview);
+  preview();
+  const save = (notify) => (e) => {
+    const v = vals();
+    if (!v.courier) { $('#courier').focus(); return toast('Type the courier company', true); }
+    patch({ status: o.status === 'delivered' ? 'delivered' : 'shipped', ...v, notify }, e.target);
+  };
+  $('#ship-send').addEventListener('click', save(true));
+  $('#ship-quiet').addEventListener('click', save(false));
+}
+
 async function orderDetail(no) {
   const o = await api(`/orders/${encodeURIComponent(no)}`);
   const c = o.customer;
   const paid = o.payment_status === 'paid';
-  const stageAt = STAGES.indexOf(o.status);
   let cm = {}; try { cm = JSON.parse(o.customer_mail || '{}') || {}; } catch {}
   view.innerHTML = `<div class="head"><h1>Order ${esc(o.order_no)}</h1>
       <div class="tools"><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf" target="_blank" rel="noopener">Open PDF</a><a class="btn outline" href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download PDF</a><button class="btn outline" id="mail">Email PDF to owner</button><a class="btn" href="https://wa.me/${esc(String(c.phone).replace(/^0/, '94'))}" target="_blank" rel="noopener">WhatsApp customer</a></div></div>
+    ${progressCard(o)}
     <div class="form-grid">
       <div>
         <div class="card"><h2>Items</h2>
@@ -234,24 +335,14 @@ async function orderDetail(no) {
         ${o.notes ? `<div class="card"><h2>Customer note</h2>${esc(o.notes)}</div>` : ''}
       </div>
       <div>
-        <div class="card stack"><h2>Order stage</h2>
-          <p>${pill(o.status)} · Payment ${pill(o.payment_status, o.payment_status)} via <strong>${esc(o.payment_method)}</strong></p>
+        <div class="card"><h2>Emails to the customer</h2><dl class="kv">
+          <dt>Thank-you email</dt><dd>${esc(mailState(cm.confirmation))}${paid ? ` <button class="btn small outline" data-cmail="confirmation">${cm.confirmation ? 'Send again' : 'Send'}</button>` : ''}</dd>
+          <dt>Courier email</dt><dd>${esc(mailState(cm.shipped))}</dd>
+        </dl><p class="hint">The customer’s name, order number and courier details are filled in automatically. To change the wording, go to Settings → Customer emails.</p></div>
+        <div class="card stack"><h2>Payment</h2>
+          <p>${pill(o.payment_status, o.payment_status)} via <strong>${esc(o.payment_method)}</strong></p>
           ${o.payment_ref ? `<p class="hint">Gateway reference: ${esc(o.payment_ref)}</p>` : ''}
-          ${paid ? `<ol class="stages">${STAGES.map((k, i) => `<li class="${i < stageAt ? 'done' : i === stageAt ? 'now' : ''}">${esc(STATUS[k].replace(' — new', ''))}</li>`).join('')}</ol>` : ''}
-          <label>Change stage<select id="status">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-          <div id="ship-box" class="stack ship-box" hidden>
-            <label>Courier company<input id="courier" list="courier-list" maxlength="60" value="${esc(o.courier || '')}" placeholder="e.g. Domex"><datalist id="courier-list"></datalist></label>
-            <div class="grid2"><label>Tracking number<input id="tracking-no" maxlength="60" value="${esc(o.tracking_no || '')}" placeholder="Optional"></label>
-              <label>Tracking link<input id="tracking-url" type="url" maxlength="300" value="${esc(o.tracking_url || '')}" placeholder="Optional, https://…"></label></div>
-            <label class="check"><input type="checkbox" id="notify" ${o.status === 'shipped' ? '' : 'checked'}> Email the customer that it’s with the courier</label>
-          </div>
-          <p class="hint">“Paid” can only be set by the payment gateway. Stages after it need a paid order.</p>
-          <button class="btn" id="save-status">Save stage</button>
         </div>
-        <div class="card"><h2>Customer emails</h2><dl class="kv">
-          <dt>Thank-you email</dt><dd>${esc(mailState(cm.confirmation))}${paid ? ` <button class="btn small outline" data-cmail="confirmation">${cm.confirmation ? 'Resend' : 'Send'}</button>` : ''}</dd>
-          <dt>Courier email</dt><dd>${esc(mailState(cm.shipped))}${paid && o.courier ? ` <button class="btn small outline" data-cmail="shipped">${cm.shipped ? 'Resend' : 'Send'}</button>` : ''}</dd>
-        </dl><p class="hint">Edit the wording in Settings → Customer emails.</p></div>
         <div class="card"><h2>Customer</h2><dl class="kv">
           <dt>Name</dt><dd>${esc(c.firstName)} ${esc(c.lastName)}</dd>
           <dt>Phone</dt><dd><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></dd>
@@ -263,24 +354,7 @@ async function orderDetail(no) {
         <div class="card"><h2>Payment log</h2>${o.events.length ? o.events.map((e) => `<pre class="log">${esc(date(e.created_at))} · ${esc(e.provider)} · ${e.verified ? 'verified' : 'REJECTED'}\n${esc(e.payload)}</pre>`).join('') : '<p class="hint">No gateway callbacks yet.</p>'}</div>
       </div>
     </div>`;
-  const shipBox = () => { $('#ship-box').hidden = !['shipped', 'delivered'].includes($('#status').value); };
-  $('#status').addEventListener('change', shipBox); shipBox();
-  api('/couriers').then((r) => {
-    $('#courier-list').innerHTML = [...new Set([...r.couriers, ...COURIERS])].map((n) => `<option value="${esc(n)}">`).join('');
-    if (!$('#courier').value && r.couriers[0]) $('#courier').value = r.couriers[0];
-  }).catch(() => {});
-  $('#save-status').addEventListener('click', async (e) => {
-    const status = $('#status').value;
-    const body = { status };
-    if (!$('#ship-box').hidden) Object.assign(body, { courier: $('#courier').value.trim(), trackingNo: $('#tracking-no').value.trim(), trackingUrl: $('#tracking-url').value.trim(), notify: status === 'shipped' && $('#notify').checked });
-    if (status === 'shipped' && !body.courier) { $('#courier').focus(); return toast('Enter the courier company', true); }
-    e.target.disabled = true;
-    try {
-      const r = await api(`/orders/${encodeURIComponent(no)}`, { method: 'PATCH', body });
-      toast(r.mail ? `Stage saved · Customer email: ${mailState(r.mail)}` : 'Stage saved', !!r.mail && !r.mail.startsWith('sent'));
-      orderDetail(no);
-    } catch (err) { toast(err.message, true); e.target.disabled = false; }
-  });
+  wireProgress(o, () => orderDetail(no));
   $$('[data-cmail]').forEach((b) => b.addEventListener('click', async () => {
     b.disabled = true;
     try { const r = await api(`/orders/${encodeURIComponent(no)}/customer-mail`, { method: 'POST', body: { kind: b.dataset.cmail } }); toast('Customer email: ' + mailState(r.status), !r.status.startsWith('sent')); orderDetail(no); }
@@ -1055,7 +1129,10 @@ async function settings() {
         <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
       </div>
       <div class="card stack" id="cmail-card"><h2>Customer emails</h2>
-        <p class="hint">Emails your customers get automatically. Change the wording any time. Words in curly brackets are filled in for each order, e.g. <code>{firstName}</code> becomes the customer’s first name. Lines with <code>{trackingNo}</code> or <code>{trackingLink}</code> are left out when there is no tracking number or link.${s._mail?.ready ? '' : ' <b>Email (SMTP) is not set up on the server yet, so these cannot be sent.</b>'}</p>
+        <p class="next-say">Customers get 2 emails by themselves: a <b>thank-you email</b> when they pay, and a <b>courier email</b> when you hand the order to the courier. Their name, order number and the courier details are filled in automatically, so you don’t need to change anything here.</p>
+        ${s._mail?.ready ? '' : '<p class="hint"><b>Email is not set up on the server yet, so these cannot be sent.</b></p>'}
+        <details class="more"><summary>Change the wording of these emails (optional)</summary>
+        <p class="hint">Keep the words in curly brackets as they are. They are replaced for each order, for example <code>{firstName}</code> becomes the customer’s first name. A line with <code>{trackingNo}</code> or <code>{trackingLink}</code> is left out when there is no tracking number or link.</p>
         <p class="hint">${Object.entries(s._mail?.placeholders || {}).map(([k, v]) => `<code>{${esc(k)}}</code> ${esc(v)}`).join(' · ')}</p>
         ${[['confirmation', 'Thank-you email', 'Sent by itself when the customer’s payment goes through.'], ['shipped', 'Courier email', 'Sent when you move an order to “Handed to courier” and tick “Email the customer”.']].map(([k, title, when]) => `<div class="cmail" data-kind="${k}">
           <h3>${title}</h3><p class="hint">${when}</p>
@@ -1065,6 +1142,7 @@ async function settings() {
           <div class="tools"><button type="button" class="btn small outline cm-preview">Preview</button><button type="button" class="btn small outline cm-test">Send a sample to me</button><button type="button" class="btn small outline cm-reset">Back to the original wording</button></div>
           <pre class="log cm-out" hidden></pre>
         </div>`).join('')}
+        </details>
         <p class="hint">Customers who reply to these emails reach the <b>Email</b> in Contact below.</p>
       </div>
       <div class="card stack"><h2>Contact &amp; social</h2>

@@ -574,8 +574,19 @@ router.patch('/orders/:no', async (req, res) => {
   db.prepare(`UPDATE orders SET status = ?, courier = ?, tracking_no = ?, tracking_url = ?, shipped_at = CASE WHEN ? THEN datetime('now') ELSE shipped_at END, updated_at = datetime('now') WHERE id = ?`)
     .run(status, courier || null, trackingNo || null, trackingUrl || null, shippedNow ? 1 : 0, o.id);
   let mail = null;
-  if (b.notify && status === 'shipped') mail = await sendCustomerMail('shipped', getOrder(o.order_no), { force: true });
+  if (b.notify && ['shipped', 'delivered'].includes(status) && courier) mail = await sendCustomerMail('shipped', getOrder(o.order_no), { force: true });
   res.json({ ok: true, mail });
+});
+
+// What the customer would get, using this order and the courier details being typed (nothing is saved).
+router.post('/orders/:no/customer-mail/preview', (req, res) => {
+  const o = orderOr404(req.params.no);
+  const kind = String(req.body?.kind || '');
+  if (!CUSTOMER_MAIL_KINDS.includes(kind)) throw bad('Unknown email.');
+  const b = req.body || {};
+  const draft = { ...o, courier: str(b.courier ?? o.courier, { max: 60 }), tracking_no: str(b.trackingNo ?? o.tracking_no, { max: 60 }), tracking_url: /^https:\/\//.test(String(b.trackingUrl || '')) ? str(b.trackingUrl, { max: 300 }) : '' };
+  const { subject, text } = renderCustomerMail(kind, draft);
+  res.json({ to: o.customer?.email || '', subject, text });
 });
 
 // Send (or resend) a customer email for this order.

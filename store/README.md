@@ -66,11 +66,11 @@ Not connected yet. Both need a merchant agreement and API documentation from the
 When a payment is confirmed, the order PDF is generated and saved. It is also emailed to Settings → **Order alert email** (or `ADMIN_EMAIL`) when SMTP is set up; the order page shows whether the email went out, and **Email PDF to owner** sends it again. On the customer's thank-you page, **Send order on WhatsApp** opens WhatsApp with the order number filled in (the customer presses Send). In Admin → Orders, use **Download** on any row, or **Open PDF** / **Download PDF** on the order page.
 
 ## Order stages and customer emails
-After payment an order moves through **Paid → Preparing → Ready to ship → Handed to courier → Delivered** (Admin → order page → **Change stage**). "Handed to courier" needs the courier company; the tracking number and https tracking link are optional. The customer's order page shows the same progress and, once shipped, the courier and tracking number.
+After payment an order moves through **Paid → Preparing → Ready to ship → Handed to courier → Delivered**. The order page shows one plain next-step button at a time (Start preparing, Packed – ready to ship, Mark as delivered). At **Hand to courier** the owner types only the courier company and tracking number (tracking link optional); the page shows the exact email the customer will get, then **Save and email the customer** sends it. **Change courier details** fixes a mistake and can email again. A hidden "Change the stage by hand" box handles corrections and cancellations. The customer's order page shows the same progress and, once shipped, the courier and tracking number.
 
 Customers get two emails (needs SMTP):
 - **Thank-you email**: sent by itself when the payment goes through, with the order summary.
-- **Courier email**: sent when you save "Handed to courier" with **Email the customer** ticked.
+- **Courier email**: sent when you press **Save and email the customer** on the courier form.
 
 Edit the subject and wording of both in Settings → **Customer emails** (`{firstName}`, `{orderNo}`, `{courier}`, `{trackingNo}` and others are filled in per order; **Preview** and **Send a sample to me** let you check them first). Replies go to the Contact email. The order page shows whether each email went out and can resend it.
 

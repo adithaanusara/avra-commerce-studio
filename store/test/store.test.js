@@ -794,6 +794,11 @@ test('customer emails and order stages: thank-you + courier email, editable word
   assert.ok(ad.shipped_at, 'shipped time saved');
   assert.deepEqual((await (await req('/api/admin/couriers', { headers: h })).json()).couriers, ['Domex']);
   assert.equal((await req('/api/admin/couriers')).status, 401);
+  const pv2 = await (await req(`/api/admin/orders/${paid.order_no}/customer-mail/preview`, { method: 'POST', headers: h, json: { kind: 'shipped', courier: 'Koombiyo', trackingNo: 'K9' } })).json();
+  assert.match(pv2.text, /handed over to Koombiyo/, 'preview uses the details being typed');
+  assert.match(pv2.text, /Tracking number: K9/);
+  assert.equal(db.prepare('SELECT courier FROM orders WHERE order_no = ?').get(paid.order_no).courier, 'Domex', 'preview saves nothing');
+  assert.equal((await req(`/api/admin/orders/${paid.order_no}/customer-mail/preview`, { method: 'POST', json: { kind: 'shipped' } })).status, 401);
   const resend = await req(`/api/admin/orders/${paid.order_no}/customer-mail`, { method: 'POST', headers: h, json: { kind: 'shipped' } });
   assert.equal((await resend.json()).status, 'email not set up');
 });

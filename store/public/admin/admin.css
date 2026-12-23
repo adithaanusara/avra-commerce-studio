@@ -480,3 +480,26 @@ pre.log { background: #fafaf8; border: 1px solid var(--line); padding: 10px; bor
 .cmail .hint { margin: 0; }
 .cmail textarea { resize: vertical; line-height: 1.5; }
 .cmail .tools { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Order progress card: big, plain next step */
+.next-card { display: grid; gap: 14px; margin-bottom: 18px; }
+.next-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.next-top h2 { margin: 0; }
+.next-say { font-size: 16px; line-height: 1.5; margin: 0; }
+.next-card .stages li { font-size: 13px; padding: 10px 6px; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.row-btns select { width: auto; min-width: 220px; }
+.btn.big { font-size: 15px; padding: 12px 22px; }
+.courier-box { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 0; padding: 14px 16px; background: #f6f6f3; border-radius: 8px; font-size: 15px; }
+.courier-box dt { color: var(--muted); }
+.courier-box dd { margin: 0; font-weight: 600; }
+.ship-form { padding: 16px; border: 2px solid var(--ink); border-radius: 10px; background: #fffdf5; }
+.ship-form h3 { margin: 0; font-size: 17px; }
+.ship-form input { font-size: 15px; padding: 11px 13px; }
+details.more summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+details.more[open] summary { margin-bottom: 8px; }
+.manual { border-top: 1px solid var(--line); padding-top: 10px; }
+.mail-preview { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.mp-head { padding: 8px 12px; background: #f1f0ec; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.mail-preview pre { margin: 0; padding: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; font-family: inherit; max-height: 320px; overflow: auto; }
+@media (max-width: 600px) { .next-card .stages li { font-size: 11px; padding: 8px 2px; } .next-say { font-size: 15px; } }
