@@ -1,5 +1,6 @@
 import { ready, api, $, $$, esc, money, cart, toast, priceHtml, bnplLine } from './common.js';
 import { dropIntoBag } from './bag.js';
+import { motion, wireCols, wirePanel, wireSort, filterOpt, priceSection, paintFill, wholeRupees, priceBounds, readPrice, trackPrice, paintChips, priceChip } from './listbar.js';
 
 // Gift packs. /gift-packs.html lists the packs (each shows the photo made for the whole pack);
 // /gift-packs/<slug> opens one: its photo first, then every piece inside with its own photos.
@@ -14,27 +15,117 @@ const ARROW = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d =
 if (slug) showPack(slug); else showList();
 
 /* ---------- List ---------- */
+// Same toolbar as the shop: Filter panel, packs per row, Sort by. Packs are few, so filtering is done here.
 async function showList() {
   const list = $('#gp-list');
   list.innerHTML = Array.from({ length: 3 }, () => '<div class="gp-card"><div class="gp-ph skeleton"></div><div class="skeleton skel-line"></div></div>').join('');
   let packs = [], page = null;
   try { ({ packs, page } = await api('/gift-packs')); } catch { /* shown as empty */ }
-  if (page) {
-    const set = (id, t) => { const el = $(id); if (el) { el.textContent = t; el.hidden = !t; } };
-    set('#gp-title', page.title);
-  }
+  if (page?.title) $('#gp-title').textContent = page.title;
   if (!packs.length) {
-    list.outerHTML = `<div class="empty gp-empty">${GIFT}<p>New gift packs are on the way.</p><a class="btn outline" href="/shop.html">Shop all clothes</a></div>`;
+    $('.shop-bar').remove();
+    $('#shop-body').outerHTML = `<div class="empty gp-empty">${GIFT}<p>New gift packs are on the way.</p><a class="btn outline" href="/shop.html">Shop all clothes</a></div>`;
     return;
   }
-  list.innerHTML = packs.map((k) => `
+  packs.forEach((k, i) => { k.order = i; });
+
+  const params = new URLSearchParams(location.search);
+  const SORTS = ['', 'newest', 'price-asc', 'price-desc', 'saving', 'name'];
+  const counts = [...new Set(packs.map((k) => k.count))].sort((x, y) => x - y);
+  const st = {
+    sort: SORTS.includes(params.get('sort')) ? params.get('sort') : '',
+    items: (params.get('items') || '').split(',').map(Number).filter((n) => counts.includes(n)),
+    sale: params.get('sale') === '1',
+    min: wholeRupees(params.get('min')), max: wholeRupees(params.get('max')),
+  };
+  const bounds = priceBounds(Math.min(...packs.map((k) => k.price)), Math.max(...packs.map((k) => k.price)));
+  const onSale = (k) => k.comparePrice > k.price;
+  const rs = (k) => k.price / 100;
+
+  const m = motion(list);
+  const card = (k) => `
     <a class="gp-card" href="/gift-packs/${encodeURIComponent(k.slug)}">
       <span class="gp-ph">${k.cover ? `<img src="${esc(k.cover.thumb || k.cover.src)}" alt="${esc(k.name)}" width="600" height="750" loading="lazy" decoding="async">` : ''}
         <span class="gp-badge">${GIFT}${k.count} item${k.count === 1 ? '' : 's'}</span></span>
       <span class="gp-card-name">${esc(k.name)}</span>
       ${priceHtml(k)}
       <span class="gp-card-cta">See what’s inside</span>
-    </a>`).join('');
+    </a>`;
+  // Each group's counts use the other filters, so a number shows what ticking it would give.
+  const match = (k, skip) => (skip === 'items' || !st.items.length || st.items.includes(k.count))
+    && (skip === 'sale' || !st.sale || onSale(k))
+    && (skip === 'price' || ((st.min == null || rs(k) >= st.min) && (st.max == null || rs(k) <= st.max)));
+  const shown = () => {
+    const out = packs.filter((k) => match(k));
+    const by = {
+      newest: (x, y) => y.id - x.id,
+      'price-asc': (x, y) => x.price - y.price,
+      'price-desc': (x, y) => y.price - x.price,
+      saving: (x, y) => ((y.comparePrice || y.price) - y.price) - ((x.comparePrice || x.price) - x.price),
+      name: (x, y) => x.name.localeCompare(y.name),
+    }[st.sort];
+    return out.sort((x, y) => (by ? by(x, y) : 0) || x.order - y.order);
+  };
+  const filterCount = () => st.items.length + (st.sale ? 1 : 0) + (st.min != null || st.max != null ? 1 : 0);
+
+  const syncUrl = () => {
+    const p = new URLSearchParams();
+    if (st.sort) p.set('sort', st.sort);
+    if (st.items.length) p.set('items', st.items.join(','));
+    if (st.sale) p.set('sale', '1');
+    if (st.min != null) p.set('min', st.min);
+    if (st.max != null) p.set('max', st.max);
+    const qs = p.toString();
+    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
+  };
+  const renderFilters = () => {
+    const nItems = (n) => packs.filter((k) => k.count === n && match(k, 'items')).length;
+    const nSale = packs.filter((k) => onSale(k) && match(k, 'sale')).length;
+    $('#filters-body').innerHTML = `
+      ${counts.length > 1 ? `<section class="f-sec"><h3>Items in the pack</h3>${counts.map((n) => filterOpt('items', n, `${n} item${n === 1 ? '' : 's'}`, nItems(n), st.items.includes(n))).join('')}</section>` : ''}
+      ${packs.some(onSale) ? `<section class="f-sec"><h3>Offers</h3>${filterOpt('sale', '1', 'On sale', nSale, st.sale)}</section>` : ''}
+      ${priceSection(bounds.lo, bounds.hi, st.min, st.max)}`;
+    paintFill();
+  };
+  const renderChips = () => paintChips([
+    ...st.items.map((n) => [`items:${n}`, `${n} item${n === 1 ? '' : 's'}`]),
+    ...(st.sale ? [['sale', 'On sale']] : []),
+    ...priceChip(st.min, st.max),
+  ]);
+  const paint = (first) => {
+    const out = shown();
+    $('#result-count').textContent = `${out.length} gift pack${out.length === 1 ? '' : 's'}`;
+    const html = out.map(card).join('') || `<div class="empty">No gift packs match these filters. <button type="button" class="link-btn" data-clear-all>Clear filters</button></div>`;
+    if (first) { list.innerHTML = html; m.enter([...list.children]); return; }
+    m.leave(); m.swapIn(html);
+  };
+  const apply = () => { syncUrl(); renderChips(); renderFilters(); paint(); };
+  const clearAll = () => { st.items = []; st.sale = false; st.min = null; st.max = null; apply(); };
+
+  wireCols({ grid: list, box: $('#cols'), key: 'tt-gp-cols', defaults: { desk: 3, phone: 2 }, flip: m.flip });
+  const { panel } = wirePanel({ flip: m.flip, onClear: clearAll });
+  trackPrice(panel);
+  panel.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.name === 'items') st.items = [...panel.querySelectorAll('input[name=items]:checked')].map((i) => Number(i.value));
+    else if (t.name === 'sale') st.sale = t.checked;
+    else if (['f-lo', 'f-hi', 'f-min', 'f-max'].includes(t.id)) Object.assign(st, readPrice(t, bounds));
+    else return;
+    apply();
+  });
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-clear-all]')) { clearAll(); return; }
+    const chip = e.target.closest('[data-remove]');
+    if (!chip) return;
+    const [k, v] = chip.dataset.remove.split(':');
+    if (k === 'items') st.items = st.items.filter((n) => n !== Number(v));
+    else if (k === 'sale') st.sale = false;
+    else if (k === 'price') { st.min = null; st.max = null; }
+    apply();
+  });
+  wireSort({ value: st.sort, onPick: (v) => { st.sort = v; syncUrl(); paint(); } });
+
+  renderChips(); renderFilters(); paint(true);
 }
 
 /* ---------- One pack ---------- */

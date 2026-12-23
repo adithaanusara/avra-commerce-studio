@@ -18,10 +18,46 @@
 <main id="main">
 <div class="wrap gp-page" id="gp-root">
   <h1 class="sr-only" id="gp-title">Gift Packs</h1>
-  <div class="gp-grid" id="gp-list"></div>
+  <div class="shop-bar">
+    <button type="button" class="filter-btn" id="filter-btn" aria-expanded="false" aria-controls="filters">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8Z"/></svg>
+      <span>Filter</span><span class="filter-n" id="filter-n" hidden></span>
+    </button>
+    <div class="shop-bar-end">
+      <strong class="result-count" id="result-count">Loading…</strong>
+      <div class="cols" id="cols" role="group" aria-label="Gift packs per row"></div>
+      <div class="sort-dd" id="sort-dd">
+        <button type="button" class="sort-btn" id="sort-btn" aria-haspopup="listbox" aria-expanded="false" aria-controls="sort-menu">
+          <svg class="sort-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h11M4 17h6"/></svg>
+          <span class="sr-only">Sort gift packs: </span><span class="sort-cur" id="sort-cur">Sort by</span>
+          <svg class="sort-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <ul class="sort-menu" id="sort-menu" role="listbox" aria-label="Sort gift packs" tabindex="-1">
+          <li role="option" data-v="">Featured</li>
+          <li role="option" data-v="newest">Newest</li>
+          <li role="option" data-v="price-asc">Price: low to high</li>
+          <li role="option" data-v="price-desc">Price: high to low</li>
+          <li role="option" data-v="saving">Biggest saving</li>
+          <li role="option" data-v="name">Name A–Z</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="active-filters" id="active-filters" hidden></div>
+  <div class="shop-body" id="shop-body">
+    <aside class="filters" id="filters" aria-label="Filters" hidden>
+      <div class="filters-head"><h2>Filter</h2><button type="button" class="filters-close" id="filters-close" aria-label="Close filters"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+      <div class="filters-body" id="filters-body"></div>
+      <div class="filters-foot"><button type="button" class="btn outline" id="filters-clear">Clear all</button><button type="button" class="btn" id="filters-done">Show gift packs</button></div>
+    </aside>
+    <div class="shop-main">
+      <div class="grid gp-grid" id="gp-list"></div>
+    </div>
+  </div>
+  <div class="filters-scrim" id="filters-scrim" hidden></div>
 </div>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/giftpacks.js?v=70861db4"></script>
+<script type="module" src="/js/giftpacks.js?v=b9fb3c60"></script>
 </body>
 </html>
