@@ -3,7 +3,7 @@ import { publicHero } from '../lib/hero.js';
 import { rateLimit } from 'express-rate-limit';
 import { db, getSettings } from '../lib/db.js';
 import { config } from '../lib/config.js';
-import { listProducts, getProductBySlug, publicProduct, railCutout, homeRow, colorCutouts } from '../lib/products.js';
+import { listProducts, shopFacets, getProductBySlug, publicProduct, railCutout, homeRow, colorCutouts } from '../lib/products.js';
 import { listPacks, getPackBySlug, getPackById, publicPack, giftPageText } from '../lib/giftpacks.js';
 import { createOrder, getOrder, publicOrder, DISTRICTS, MEASUREMENT_RANGES } from '../lib/orders.js';
 import { HttpError, safeEqual, str, json } from '../lib/util.js';
@@ -100,18 +100,37 @@ router.get('/home/:kind', (req, res) => {
   res.json({ products: homeRow(kind, 8).map(publicProduct) });
 });
 
+// Shop filters from the query string: ?size=S,M&stock=in|out&min=2000&max=8000 (rupees).
+function shopFilters(q) {
+  const rupees = (v) => {
+    const n = Number.parseInt(String(v ?? ''), 10);
+    return Number.isInteger(n) && n >= 0 && n <= 10_000_000 ? n * 100 : undefined;
+  };
+  return {
+    category: str(q.category, { max: 80 }) || undefined,
+    q: str(q.q, { max: 80 }) || undefined,
+    sale: q.sale === '1',
+    sizes: typeof q.size === 'string' ? [...new Set(q.size.split(',').map((s) => s.trim()).filter((s) => s && s.length <= 20))].slice(0, 12) : undefined,
+    stock: q.stock === 'in' || q.stock === 'out' ? q.stock : undefined,
+    minPrice: rupees(q.min),
+    maxPrice: rupees(q.max),
+  };
+}
+
 router.get('/products', (req, res) => {
   const page = Math.max(1, Math.min(1000, parseInt(req.query.page, 10) || 1));
   const limit = Math.max(1, Math.min(48, parseInt(req.query.limit, 10) || 24));
   const ids = typeof req.query.ids === 'string' ? req.query.ids.split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 50) : undefined;
   const r = listProducts({
-    category: str(req.query.category, { max: 80 }) || undefined,
-    q: str(req.query.q, { max: 80 }) || undefined,
+    ...shopFilters(req.query),
     sort: str(req.query.sort, { max: 20 }),
-    featured: req.query.featured === '1', sale: req.query.sale === '1', page, limit, ids,
+    featured: req.query.featured === '1', page, limit, ids,
   });
   res.json({ total: r.total, page: r.page, pages: r.pages, products: r.rows.map(publicProduct) });
 });
+
+// Counts and price range for the shop filter panel.
+router.get('/products/facets', (req, res) => res.json(shopFacets(shopFilters(req.query))));
 
 router.get('/products/:slug', (req, res) => {
   const p = getProductBySlug(req.params.slug);

@@ -802,3 +802,27 @@ test('customer emails and order stages: thank-you + courier email, editable word
   const resend = await req(`/api/admin/orders/${paid.order_no}/customer-mail`, { method: 'POST', headers: h, json: { kind: 'shipped' } });
   assert.equal((await resend.json()).status, 'email not set up');
 });
+
+test('shop filters: size, availability and price narrow the list; counts ignore their own filter', async () => {
+  const get = async (q) => (await req(`/api/products?${q}`)).json();
+  const all = await get('limit=48');
+  const p = all.products.find((x) => x.sizes?.length);
+  assert.ok(p, 'a product with sizes');
+  const size = p.sizes[0];
+  const bySize = await get(`size=${encodeURIComponent(size)}&limit=48`);
+  assert.ok(bySize.total >= 1 && bySize.products.every((x) => x.sizes.includes(size)));
+  const f = await (await req(`/api/products/facets?size=${encodeURIComponent(size)}`)).json();
+  assert.ok(f.sizes.length >= 1 && f.sizes.every((s) => typeof s.count === 'number'));
+  assert.ok(f.sizes.find((s) => s.size === size).count >= bySize.total, 'size counts ignore the size filter');
+  assert.equal(f.stock.in + f.stock.out, bySize.total, 'availability counts use the size filter');
+  const inStock = await get('stock=in&limit=48');
+  assert.ok(inStock.products.every((x) => x.stock > 0 || x.inStock !== false));
+  const prices = all.products.map((x) => x.price).sort((a, b) => a - b);
+  const mid = Math.round(prices[Math.floor(prices.length / 2)] / 100);
+  const cheap = await get(`max=${mid}&limit=48`);
+  assert.ok(cheap.products.every((x) => x.price <= mid * 100));
+  const dear = await get(`min=${mid}&limit=48`);
+  assert.ok(dear.products.every((x) => x.price >= mid * 100));
+  assert.equal((await get('min=abc&stock=maybe&size=' + 'x'.repeat(30))).total, all.total, 'bad filter values are ignored');
+  assert.equal((await req("/api/products?size=M')--")).status, 200, 'size values are bound, not inlined');
+});

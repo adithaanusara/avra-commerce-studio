@@ -73,7 +73,8 @@ export function colorCutouts(id, images, all = getSettings().colorCutouts) {
 
 const BASE = `SELECT p.*, c.name AS category_name, c.slug AS category_slug FROM products p LEFT JOIN categories c ON c.id = p.category_id`;
 
-export function listProducts({ category, q, sort, page = 1, limit = 24, featured, sale, admin = false, ids } = {}) {
+// Shared WHERE for the shop list and its filter counts. `skip` leaves one filter out (for its own counts).
+function shopWhere({ category, q, featured, sale, admin = false, ids, sizes, stock, minPrice, maxPrice } = {}, skip = '') {
   const where = [], args = [];
   if (!admin) where.push('p.active = 1');
   if (category) { where.push('c.slug = ?'); args.push(category); }
@@ -85,6 +86,44 @@ export function listProducts({ category, q, sort, page = 1, limit = 24, featured
     where.push(`(p.name LIKE ? ESCAPE '\\' OR p.sku LIKE ? ESCAPE '\\' OR p.description LIKE ? ESCAPE '\\')`);
     args.push(like, like, like);
   }
+  if (skip !== 'size' && Array.isArray(sizes) && sizes.length) {
+    where.push(`EXISTS (SELECT 1 FROM json_each(p.sizes) s WHERE s.value IN (${sizes.map(() => '?').join(',')}))`);
+    args.push(...sizes);
+  }
+  if (skip !== 'stock' && stock === 'in') where.push('p.stock > 0');
+  if (skip !== 'stock' && stock === 'out') where.push('p.stock <= 0');
+  if (skip !== 'price' && Number.isInteger(minPrice)) { where.push('p.price >= ?'); args.push(minPrice); }
+  if (skip !== 'price' && Number.isInteger(maxPrice)) { where.push('p.price <= ?'); args.push(maxPrice); }
+  return { w: where.length ? `WHERE ${where.join(' AND ')}` : '', args };
+}
+
+/**
+ * Counts for the shop filter panel. Each group is counted with the other filters applied
+ * (not its own), so ticking a size doesn't zero the other sizes.
+ */
+export function shopFacets(opts = {}) {
+  const from = 'FROM products p LEFT JOIN categories c ON c.id = p.category_id';
+  const sz = shopWhere(opts, 'size');
+  const sizeRows = db.prepare(`SELECT s.value AS size, COUNT(DISTINCT p.id) AS n ${from}, json_each(p.sizes) s ${sz.w} GROUP BY s.value`).all(...sz.args);
+  const sizes = sizeRows.filter((r) => typeof r.size === 'string' && r.size)
+    .sort((a, b) => ((SIZE_ORDER.indexOf(a.size) + 1 || 99) - (SIZE_ORDER.indexOf(b.size) + 1 || 99)) || a.size.localeCompare(b.size))
+    .map((r) => ({ size: r.size, count: r.n }));
+  const st = shopWhere(opts, 'stock');
+  const stock = db.prepare(`SELECT SUM(p.stock > 0) AS inStock, SUM(p.stock <= 0) AS outStock ${from} ${st.w}`).get(...st.args);
+  const pr = shopWhere(opts, 'price');
+  const price = db.prepare(`SELECT MIN(p.price) AS lo, MAX(p.price) AS hi ${from} ${pr.w}`).get(...pr.args);
+  // The slider's full range ignores every filter but the category/search/sale view, so it doesn't jump around.
+  const all = shopWhere({ category: opts.category, q: opts.q, sale: opts.sale });
+  const range = db.prepare(`SELECT MIN(p.price) AS lo, MAX(p.price) AS hi ${from} ${all.w}`).get(...all.args);
+  return {
+    sizes,
+    stock: { in: stock.inStock || 0, out: stock.outStock || 0 },
+    price: { min: range.lo ?? 0, max: range.hi ?? 0, matchMin: price.lo ?? 0, matchMax: price.hi ?? 0 },
+  };
+}
+
+export function listProducts({ category, q, sort, page = 1, limit = 24, featured, sale, admin = false, ids, sizes, stock, minPrice, maxPrice } = {}) {
+  const { w, args } = shopWhere({ category, q, featured, sale, admin, ids, sizes, stock, minPrice, maxPrice });
   const order = {
     'price-asc': 'p.price ASC', 'price-desc': 'p.price DESC', newest: 'p.created_at DESC, p.id DESC',
     name: 'p.name COLLATE NOCASE ASC', stock: 'p.stock ASC',
@@ -93,7 +132,6 @@ export function listProducts({ category, q, sort, page = 1, limit = 24, featured
       WHERE o.payment_status = 'paid' AND o.status != 'cancelled' AND o.created_at >= datetime('now', '-90 days')
         AND json_extract(j.value, '$.productId') = p.id) DESC, p.show_best DESC, p.featured DESC, p.created_at DESC, p.id DESC`,
   }[sort] || 'p.featured DESC, p.created_at DESC, p.id DESC';
-  const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = db.prepare(`SELECT COUNT(*) AS n FROM products p LEFT JOIN categories c ON c.id = p.category_id ${w}`).get(...args).n;
   const rows = db.prepare(`${BASE} ${w} ORDER BY ${order} LIMIT ? OFFSET ?`).all(...args, limit, (page - 1) * limit);
   return { total, page, pages: Math.max(1, Math.ceil(total / limit)), rows };
