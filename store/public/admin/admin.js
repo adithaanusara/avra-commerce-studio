@@ -1771,8 +1771,8 @@ async function giftPacksView() {
     </a>`).join('')}</div>` : '<div class="card empty-card"><p>No gift packs yet.</p><a class="btn" href="#/gift-packs/new">+ Add your first gift pack</a></div>'}
     <form class="card stack gp-text" id="gp-text" novalidate><h2>Page text</h2>
       <p class="hint">The words customers see on the gift pack pages. They are the same for every pack.</p>
-      <div class="grid2"><label>Small heading<input name="eyebrow" maxlength="60"></label><label>Page heading *<input name="title" maxlength="80" required></label></div>
-      <label>Intro text<textarea name="intro" rows="2" maxlength="400"></textarea><span class="hint">Under the heading on the gift packs page.</span></label>
+      <label>Page name *<input name="title" maxlength="80" required><span class="hint">Used in the browser tab and the “Home / Gift Packs” link on each pack.</span></label>
+      <input type="hidden" name="eyebrow"><input type="hidden" name="intro">
       <label>Line under the price<input name="onePrice" maxlength="200"><span class="hint">On each pack, under the price. Leave empty to hide it.</span></label>
       <div><b class="gp-text-lbl">Points under the buttons</b><span class="hint">Short lines with a yellow mark, e.g. delivery or exchange. Up to 6. Type {exchangeDays} to show the exchange days from Settings.</span></div>
       <div id="gp-points" class="gp-points-ed"></div>

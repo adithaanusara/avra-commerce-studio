@@ -21,7 +21,7 @@ async function showList() {
   try { ({ packs, page } = await api('/gift-packs')); } catch { /* shown as empty */ }
   if (page) {
     const set = (id, t) => { const el = $(id); if (el) { el.textContent = t; el.hidden = !t; } };
-    set('#gp-eyebrow', page.eyebrow); set('#gp-title', page.title); set('#gp-lead', page.intro);
+    set('#gp-title', page.title);
   }
   if (!packs.length) {
     list.outerHTML = `<div class="empty gp-empty">${GIFT}<p>New gift packs are on the way.</p><a class="btn outline" href="/shop.html">Shop all clothes</a></div>`;

@@ -1412,3 +1412,6 @@ small.pack-in { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .sort-menu, .sort-dd.open .sort-menu, .sort-menu [role=option], .sort-dd.open .sort-menu [role=option], .sort-chev { transition: none; transition-delay: 0s; }
 }
+
+/* Gift packs list: no heading block, the packs start the page */
+.gp-page > .gp-grid:first-of-type, .gp-page > .gp-empty { margin-top: clamp(22px, 3.5vw, 40px); }
