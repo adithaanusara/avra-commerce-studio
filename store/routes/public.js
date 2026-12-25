@@ -10,6 +10,7 @@ import { HttpError, safeEqual, str, json } from '../lib/util.js';
 import * as customers from '../lib/customers.js';
 import * as payhere from '../lib/payhere.js';
 import * as koko from '../lib/koko.js';
+import * as chat from '../lib/chat.js';
 
 export const router = Router();
 
@@ -37,6 +38,8 @@ router.get('/config', (req, res) => {
     facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: publicHero(s),
     saleEndsAt: /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s.saleEndsAt || '') ? `${s.saleEndsAt}:00+05:30` : '',
     snow: s.snow?.on ? { on: true, from: s.snow.from, to: s.snow.to, yearly: !!s.snow.yearly, amount: s.snow.amount === 'medium' ? 'medium' : 'light', hat: s.snow.hat !== false } : { on: false },
+    chat: chat.chatEnabled(),
+    newYear: s.newYear?.on ? { on: true, from: s.newYear.from, to: s.newYear.to, yearly: !!s.newYear.yearly } : { on: false },
     menuTiles: Array.isArray(s.menuTiles) ? s.menuTiles.slice(0, 3) : [], heroMode: s.heroMode, heroLink: s.heroLink, banner: s.banner || null,
     catImages: Object.fromEntries(Object.entries(s.catImages || {}).filter(([, v]) => v?.src).map(([k, v]) => [k, v.src])),
     paymentMethods: enabledMethods(), payhereSandbox: config.payhere.sandbox,
@@ -145,6 +148,13 @@ router.get('/products/:slug', (req, res) => {
   const cc = colorCutouts(p.id, json(p.images, []));
   if (Object.keys(cc).length) product.colorCutouts = cc;
   res.json({ product, related: related.map(publicProduct) });
+});
+
+// Shopping assistant. Nothing typed here is stored or logged; see lib/chat.js for the safety rules.
+const chatLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'You’re sending messages quickly. Please wait a few minutes, or message us on WhatsApp.' } });
+router.post('/chat', chatLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(await chat.answer(req.body?.messages));
 });
 
 const orderLimiter = rateLimit({ windowMs: 10 * 60 * 1000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many orders from this network. Please wait a few minutes.' } });

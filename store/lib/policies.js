@@ -65,7 +65,7 @@ These terms are governed by the laws of Sri Lanka, and the courts of Colombo hav
 Phone/WhatsApp: {phone} · Email: {email}`,
   },
   privacy: {
-    title: 'Privacy policy', page: '/privacy.html',
+    title: 'Privacy policy', page: '/privacy.html', updated: '2026-12-25',
     text: `This policy explains what personal information Tuutoo Clothing (“we”, “us”) collects when you use this website, why we collect it, and the choices you have. We follow the principles of Sri Lanka’s Personal Data Protection Act, No. 9 of 2022.
 
 ## 1. Information we collect
@@ -81,6 +81,8 @@ Measurements estimated from photos are approximate. Please check them; you can e
 
 **Virtual try-on (Dressora).** The "Try Fiton With Dressora" button on a product page works differently: it is optional, and only if you choose to use it, the photo you pick **is uploaded** so our try-on partner Dressora can make a picture of you wearing that item. Before it is shared we remove the photo's hidden details (such as location and camera data). Your photo and the product photo are sent to Dressora's service, which creates the try-on picture and sends it back. Your photo is deleted from our server after about 15 minutes, and the try-on picture after about 30 minutes. Recent try-ons are kept only in your own browser on that device for one hour. We do not use these photos for anything else and do not add them to your order.
 
+**Shopping assistant chat.** If you use the "Ask us" chat, the messages you type in that chat are sent to our AI provider (Groq) so it can write an answer from our product list and shop policies. The assistant cannot see your orders, account or payment details. We do not save your chat messages on our server, and the conversation is kept only in that browser tab until you close it. Please don't type card numbers, passwords, OTPs or ID numbers in the chat.
+
 ## 3. How we use your information
 - To process, tailor, deliver and support your order, including contacting you about it. We email you an order confirmation when your payment goes through, and a delivery update with the courier name and tracking number when your order is handed to the courier. These are service emails about your order, not marketing.
 - To handle exchanges, refunds and complaints.
@@ -95,6 +97,7 @@ We do not sell your personal information, and we do not use it for third-party a
 - **Dressora (virtual try-on)** — only when you use the try-on button: the photo you upload and the product photo, to create your try-on picture.
 - **Hosting provider** — stores our website and order database.
 - **Email provider** — when an order is paid, its details and order PDF are emailed to our team’s inbox so we can prepare it, and your order confirmation and delivery update are sent to your email address. The courier name and tracking number are included in the delivery update.
+- **Groq (AI chat)** — only if you use the "Ask us" chat: the messages you type there, to write the assistant's answers.
 - **WhatsApp (Meta)** — only if you choose to message us there, for example with the “Send order on WhatsApp” button. You see the message before you send it.
 - Authorities, when required by law.
 
@@ -217,7 +220,7 @@ export function getPolicy(key, settings = getSettings()) {
   if (!def) return null;
   const saved = settings.policies?.[key];
   const custom = saved && typeof saved.text === 'string';
-  return { key, title: def.title, page: def.page, text: custom ? saved.text : def.text, updatedAt: custom ? saved.updatedAt : DEFAULT_DATE, isDefault: !custom, defaultText: def.text };
+  return { key, title: def.title, page: def.page, text: custom ? saved.text : def.text, updatedAt: custom ? saved.updatedAt : (def.updated || DEFAULT_DATE), isDefault: !custom, defaultText: def.text };
 }
 
 const slToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Colombo' });

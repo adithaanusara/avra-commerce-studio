@@ -527,6 +527,13 @@ async function renderLayout() {
       t.data = txt.slice(0, -1); t.after(last);
     }
   }).catch(() => {});
+  // Happy New Year fireworks welcome (Admin → Settings → New Year): loads only on those days, or with ?newyear=preview.
+  const nyPreview = new URLSearchParams(location.search).get('newyear') === 'preview';
+  if (cfg.newYear?.on || nyPreview) import('./newyear.js').then((m) => {
+    if (m.shouldShow(cfg.newYear, { preview: nyPreview })) m.startNewYear(cfg, { preview: nyPreview });
+  }).catch(() => {});
+  // Shopping assistant chat (Admin → Settings → Shopping assistant chat; needs the AI key on the server).
+  if (cfg.chat) import('./chat.js').then((m) => m.startChat(cfg)).catch(() => {});
   return cfg;
 }
 

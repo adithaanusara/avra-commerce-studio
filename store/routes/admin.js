@@ -16,6 +16,7 @@ import { modelPath } from '../lib/cutout-models.js';
 import { listCustomers, createResetLink } from '../lib/customers.js';
 import { MAX_SLIDES, MAX_VIDEO_BYTES, saveHeroVideo, saveHeroImage, saveHeroPoster, heroSlides, heroFiles, deleteHeroFiles } from '../lib/hero.js';
 import { POLICIES, PLACEHOLDERS, MAX_POLICY_CHARS, getPolicy, savePolicy, resetPolicy, renderPolicy } from '../lib/policies.js';
+import { chatConfigured } from '../lib/chat.js';
 import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLankaPhone, randomToken } from '../lib/util.js';
 
 export const router = Router();
@@ -619,6 +620,7 @@ router.post('/customers/reset-link', (req, res) => res.json({ link: createResetL
 
 router.get('/settings', (req, res) => res.json({
   ...getSettings(), customerMails: customerMails(),
+  _chat: { keySet: chatConfigured() },
   _mail: { ready: mailReady(), alertTo: orderAlertTo(), defaults: DEFAULT_CUSTOMER_MAILS, placeholders: MAIL_PLACEHOLDERS },
 }));
 
@@ -693,6 +695,8 @@ router.put('/settings', (req, res) => {
     return { on: !!v.on, from: v.from, to: v.to, yearly: !!v.yearly };
   };
   if ('snow' in b) patch.snow = { ...season(b.snow, 'Snow'), amount: b.snow.amount === 'medium' ? 'medium' : 'light', hat: b.snow.hat !== false };
+  if ('newYear' in b) patch.newYear = season(b.newYear, 'New Year fireworks');
+  if ('chatbot' in b) patch.chatbot = { on: b.chatbot?.on !== false };
   if ('shippingFee' in b) patch.shippingFee = int(b.shippingFee, { min: 0, max: 100000, name: 'Delivery fee' });
   if ('freeShippingOver' in b) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, max: 10000000, name: 'Free delivery threshold' });
   if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });

@@ -54,7 +54,10 @@ function slider(track, onChange, signal) {
       if (i !== cur && i >= 0 && i < count) { cur = i; onChange(cur); }
     });
   }, { passive: true, signal });
-  addEventListener('resize', () => track.scrollTo({ left: cur * track.clientWidth }), { passive: true, signal });
+  // Only when the width really changed: phones fire resize while scrolling (address bar), and
+  // re-snapping then made the photo jump.
+  let tw = track.clientWidth;
+  addEventListener('resize', () => { if (track.clientWidth === tw) return; tw = track.clientWidth; track.scrollTo({ left: cur * tw }); }, { passive: true, signal });
   return { go, step: (d) => go(cur + d), get index() { return cur; } };
 }
 

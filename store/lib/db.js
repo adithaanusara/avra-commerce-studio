@@ -117,6 +117,8 @@ export const DEFAULT_SETTINGS = {
   instagram: '',
   tiktok: '',
   exchangeDays: 7,
+  // Shopping assistant chat (needs GROQ_API_KEY in the server secrets). Admin can switch it off.
+  chatbot: { on: true },
   hero: [],                  // [{src, title, subtitle, link}]
   saleEndsAt: '2026-12-31T23:59', // Sale Edit countdown end, Sri Lanka time ('' = no countdown)
   heroMode: 'video',         // 'video' (public/media/hero-*) or 'images' (hero slides above)
@@ -141,6 +143,8 @@ export const DEFAULT_SETTINGS = {
   // Falling snow on the shop: on/off, first and last day (YYYY-MM-DD, Sri Lanka), repeat each year, light | medium;
   // hat = a Santa hat on the header logo on the same days.
   snow: { on: true, from: '2026-12-01', to: '2026-12-31', yearly: true, amount: 'light', hat: true },
+  // Happy New Year fireworks welcome (once per visit) on these days (YYYY-MM-DD, Sri Lanka).
+  newYear: { on: true, from: '2027-01-01', to: '2027-01-05', yearly: true },
 };
 
 export function getSettings() {

@@ -78,11 +78,19 @@ export function startSnow(cfg) {
       alpha: 0.55 + near * 0.35 + Math.random() * 0.1,
     };
   };
+  // Phones fire "resize" all the time while scrolling (the address bar slides in and out). Setting a
+  // canvas's size wipes it, which made the snow flash, so the canvas is only re-made when the width
+  // changes or the screen gets taller than it; it is sized to the tallest view, so it always covers.
+  let cw = 0, ch = 0;
   const resize = () => {
     const r = Math.min(window.devicePixelRatio || 1, 2);
     w = innerWidth; h = innerHeight;
-    canvas.width = Math.round(w * r); canvas.height = Math.round(h * r);
-    ctx.setTransform(r, 0, 0, r, 0, 0);
+    if (w !== cw || h > ch) {
+      ch = Math.max(h, w === cw ? ch : 0, document.documentElement.clientHeight); cw = w;
+      canvas.width = Math.round(cw * r); canvas.height = Math.round(ch * r);
+      canvas.style.setProperty('height', ch + 'px');
+      ctx.setTransform(r, 0, 0, r, 0, 0);
+    }
     // Phones get a bit over half, so the small screen looks as full as the desktop without crowding.
     const want = Math.round(amount * Math.max(0.55, Math.min(1, w / 1200)));
     while (flakes.length < want) flakes.push(make(false));
@@ -99,7 +107,7 @@ export function startSnow(cfg) {
     const dt = Math.min(0.05, (now - last) / 1000); // a hidden tab pauses; don't jump on return
     last = now; t += dt;
     const gust = wind(t);
-    ctx.clearRect(0, 0, w, h);
+    ctx.clearRect(0, 0, cw, ch);
     for (let i = 0; i < flakes.length; i++) {
       const f = flakes[i];
       f.y += f.vy * dt;

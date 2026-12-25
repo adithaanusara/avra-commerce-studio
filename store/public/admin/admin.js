@@ -1108,6 +1108,20 @@ async function settings() {
         </div>
         <p class="hint" id="snow-state"></p>
       </div>
+      <div class="card stack" id="ny-card"><h2>New Year fireworks</h2>
+        <p class="hint">A Happy New Year welcome with fireworks, shown once when a shopper opens the site on these days (Sri Lanka time). It never shows on the bag, checkout or order pages, can be skipped at any time, and is calm (no fireworks) for shoppers who switch off animations.</p>
+        <label class="check"><input type="checkbox" id="ny-on" ${s.newYear?.on ? 'checked' : ''}> Show the New Year welcome</label>
+        <div class="grid2"><label>First day<input type="date" id="ny-from" value="${esc(s.newYear?.from || '')}"></label>
+          <label>Last day<input type="date" id="ny-to" value="${esc(s.newYear?.to || '')}"></label></div>
+        <label class="check"><input type="checkbox" id="ny-yearly" ${s.newYear?.yearly ? 'checked' : ''}> Every year on these days</label>
+        <p class="hint"><a href="/?newyear=preview" target="_blank" rel="noopener">See how it looks ↗</a></p>
+        <p class="hint" id="ny-state"></p>
+      </div>
+      <div class="card stack" id="chat-card"><h2>Shopping assistant chat</h2>
+        <p class="hint">A chat button on the shop where customers can ask about products, sizes, prices, delivery and exchanges. It only reads your products and policies: it cannot see orders or customer details, and chats are not saved. It answers in English, Sinhala or Singlish.</p>
+        <label class="check"><input type="checkbox" id="chat-on" ${s.chatbot?.on !== false ? 'checked' : ''}> Show the chat assistant</label>
+        <p class="hint">${s._chat?.keySet ? 'The AI service is connected.' : 'Not connected yet: the AI key (GROQ_API_KEY) must be added to the server secrets. Until then the chat button stays hidden.'}</p>
+      </div>
       <div class="card stack"><h2>Announcement bar</h2>
         <p class="hint">The strip that scrolls across the top of every page. Pick its colour, then add, edit, reorder or delete messages, then press <b>Save settings</b>. Delete them all to hide the strip.</p>
         <div class="ann-colors" role="radiogroup" aria-label="Bar colour"><span>Colour</span>
@@ -1257,6 +1271,10 @@ async function settings() {
   const snowState = () => { $('#snow-state').textContent = seasonMsg(snowVal(), 'Snow is off.', 'Snowing on the site today.', 'Not snowing today.'); };
   $('#snow-card').addEventListener('input', snowState);
   snowState();
+  const nyVal = () => ({ on: $('#ny-on').checked, from: $('#ny-from').value, to: $('#ny-to').value, yearly: $('#ny-yearly').checked });
+  const nyState = () => { $('#ny-state').textContent = seasonMsg(nyVal(), 'The New Year welcome is off.', 'Showing the New Year welcome today.', 'Not showing today.'); };
+  $('#ny-card').addEventListener('input', nyState);
+  nyState();
   const cmailOne = (box) => ({ on: $('.cm-on', box)?.checked ?? true, subject: $('.cm-subject', box).value, body: $('.cm-body', box).value });
   const cmailVal = () => Object.fromEntries($$('.cmail').map((box) => [box.dataset.kind, cmailOne(box)]));
   $$('.cmail').forEach((box) => {
@@ -1283,6 +1301,8 @@ async function settings() {
     const body = Object.fromEntries(new FormData(e.target));
     delete body['snow-amount'];
     body.snow = snowVal();
+    body.newYear = nyVal();
+    body.chatbot = { on: $('#chat-on').checked };
     body.customerMails = cmailVal();
     try { await api('/settings', { method: 'PUT', body }); toast('Settings saved'); } catch (err) { toast(err.message, true); }
   });

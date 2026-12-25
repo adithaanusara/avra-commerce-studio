@@ -11,7 +11,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-store-'));
 const { publicKey: kokoPub, privateKey: kokoPriv } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const { publicKey: merchPub, privateKey: merchPriv } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 Object.assign(process.env, {
-  DATA_DIR: tmp, NODE_ENV: 'test', BASE_URL: 'http://localhost',
+  DATA_DIR: tmp, NODE_ENV: 'test', BASE_URL: 'http://localhost', GROQ_API_KEY: '', CHAT_PROVIDER: '',
   PAYHERE_MERCHANT_ID: '1211149', PAYHERE_MERCHANT_SECRET: 'test-secret-xyz', PAYHERE_SANDBOX: 'true',
   KOKO_MERCHANT_ID: 'kmid', KOKO_API_KEY: 'kkey', KOKO_SANDBOX: 'true',
   KOKO_PRIVATE_KEY: merchPriv.export({ type: 'pkcs8', format: 'pem' }),
@@ -825,4 +825,56 @@ test('shop filters: size, availability and price narrow the list; counts ignore 
   assert.ok(dear.products.every((x) => x.price >= mid * 100));
   assert.equal((await get('min=abc&stock=maybe&size=' + 'x'.repeat(30))).total, all.total, 'bad filter values are ignored');
   assert.equal((await req("/api/products?size=M')--")).status, 200, 'size values are bound, not inlined');
+});
+
+test('shopping assistant: off without a key, validates input, read-only tools, only real product cards', async () => {
+  const chat = await import('../lib/chat.js');
+  // No AI key in the test environment: hidden from the page and the endpoint says unavailable.
+  assert.equal((await (await req('/api/config')).json()).chat, false);
+  assert.equal((await req('/api/chat', { method: 'POST', json: { messages: [{ role: 'user', text: 'hi' }] } })).status, 503);
+
+  // Input checks.
+  assert.throws(() => chat.cleanHistory([]), /type a message/);
+  assert.throws(() => chat.cleanHistory([{ role: 'assistant', text: 'hello' }]), /type a message/);
+  assert.throws(() => chat.cleanHistory([{ role: 'user', text: 'x'.repeat(chat.LIMITS.messageChars + 1) }]), /under/);
+  const long = Array.from({ length: 39 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', text: 'q' + i }));
+  const kept = chat.cleanHistory(long);
+  assert.ok(kept.length <= chat.LIMITS.messages && kept[0].role === 'user' && kept.at(-1).role === 'user');
+
+  // Tools read the catalogue only; inactive products never appear; unknown tools refuse.
+  const seen = new Map();
+  const found = chat.runTool('search_products', { query: 'account dress' }, seen);
+  assert.equal(found.products[0].name, 'Account Dress');
+  assert.equal(found.products[0].price, 'Rs. 3,000.00');
+  assert.ok(!JSON.stringify(chat.runTool('search_products', { query: 'hidden', in_stock_only: false }, seen)).includes('Hidden'));
+  assert.ok(chat.runTool('get_product', { product: 'hidden' }, seen).error);
+  assert.ok(chat.runTool('list_orders', {}, seen).error);
+
+  // Groq loop with a fake provider: an invented product id is dropped, the key never reaches the page.
+  const saved = { ...chat.chatConfig };
+  const realFetch = globalThis.fetch;
+  let call = 0, sentAuth = '';
+  globalThis.fetch = async (url, opts) => {
+    if (!String(url).startsWith('https://api.groq.com/')) return realFetch(url, opts);
+    sentAuth = opts.headers.authorization;
+    call++;
+    const msg = call === 1
+      ? { tool_calls: [{ id: 't1', type: 'function', function: { name: 'search_products', arguments: '{"query":"account"}' } }] }
+      : { tool_calls: [{ id: 't2', type: 'function', function: { name: 'answer', arguments: JSON.stringify({ text: 'Try the Account Dress!', product_ids: [7, 9999] }) } }] };
+    return new Response(JSON.stringify({ choices: [{ message: msg, finish_reason: 'tool_calls' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }), { headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    Object.assign(chat.chatConfig, { provider: 'groq', key: 'gsk-test-secret' });
+    const r = await req('/api/chat', { method: 'POST', json: { messages: [{ role: 'user', text: 'any dresses?' }] } });
+    assert.equal(r.status, 200);
+    const body = await r.text();
+    const out = JSON.parse(body);
+    assert.equal(out.text, 'Try the Account Dress!');
+    assert.deepEqual(out.products.map((p) => p.slug), ['acc-dress']);
+    assert.equal(sentAuth, 'Bearer gsk-test-secret');
+    assert.ok(!body.includes('gsk-test-secret'));
+  } finally {
+    globalThis.fetch = realFetch;
+    Object.assign(chat.chatConfig, saved);
+  }
 });
