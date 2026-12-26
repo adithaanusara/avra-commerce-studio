@@ -11,6 +11,7 @@ import { listProducts, getProductBySlug, getProductById, publicProduct } from '.
 import { listPacks } from './giftpacks.js';
 import { PLACEHOLDERS, getPolicy } from './policies.js';
 import { HttpError } from './util.js';
+import { config } from './config.js';
 
 const env = process.env;
 const production = env.NODE_ENV === 'production';
@@ -149,7 +150,7 @@ function storeInfo(args) {
     case 'delivery_and_exchanges': return { text: policyText('shipping-returns') };
     case 'refunds': return { text: policyText('refund') };
     case 'payment': return {
-      text: 'Payment is taken online at checkout. Card and online payments are processed by PayHere; Koko lets you pay in 3 interest-free instalments where it is offered at checkout. We never ask for card numbers in chat or WhatsApp.',
+      text: `Payment is taken online at checkout. Card and online payments are processed by PayHere.${config.koko.enabled ? ' Koko lets you pay in 3 interest-free instalments.' : ' Instalment plans are not available right now.'} We never ask for card numbers in chat or WhatsApp.`,
     };
     case 'custom_sizes_and_3d_fitting': return {
       text: 'Items marked "custom size" can be made to your measurements. On the product page, open the 3D fitting room: it estimates your measurements from photos inside your own browser (photos are not uploaded), you check and edit the numbers, then add the custom-sized item to your bag. Custom items take about 7–14 working days and cannot be exchanged for size. Some products also have a "Try Fiton With Dressora" virtual try-on button.',

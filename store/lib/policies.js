@@ -41,7 +41,7 @@ By placing an order on this website you agree to these terms. Please read them w
 An order is confirmed when payment is successfully received and you see the confirmation page. We may cancel an order and refund it in full if an item is unavailable, a price was clearly displayed in error, or we suspect fraud.
 
 ## 2. Prices and payment
-All prices are in Sri Lankan Rupees (LKR) and include applicable taxes unless stated. Delivery charges are shown at checkout. Payments are processed securely by PayHere or Koko. Instalment plans offered by Koko are subject to Koko’s own terms and approval.
+All prices are in Sri Lankan Rupees (LKR) and include applicable taxes unless stated. Delivery charges are shown at checkout. Payments are processed securely by PayHere.
 
 ## 3. Custom-sized (made-to-measure) items
 - Custom items are tailored to the measurements you provide or confirm from the 3D fitting room. You are responsible for checking that these measurements are correct before ordering.
@@ -59,7 +59,7 @@ Delivery times are estimates. Risk passes to you on delivery to the address you 
 To the extent allowed by law, our liability for any order is limited to the amount you paid for it. Nothing in these terms limits your rights under the Consumer Affairs Authority Act of Sri Lanka.
 
 ## 7. Governing law
-These terms are governed by the laws of Sri Lanka, and the courts of Colombo have jurisdiction.
+These terms are governed by the laws of Sri Lanka, and the courts of Sri Lanka have jurisdiction.
 
 ## 8. Contact
 Phone/WhatsApp: {phone} · Email: {email}`,
@@ -92,7 +92,7 @@ Measurements estimated from photos are approximate. Please check them; you can e
 We do not sell your personal information, and we do not use it for third-party advertising.
 
 ## 4. Who we share it with
-- **Payment providers** — PayHere (card and online payments) and Koko (instalment payments) receive the details needed to take your payment, under their own privacy policies.
+- **Payment providers** — PayHere (card and online payments) receives the details needed to take your payment, under their own privacy policies.
 - **Courier partners** — your name, phone and address for delivery.
 - **Dressora (virtual try-on)** — only when you use the try-on button: the photo you upload and the product photo, to create your try-on picture.
 - **Hosting provider** — stores our website and order database.
@@ -133,7 +133,7 @@ We may update this policy. The date at the top shows the latest version.`,
 Ready-to-wear items can be exchanged within {exchangeDays} days of delivery (see [exchanges](/shipping-returns.html)). We do not offer cash refunds for change of mind. Custom-sized items cannot be returned for change of mind.
 
 ## How refunds are paid
-Refunds go back to the original payment method. Card refunds via PayHere usually appear within 7–14 working days depending on your bank. Koko instalment orders are refunded through Koko, which adjusts or cancels your remaining instalments.
+Refunds go back to the original payment method. Card refunds via PayHere usually appear within 7–14 working days depending on your bank.
 
 ## How to request
 Contact us within 48 hours of delivery with your order number and photos of the issue: {phone} · {email}`,

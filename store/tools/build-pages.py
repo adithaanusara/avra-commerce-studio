@@ -36,7 +36,7 @@ for f in sorted(SRC.glob('*.html')):
     text = f.read_text()
     meta = dict(re.findall(r'^<!--\s*(\w+):\s*(.*?)\s*-->$', text, re.M))
     body = re.sub(r'^<!--\s*\w+:.*?-->\n', '', text, flags=re.M).strip()
-    html = HEAD.format(title=meta.get('title', 'Tuutoo Clothing'), desc=meta.get('desc', 'Women’s clothing from Colombo, Sri Lanka. Custom sizes with our 3D fitting room.'),
+    html = HEAD.format(title=meta.get('title', 'Tuutoo Clothing'), desc=meta.get('desc', 'Women’s clothing from Sri Lanka. Custom sizes with our 3D fitting room.'),
                        script=meta.get('script', 'page.js'), body=body,
                        css_v=ver('css/store.css'), js_v=ver('js/' + meta.get('script', 'page.js')),
                        robots=('<meta name="robots" content="noindex">\n' if meta.get('noindex') else '') + (meta['head'] + '\n' if meta.get('head') else ''))

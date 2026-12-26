@@ -95,9 +95,9 @@ CREATE TABLE IF NOT EXISTS settings (
 
 export const DEFAULT_SETTINGS = {
   storeName: 'Tuutoo Clothing',
-  tagline: 'Women’s fashion · Colombo',
+  tagline: 'Women’s fashion · Sri Lanka',
   // Separate multiple scrolling messages with |
-  announcement: 'FREE SHIPPING OVER 10000LKR | CUSTOM SIZES WITH OUR 3D FITTING ROOM | ISLANDWIDE DELIVERY | 7-DAY EASY EXCHANGE | PAY IN 3 INSTALMENTS WITH KOKO',
+  announcement: 'FREE SHIPPING OVER 10000LKR | CUSTOM SIZES WITH OUR 3D FITTING ROOM | ISLANDWIDE DELIVERY | 7-DAY EASY EXCHANGE',
   announcementColor: 'black', // black | red | yellow | white | custom
   announcementBg: '#0b0b0b',   // custom colours (used when announcementColor is 'custom')
   announcementText: '#ffffff',
@@ -110,7 +110,7 @@ export const DEFAULT_SETTINGS = {
   customerMails: {},
   contactPhone: '+94 71 655 5950',
   contactEmail: '',
-  address: 'Colombo, Sri Lanka',   // full postal address of the business (PayHere asks for it)
+  address: '',   // full postal address of the business (PayHere asks for it)
   legalName: '',             // registered business name, as on the BR certificate
   businessReg: '',           // business registration (BR) number
   facebook: 'https://www.facebook.com/share/1CJmJdsQD2/',
