@@ -1568,3 +1568,40 @@ html.ny-lock, html.ny-lock body { overflow: hidden; }
   .chat-open, .chat-open body { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .chat-panel, .chat-fab, .chat-prod, .chat-print { transition: none; } .chat-msg.typing i, .chat-hand .hand { animation: none; } }
+
+/* ---------- Contact page ---------- */
+.contact-page { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); gap: clamp(40px, 7vw, 110px); max-width: 1180px; padding-top: clamp(40px, 7vw, 90px); padding-bottom: clamp(56px, 8vw, 110px); }
+.contact-page h1, .contact-page h2 { margin: 0 0 14px; font: 500 clamp(30px, 3.6vw, 44px)/1.1 var(--sans); letter-spacing: .01em; text-transform: none; }
+.ct-lead { margin: 0 0 26px; color: var(--muted); max-width: 560px; }
+.ct-form { display: flex; flex-direction: column; }
+.ct-form label { margin: 0 0 9px; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+.ct-form label span { margin-left: 1px; }
+.ct-form input, .ct-form textarea { width: 100%; margin: 0 0 22px; padding: 15px 18px; border: 1px solid #cfcfd3; border-radius: 10px; background: #fff; font: 15px/1.4 var(--sans); color: var(--ink); transition: border-color .2s, box-shadow .2s; }
+.ct-form textarea { resize: vertical; min-height: 130px; }
+.ct-form input::placeholder, .ct-form textarea::placeholder { color: #8a8a90; }
+.ct-form input:focus, .ct-form textarea:focus { outline: 0; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(11, 11, 11, .08); }
+.ct-form [aria-invalid="true"] { border-color: var(--sale); }
+.ct-err { margin: -8px 0 16px; color: var(--sale); font-size: 14px; }
+.ct-send { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 60px; padding: 0 30px 0 32px; border: 0; border-radius: 999px; background: var(--ink); color: #fff; font: 500 15px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; transition: background .25s, transform .2s; }
+.ct-send i { width: 8px; height: 8px; border-radius: 50%; background: #fff; transition: transform .3s; }
+.ct-send:hover { background: #262626; }
+.ct-send:hover i { transform: scale(1.6); background: var(--brand); }
+.ct-send:active { transform: scale(.99); }
+.ct-note { margin: 14px 0 0; font-size: 12.5px; color: var(--muted); }
+.ct-support { padding-top: 4px; }
+.ct-support h2 { margin-bottom: 22px; }
+.ct-item { display: flex; align-items: flex-start; gap: 18px; padding: 24px 0; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.ct-item[hidden] { display: none; }
+.ct-item:first-of-type { padding-top: 6px; }
+.ct-item svg { flex: none; width: 34px; height: 34px; fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; margin-top: 2px; }
+.ct-item small { display: block; font-size: 15px; color: var(--ink-2); margin-bottom: 4px; }
+.ct-item strong { display: block; font-size: clamp(17px, 1.6vw, 20px); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+a.ct-item:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.ct-socials { padding-top: 24px; }
+.ct-socials small { display: block; font-size: 15px; color: var(--ink-2); margin-bottom: 12px; }
+.ct-socials div { display: flex; gap: 10px; }
+.ct-socials a { width: 42px; height: 42px; border: 1px solid var(--ink); border-radius: 50%; display: grid; place-items: center; transition: background .2s; }
+.ct-socials a svg { width: 18px; height: 18px; fill: var(--ink); }
+.ct-socials a:hover { background: var(--ink); }
+.ct-socials a:hover svg { fill: #fff; }
+@media (max-width: 860px) { .contact-page { grid-template-columns: 1fr; gap: 44px; } }

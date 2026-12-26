@@ -4,30 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Contact Us — Tuutoo Clothing</title>
-<meta name="description" content="Women’s clothing from Colombo, Sri Lanka. Custom sizes with our 3D fitting room.">
+<meta name="description" content="Contact Tuutoo Clothing about sizes, custom orders and deliveries: WhatsApp, phone or email.">
 <meta name="theme-color" content="#fbf8f5">
 <link rel="icon" href="/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/logo-512.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=b6fde593">
+<link rel="stylesheet" href="/css/store.css?v=67a9b95a">
 </head>
 <body>
 <div id="site-header"></div>
 <main id="main">
-<div class="wrap">
-  <div class="page-head"><h1>Contact us</h1><p>We’re happy to help with sizes, custom orders and deliveries.</p></div>
-  <article class="policy">
-    <h2>Talk to us</h2>
-    <p><span data-cfg-row="legalName">Business: <strong><span data-cfg="legalName"></span></strong><br></span><span data-cfg-row="businessReg">Business registration no.: <span data-cfg="businessReg"></span><br></span>WhatsApp / Phone: <strong><span data-cfg="contactPhone">—</span></strong><br>Email: <strong><span data-cfg="contactEmail">—</span></strong><br>Address: <span data-cfg="address">Colombo, Sri Lanka</span></p>
-    <p><a class="btn" id="wa-link" href="#" hidden target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a></p>
-    <h2>Find us online</h2>
-    <p><a id="fb-link" href="#" target="_blank" rel="noopener noreferrer">Facebook</a></p>
-  </article>
+<div class="wrap contact-page">
+  <section class="ct-form-col" aria-labelledby="ct-title">
+    <h1 id="ct-title">Get in touch</h1>
+    <p class="ct-lead">Questions about sizes, custom orders or a delivery? Send us a message — it opens WhatsApp so you can chat with us directly.</p>
+    <form id="ct-form" class="ct-form" novalidate>
+      <label for="ct-name">Name</label>
+      <input id="ct-name" name="name" type="text" autocomplete="name" maxlength="80" placeholder="Name">
+      <label for="ct-email">Email<span aria-hidden="true">*</span></label>
+      <input id="ct-email" name="email" type="email" autocomplete="email" maxlength="120" placeholder="Email" required>
+      <label for="ct-msg">Message<span aria-hidden="true">*</span></label>
+      <textarea id="ct-msg" name="message" rows="5" maxlength="1000" placeholder="Message" required></textarea>
+      <p class="ct-err" id="ct-err" role="alert" hidden></p>
+      <button type="submit" class="ct-send"><span>Send message</span><i aria-hidden="true"></i></button>
+      <p class="ct-note">Your message opens in WhatsApp, where you can check it before sending. Nothing is saved on this website.</p>
+    </form>
+  </section>
+  <aside class="ct-support" aria-labelledby="ct-support-title">
+    <h2 id="ct-support-title">Support</h2>
+    <a class="ct-item" id="ct-phone" href="#" data-cfg-row="contactPhone">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.6 4.5l3.1 5.2c.4.7.2 1.6-.4 2.1l-2 1.6a17 17 0 0 0 8.3 8.3l1.6-2c.5-.6 1.4-.8 2.1-.4l5.2 3.1c.7.4 1 1.3.7 2.1l-1 2.6c-.4 1-1.4 1.7-2.5 1.6C14 27.9 4.1 18 3.3 7.1c-.1-1.1.6-2.1 1.6-2.5l2.6-1c.8-.3 1.7 0 2.1.9z"/><path d="M20 4.5a8 8 0 0 1 7.5 7.5M20 8.4a4 4 0 0 1 3.6 3.6"/></svg>
+      <span><small>Phone / WhatsApp</small><strong data-cfg="contactPhone"></strong></span>
+    </a>
+    <a class="ct-item" id="ct-email-link" href="#" data-cfg-row="contactEmail">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 13l12 8 12-8"/><path d="M4 13v13h24V13"/><path d="M4 13l4-3.2M28 13l-4-3.2"/><path d="M8 16V5h16v11"/><circle cx="16" cy="10.5" r="2.6"/><path d="M18.6 10.5v1.1a1.6 1.6 0 0 0 3.2 0v-1.1a5.8 5.8 0 1 0-2.4 4.7"/></svg>
+      <span><small>Email</small><strong data-cfg="contactEmail"></strong></span>
+    </a>
+    <div class="ct-item" data-cfg-row="address">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 28s-8.5-8.2-8.5-14.5a8.5 8.5 0 0 1 17 0C24.5 19.8 16 28 16 28z"/><circle cx="16" cy="13.5" r="3.2"/><path d="M10.5 25.5c-3.3.5-5.5 1.4-5.5 2.3 0 1.3 4.9 2.2 11 2.2s11-1 11-2.2c0-.9-2.2-1.8-5.5-2.3"/></svg>
+      <span><small>Address</small><strong data-cfg="address"></strong></span>
+    </div>
+    <div class="ct-socials" id="ct-socials" hidden><small>Follow us</small><div></div></div>
+  </aside>
 </div>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/page.js?v=9cc69ea2"></script>
+<script type="module" src="/js/contact.js?v=4b7ac4ec"></script>
 </body>
 </html>
