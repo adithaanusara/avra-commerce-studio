@@ -494,12 +494,6 @@ async function renderLayout() {
           <li><a href="/terms.html">Terms &amp; conditions</a></li>
           <li><a href="/refund.html">Refund policy</a></li>
         </ul></div>
-        <div><h4>Contact</h4><ul>
-          ${cfg.legalName ? `<li>${esc(cfg.legalName)}${cfg.businessReg ? ` · BR ${esc(cfg.businessReg)}` : ''}</li>` : ''}
-          ${cfg.contactPhone ? `<li><a href="tel:${esc(cfg.contactPhone.replace(/\s/g, ''))}">${esc(cfg.contactPhone)}</a></li>` : ''}
-          ${cfg.contactEmail ? `<li><a href="mailto:${esc(cfg.contactEmail)}">${esc(cfg.contactEmail)}</a></li>` : ''}
-        </ul>
-        </div>
       </div>
       <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a class="footer-credit" href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
     </footer>
