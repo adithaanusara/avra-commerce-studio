@@ -497,7 +497,7 @@ async function renderLayout() {
       </div>
       <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a class="footer-credit" href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
     </footer>
-    ${cfg.whatsapp ? `<a class="wa-float" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">${SOCIAL.whatsapp}</a>` : ''}`;
+    ${cfg.whatsapp && !cfg.chat ? `<a class="wa-float" href="https://wa.me/${esc(cfg.whatsapp)}" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">${SOCIAL.whatsapp}</a>` : ''}`;
   }
 
   // Custom announcement colours (Admin → Settings). Set through the CSSOM, which the CSP allows.
