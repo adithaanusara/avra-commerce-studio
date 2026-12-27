@@ -136,7 +136,7 @@ export function createResetLink(email) {
   const token = randomToken(32);
   db.prepare('DELETE FROM customer_resets WHERE customer_id = ? OR expires_at < ?').run(c.id, Date.now());
   db.prepare('INSERT INTO customer_resets (token_hash, customer_id, expires_at) VALUES (?, ?, ?)').run(sha256(token), c.id, Date.now() + RESET_TTL);
-  return `${config.baseUrl}/account.html?reset=${encodeURIComponent(token)}`;
+  return `${config.baseUrl}/account?reset=${encodeURIComponent(token)}`;
 }
 
 export function resetPassword(token, password, res) {

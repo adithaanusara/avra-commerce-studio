@@ -158,7 +158,7 @@ function storeInfo(args) {
     case 'gift_packs': return { packs: listPacks().slice(0, 10).map((g) => ({ name: g.name, price: rs(g.price), link: `/gift-packs/${g.slug}` })) };
     case 'contact': return {
       phone_whatsapp: s.contactPhone || '', email: s.contactEmail || '', address: s.address || '',
-      facebook: s.facebook || '', instagram: s.instagram || '', track_order_page: '/account.html#track', account_page: '/account.html',
+      facebook: s.facebook || '', instagram: s.instagram || '', track_order_page: '/account#track', account_page: '/account',
     };
     case 'categories': return { categories: categories() };
     default: return { error: 'Unknown topic. Use one of: ' + TOPICS.join(', ') };
@@ -230,7 +230,7 @@ How to answer:
 - Keep answers short and warm: 1–4 sentences, plain text, no markdown, no lists of links.
 - When you recommend products, put their ids in product_ids (at most ${MAX_CARDS}, only ids a tool returned) and mention them by name. The customer sees them as product cards with photos, so don't paste links for them.
 - Only help with this shop. For anything else, politely say what you can help with.
-- You cannot see or change orders, payments or accounts. For an order question, point to Track an order (/account.html#track) or WhatsApp.
+- You cannot see or change orders, payments or accounts. For an order question, point to Track an order (/account#track) or WhatsApp.
 - Never ask for or accept passwords, card numbers, OTPs, bank details or ID numbers. If a customer shares one, tell them not to share it in chat.
 
 Safety:

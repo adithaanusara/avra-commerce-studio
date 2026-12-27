@@ -740,7 +740,7 @@ function topBar() {
        ${img ? `<img src="${esc(img)}" alt="">` : ''}
        <div class="tt-info"><span class="tt-kicker">3D fitting room</span><strong>${esc(product.name)}</strong><span>${money(product.price)}</span></div>
        <a class="tt-logo" href="/" aria-label="Tuutoo home">TUUTOO</a>`
-    : `<a class="tt-back" href="/shop.html" aria-label="Back to shop">←</a><div class="tt-info"><span class="tt-kicker">Tuutoo</span><strong>3D fitting room</strong></div><a class="tt-logo" href="/" aria-label="Tuutoo home">TUUTOO</a>`;
+    : `<a class="tt-back" href="/shop" aria-label="Back to shop">←</a><div class="tt-info"><span class="tt-kicker">Tuutoo</span><strong>3D fitting room</strong></div><a class="tt-logo" href="/" aria-label="Tuutoo home">TUUTOO</a>`;
   document.body.prepend(el);
   document.body.classList.add('tt-bridged');
 }

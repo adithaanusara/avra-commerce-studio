@@ -23,8 +23,8 @@ export function buildCheckout(order) {
   const base = config.baseUrl;
   const fields = {
     merchant_id: c.merchantId,
-    return_url: `${base}/order.html?no=${encodeURIComponent(order.order_no)}&t=${encodeURIComponent(order.access_token)}`,
-    cancel_url: `${base}/order.html?no=${encodeURIComponent(order.order_no)}&t=${encodeURIComponent(order.access_token)}&cancelled=1`,
+    return_url: `${base}/order?no=${encodeURIComponent(order.order_no)}&t=${encodeURIComponent(order.access_token)}`,
+    cancel_url: `${base}/order?no=${encodeURIComponent(order.order_no)}&t=${encodeURIComponent(order.access_token)}&cancelled=1`,
     notify_url: `${base}/api/payments/payhere/notify`,
     order_id: order.order_no,
     items: `Order ${order.order_no}`,

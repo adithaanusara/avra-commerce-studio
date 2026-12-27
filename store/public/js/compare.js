@@ -5,7 +5,7 @@ async function render() {
   const box = $('#compare-box');
   const ids = compare.ids();
   if (!ids.length) {
-    box.innerHTML = `<div class="empty"><p>No products to compare. Tap the ⇄ button on up to 4 products.</p><a class="btn" href="/shop.html">Shop all</a></div>`;
+    box.innerHTML = `<div class="empty"><p>No products to compare. Tap the ⇄ button on up to 4 products.</p><a class="btn" href="/shop">Shop all</a></div>`;
     return;
   }
   const { products } = await api(`/products?ids=${ids.join(',')}&limit=4`).catch(() => ({ products: [] }));

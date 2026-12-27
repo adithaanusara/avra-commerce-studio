@@ -251,7 +251,7 @@ test('admin links must stay on this site (no //other.site redirects)', async () 
   assert.equal((await put('//evil.example')).status, 400);
   assert.equal((await put('/\\evil.example')).status, 400);
   assert.equal((await put('https://evil.example')).status, 400);
-  assert.equal((await put('/shop.html?sale=1')).status, 200);
+  assert.equal((await put('/shop?sale=1')).status, 200);
 });
 
 test('customer accounts: sign up, sign in, CSRF, orders saved to the account, guest orders claimed', async () => {
@@ -301,7 +301,7 @@ test('policies: admin text is rendered safely and only admins can change it', as
   const html = renderPolicy([
     '## Hi <script>alert(1)</script>',
     '- **bold** <img src=x onerror=alert(1)>',
-    '- [ok](/refund.html) [bad](javascript:alert(1)) [ext](//evil.example) [bs](/\\evil.example) [web](https://example.com)',
+    '- [ok](/refund-policy) [bad](javascript:alert(1)) [ext](//evil.example) [bs](/\\evil.example) [web](https://example.com)',
     '',
     'Call {phone} · {email} · fee Rs. {freeShippingOver} · {unknown} $& $1',
     'Operated by {legalName}',
@@ -310,13 +310,13 @@ test('policies: admin text is rendered safely and only admins can change it', as
   assert.equal((html.match(/<a /g) || []).length, 2, "only the safe links become links");
   assert.match(html, /<h2>Hi &lt;script&gt;/);
   assert.match(html, /<strong>bold<\/strong>/);
-  assert.match(html, /<a href="\/refund.html">ok<\/a>/);
+  assert.match(html, /<a href="\/refund-policy">ok<\/a>/);
   assert.match(html, /<a href="https:\/\/example.com" target="_blank" rel="noopener noreferrer">web<\/a>/);
   assert.match(html, /Call \+94 77 000 0000 · — · fee Rs. 10,000 · \{unknown\} \$&amp; \$1/);
   assert.doesNotMatch(html, /Operated by/, 'line with an empty legal name is hidden');
 
   // public page shows the default text with today's settings
-  let page = await (await req('/terms.html')).text();
+  let page = await (await req('/terms')).text();
   assert.match(page, /1\. Orders/);
   assert.match(page, /Last updated: 23 December 2026/);
   assert.doesNotMatch(page, /<!--policy/);
@@ -343,7 +343,7 @@ test('policies: admin text is rendered safely and only admins can change it', as
   assert.equal(list.policies.find((p) => p.key === 'terms').isDefault, false);
   // reset brings back the original
   assert.equal((await req('/api/admin/policies/terms', { method: 'DELETE', headers: h })).status, 200);
-  assert.match(await (await req('/terms.html')).text(), /1\. Orders/);
+  assert.match(await (await req('/terms')).text(), /1\. Orders/);
 });
 
 test('sale tool: % discount from the original price, remove restores it, admin only', async () => {
@@ -392,7 +392,7 @@ test('homepage hero: image + video slides, file checks, order, home page swaps o
   // slides mode needs a slide first
   assert.equal((await req('/api/admin/hero/mode', { method: 'PUT', headers: h, json: { mode: 'slides' } })).status, 400);
 
-  let r = await send('/hero/slides', { type: 'image', title: 'New <b>season</b>', link: '/shop.html' }, { media: [png, 'a.png'] });
+  let r = await send('/hero/slides', { type: 'image', title: 'New <b>season</b>', link: '/shop' }, { media: [png, 'a.png'] });
   assert.equal(r.status, 200);
   let st = await r.json();
   assert.equal(st.slides.length, 1);
@@ -466,7 +466,7 @@ test('women menu pictures: admin can change picture, label and link per slot, an
   assert.equal((await post(3, { label: 'x' })).status, 400);
   assert.equal((await post(0, { link: 'https://evil.example' })).status, 400);
   assert.equal((await post(0, {}, Buffer.from('<svg/>'))).status, 400);
-  let s = await (await post(1, { label: 'Co-ord sets', link: '/shop.html?category=co-ord-sets' }, jpg)).json();
+  let s = await (await post(1, { label: 'Co-ord sets', link: '/shop?category=co-ord-sets' }, jpg)).json();
   assert.match(s.menuTiles[1].src, /^\/uploads\/[\w-]+\.webp$/);
   const meta = await sharp(Buffer.from(await (await req(s.menuTiles[1].src)).arrayBuffer())).metadata();
   assert.deepEqual([meta.width, meta.height], [900, 1125]);
@@ -745,7 +745,7 @@ test('customer emails and order stages: thank-you + courier email, editable word
   assert.match(m.subject, /TT-CM1/);
   assert.match(m.text, /^Hi Ann Bcc: x@evil\.test,/, 'customer name filled in');
   assert.match(m.text, /Test dress · Red · Size M × 2/);
-  assert.match(m.text, /order\.html\?no=TT-CM1&t=tok/);
+  assert.match(m.text, /order\?no=TT-CM1&t=tok/);
   assert.doesNotMatch(m.html, /<script>|<b>1 Main/, 'customer input is escaped');
   m = renderCustomerMail('shipped', { ...order, courier: 'Domex', tracking_no: '', tracking_url: '' });
   assert.match(m.text, /handed over to Domex/);
@@ -877,4 +877,17 @@ test('shopping assistant: off without a key, validates input, read-only tools, o
     globalThis.fetch = realFetch;
     Object.assign(chat.chatConfig, saved);
   }
+});
+
+test('clean addresses: pages work without .html and old links redirect, keeping the query', async () => {
+  for (const p of ['/terms', '/privacy-policy', '/refund-policy', '/shipping-returns', '/contact', '/shop', '/cart', '/account']) {
+    assert.equal((await req(p)).status, 200, p);
+  }
+  const r1 = await req('/privacy.html');
+  assert.equal(r1.status, 301); assert.equal(r1.headers.get('location'), '/privacy-policy');
+  const r2 = await req('/order.html?no=TT1&t=abc');
+  assert.equal(r2.status, 301); assert.equal(r2.headers.get('location'), '/order?no=TT1&t=abc');
+  assert.equal((await req('/refund')).headers.get('location'), '/refund-policy');
+  assert.equal((await req('/shop.html')).headers.get('location'), '/shop');
+  assert.equal((await req('/index.html')).status, 200);
 });

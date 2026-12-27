@@ -5,7 +5,7 @@
 //   - item                -> bullet point (consecutive lines make one list)
 //   blank line            -> new paragraph (a single line break stays a line break)
 //   **bold**              -> bold
-//   [text](/refund.html)  -> link (only site paths, https://, mailto: and tel:)
+//   [text](/refund-policy)  -> link (only site paths, https://, mailto: and tel:)
 //   {phone} {email} ...   -> filled from Settings (see PLACEHOLDERS)
 // Every character is HTML-escaped first, so nothing typed here can inject markup or script.
 import { getSettings, saveSettings } from './db.js';
@@ -31,11 +31,11 @@ const HIDE_WHEN_EMPTY = ['legalName', 'businessReg'];
 
 export const POLICIES = {
   terms: {
-    title: 'Terms & conditions', page: '/terms.html',
+    title: 'Terms & conditions', page: '/terms',
     text: `This website is operated by **{legalName}**, trading as Tuutoo Clothing, {address}.
 Business registration no.: {businessReg}
 
-By placing an order on this website you agree to these terms. Please read them with our [Refund policy](/refund.html), [Delivery & exchange policy](/shipping-returns.html) and [Privacy policy](/privacy.html).
+By placing an order on this website you agree to these terms. Please read them with our [Refund policy](/refund-policy), [Delivery & exchange policy](/shipping-returns) and [Privacy policy](/privacy-policy).
 
 ## 1. Orders
 An order is confirmed when payment is successfully received and you see the confirmation page. We may cancel an order and refund it in full if an item is unavailable, a price was clearly displayed in error, or we suspect fraud.
@@ -53,7 +53,7 @@ All prices are in Sri Lankan Rupees (LKR) and include applicable taxes unless st
 We try to show colours accurately, but screens vary. Slight differences in colour or print placement are not defects.
 
 ## 5. Delivery
-Delivery times are estimates. Risk passes to you on delivery to the address you provided. See our [Delivery & exchange policy](/shipping-returns.html).
+Delivery times are estimates. Risk passes to you on delivery to the address you provided. See our [Delivery & exchange policy](/shipping-returns).
 
 ## 6. Liability
 To the extent allowed by law, our liability for any order is limited to the amount you paid for it. Nothing in these terms limits your rights under the Consumer Affairs Authority Act of Sri Lanka.
@@ -65,7 +65,7 @@ These terms are governed by the laws of Sri Lanka, and the courts of Sri Lanka h
 Phone/WhatsApp: {phone} · Email: {email}`,
   },
   privacy: {
-    title: 'Privacy policy', page: '/privacy.html', updated: '2026-12-25',
+    title: 'Privacy policy', page: '/privacy-policy', updated: '2026-12-25',
     text: `This policy explains what personal information Tuutoo Clothing (“we”, “us”) collects when you use this website, why we collect it, and the choices you have. We follow the principles of Sri Lanka’s Personal Data Protection Act, No. 9 of 2022.
 
 ## 1. Information we collect
@@ -123,14 +123,14 @@ Phone/WhatsApp: {phone} · Email: {email}
 We may update this policy. The date at the top shows the latest version.`,
   },
   refund: {
-    title: 'Refund policy', page: '/refund.html',
+    title: 'Refund policy', page: '/refund-policy',
     text: `## When you get a refund
 - We cancel your order (item unavailable or other reason on our side) — full refund.
 - You receive a damaged, faulty or wrong item and we cannot replace it — full refund including delivery.
 - A custom item cannot be corrected to match the measurements you provided after alteration/remake — full refund.
 
 ## Change of mind
-Ready-to-wear items can be exchanged within {exchangeDays} days of delivery (see [exchanges](/shipping-returns.html)). We do not offer cash refunds for change of mind. Custom-sized items cannot be returned for change of mind.
+Ready-to-wear items can be exchanged within {exchangeDays} days of delivery (see [exchanges](/shipping-returns)). We do not offer cash refunds for change of mind. Custom-sized items cannot be returned for change of mind.
 
 ## How refunds are paid
 Refunds go back to the original payment method. Card refunds via PayHere usually appear within 7–14 working days depending on your bank.
@@ -139,7 +139,7 @@ Refunds go back to the original payment method. Card refunds via PayHere usually
 Contact us within 48 hours of delivery with your order number and photos of the issue: {phone} · {email}`,
   },
   'shipping-returns': {
-    title: 'Delivery & exchanges', page: '/shipping-returns.html',
+    title: 'Delivery & exchanges', page: '/shipping-returns',
     text: `## Delivery
 - Islandwide delivery by courier. Delivery fee: **Rs. {shippingFee}**, free for orders over **Rs. {freeShippingOver}**.
 - Ready-to-wear: usually 2–5 working days after payment.

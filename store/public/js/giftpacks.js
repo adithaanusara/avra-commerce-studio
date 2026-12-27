@@ -2,7 +2,7 @@ import { ready, api, $, $$, esc, money, cart, toast, priceHtml, bnplLine } from 
 import { dropIntoBag } from './bag.js';
 import { motion, wireCols, wirePanel, wireSort, filterOpt, priceSection, paintFill, wholeRupees, priceBounds, readPrice, trackPrice, paintChips, priceChip } from './listbar.js';
 
-// Gift packs. /gift-packs.html lists the packs (each shows the photo made for the whole pack);
+// Gift packs. /gift-packs lists the packs (each shows the photo made for the whole pack);
 // /gift-packs/<slug> opens one: its photo first, then every piece inside with its own photos.
 // The customer picks a size (and colour) for each piece of clothing; the pack has one price.
 const cfg = await ready;
@@ -24,7 +24,7 @@ async function showList() {
   if (page?.title) $('#gp-title').textContent = page.title;
   if (!packs.length) {
     $('.shop-bar').remove();
-    $('#shop-body').outerHTML = `<div class="empty gp-empty">${GIFT}<p>New gift packs are on the way.</p><a class="btn outline" href="/shop.html">Shop all clothes</a></div>`;
+    $('#shop-body').outerHTML = `<div class="empty gp-empty">${GIFT}<p>New gift packs are on the way.</p><a class="btn outline" href="/shop">Shop all clothes</a></div>`;
     return;
   }
   packs.forEach((k, i) => { k.order = i; });
@@ -134,7 +134,7 @@ async function showPack(slug) {
   let pack, page;
   try { ({ pack, page } = await api(`/gift-packs/${encodeURIComponent(slug)}`)); }
   catch {
-    root.innerHTML = `<div class="empty gp-empty">${GIFT}<p>This gift pack isn’t available right now.</p><a class="btn outline" href="/gift-packs.html">See all gift packs</a></div>`;
+    root.innerHTML = `<div class="empty gp-empty">${GIFT}<p>This gift pack isn’t available right now.</p><a class="btn outline" href="/gift-packs">See all gift packs</a></div>`;
     return;
   }
   document.title = `${pack.name} — Gift pack — ${cfg.storeName || 'Tuutoo Clothing'}`;
@@ -159,7 +159,7 @@ async function showPack(slug) {
 
   const clothes = pack.items.filter((i) => i.type === 'product').length;
   root.innerHTML = `
-    <div class="crumbs gp-crumbs"><a href="/">Home</a> / <a href="/gift-packs.html">${esc(page.title || 'Gift packs')}</a> / ${esc(pack.name)}</div>
+    <div class="crumbs gp-crumbs"><a href="/">Home</a> / <a href="/gift-packs">${esc(page.title || 'Gift packs')}</a> / ${esc(pack.name)}</div>
     <div class="gp-detail">
       <div class="gp-media">
         <div class="gp-stage" id="gp-stage">
@@ -297,5 +297,5 @@ async function showPack(slug) {
     toast('Gift pack added to your bag');
     try { await dropIntoBag({ src: pack.cover?.src || main.src, from: main }); } catch { /* animation only */ } finally { dropping = false; }
   });
-  $('#gp-buy').addEventListener('click', () => { if (addToBag()) location.href = '/checkout.html'; });
+  $('#gp-buy').addEventListener('click', () => { if (addToBag()) location.href = '/checkout'; });
 }

@@ -6,7 +6,7 @@ const STATUS = {
 };
 const main = $('#ac-main');
 const head = (h1, lead = '') => { $('#ac-h1').textContent = h1; $('#ac-crumb').textContent = h1; $('#ac-lead').textContent = lead; };
-const orderLink = (o) => `/order.html?no=${encodeURIComponent(o.orderNo)}&t=${encodeURIComponent(o.token)}`;
+const orderLink = (o) => `/order?no=${encodeURIComponent(o.orderNo)}&t=${encodeURIComponent(o.token)}`;
 
 await Promise.all([ready, accountReady]);
 const resetToken = new URLSearchParams(location.search).get('reset');
@@ -20,7 +20,7 @@ function showSignIn() {
   head('Sign in', 'Sign in to see all your orders in one place.');
   main.innerHTML = `<div class="ac-card"><div id="ac-title" class="sr-only">Sign in</div>${authForms('p')}</div>`;
   main.querySelector('.ac-guest')?.remove();
-  wireAuthForms(main, () => location.replace('/account.html'));
+  wireAuthForms(main, () => location.replace('/account'));
   wireTracking();
   if (location.hash === '#track') $('#track').scrollIntoView();
 }
@@ -29,7 +29,7 @@ function wireTracking() {
   $('#track').hidden = false;
   try {
     const last = JSON.parse(sessionStorage.getItem('tt-last-order') || 'null');
-    if (last?.no && last?.t) $('#recent').innerHTML = `<p class="hint">Recent order on this device: <a class="link-btn" href="/order.html?no=${encodeURIComponent(last.no)}&t=${encodeURIComponent(last.t)}">${esc(last.no)}</a></p>`;
+    if (last?.no && last?.t) $('#recent').innerHTML = `<p class="hint">Recent order on this device: <a class="link-btn" href="/order?no=${encodeURIComponent(last.no)}&t=${encodeURIComponent(last.t)}">${esc(last.no)}</a></p>`;
   } catch { /* ignore */ }
   $('#lookup-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -38,7 +38,7 @@ function wireTracking() {
     if (!orderNo || !email) { err.textContent = 'Enter your order number and email.'; err.hidden = false; return; }
     try {
       const r = await api('/orders/lookup', { method: 'POST', body: { orderNo, email } });
-      location.href = `/order.html?no=${encodeURIComponent(r.orderNo)}&t=${encodeURIComponent(r.token)}`;
+      location.href = `/order?no=${encodeURIComponent(r.orderNo)}&t=${encodeURIComponent(r.token)}`;
     } catch (e2) { err.textContent = e2.message; err.hidden = false; }
   });
 }
@@ -71,7 +71,7 @@ async function showAccount() {
 
   $('#ac-logout').addEventListener('click', async () => {
     await accountApi('/account/logout').catch(() => {});
-    location.replace('/account.html');
+    location.replace('/account');
   });
   inlineForm('#claim-form', async (f) => {
     await accountApi('/account/orders/claim', { orderNo: f.orderNo.value.trim(), email: f.email.value.trim() });
@@ -97,7 +97,7 @@ async function loadOrders() {
   try {
     const { orders } = await api('/account/orders');
     if (!orders.length) {
-      box.innerHTML = '<div class="ac-empty"><p>No orders yet. Orders you place while signed in appear here.</p><a class="btn" href="/shop.html">Start shopping</a></div>';
+      box.innerHTML = '<div class="ac-empty"><p>No orders yet. Orders you place while signed in appear here.</p><a class="btn" href="/shop">Start shopping</a></div>';
       return;
     }
     box.innerHTML = orders.map((o) => `
@@ -120,6 +120,6 @@ function showReset() {
     <button class="btn block" type="submit">Save and sign in</button></form></div>`;
   inlineForm('#reset-form', async (f) => {
     await api('/account/reset', { method: 'POST', body: { token: resetToken, password: f.password.value } });
-    location.replace('/account.html');
+    location.replace('/account');
   });
 }

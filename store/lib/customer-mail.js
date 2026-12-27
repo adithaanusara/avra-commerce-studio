@@ -83,7 +83,7 @@ export function cleanCustomerMails(input) {
   return out;
 }
 
-export const orderPageLink = (o) => `${config.baseUrl.replace(/\/$/, '')}/order.html?no=${encodeURIComponent(o.order_no)}&t=${encodeURIComponent(o.access_token)}`;
+export const orderPageLink = (o) => `${config.baseUrl.replace(/\/$/, '')}/order?no=${encodeURIComponent(o.order_no)}&t=${encodeURIComponent(o.access_token)}`;
 
 function values(order, s) {
   const c = order.customer || {};

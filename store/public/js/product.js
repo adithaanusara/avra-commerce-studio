@@ -14,14 +14,14 @@ const cfg = await ready;
 let data;
 try { data = await api(`/products/${encodeURIComponent(slug)}`); }
 catch {
-  $('#pdp').innerHTML = `<div class="status-card"><h1>Product not found</h1><p>This item may have sold out or been removed.</p><a class="btn" href="/shop.html">Continue shopping</a></div>`;
+  $('#pdp').innerHTML = `<div class="status-card"><h1>Product not found</h1><p>This item may have sold out or been removed.</p><a class="btn" href="/shop">Continue shopping</a></div>`;
   throw new Error('not found');
 }
 const p = data.product;
 const state = { size: null, qty: 1, custom: null };
 
 /* ---------- Breadcrumbs + gallery ---------- */
-$('#crumbs').innerHTML = `<a href="/">Home</a> / <a href="/shop.html">Shop</a>${p.category ? ` / <a href="/shop.html?category=${encodeURIComponent(p.category.slug)}">${esc(p.category.name)}</a>` : ''}`;
+$('#crumbs').innerHTML = `<a href="/">Home</a> / <a href="/shop">Shop</a>${p.category ? ` / <a href="/shop?category=${encodeURIComponent(p.category.slug)}">${esc(p.category.name)}</a>` : ''}`;
 const main = $('#main-image');
 main.classList.remove('skeleton');
 // Colours come from the photos (each photo can be tagged with a colour in Admin).
@@ -223,7 +223,7 @@ $('#info').innerHTML = `
   <div class="accordion">
     <details open><summary>Description</summary><div class="content">${esc(p.description || '')}</div></details>
     ${p.garmentLength || p.sleeveLength ? `<details><summary>Measurements</summary><div class="content">${p.garmentLength ? `Length (shoulder to hem): ${p.garmentLength} cm\n` : ''}${p.sleeveLength ? `Sleeve length: ${p.sleeveLength} cm` : ''}</div></details>` : ''}
-    <details><summary>Delivery &amp; exchange</summary><div class="content">Ready-to-wear: dispatched in 2–5 working days. Custom size: 7–14 working days.\nExchanges within ${cfg.exchangeDays || 7} days for ready-to-wear sizes (unworn, tags on). Custom-made pieces are altered free if they don’t match the measurements you gave. <a href="/shipping-returns.html">Full policy</a></div></details>
+    <details><summary>Delivery &amp; exchange</summary><div class="content">Ready-to-wear: dispatched in 2–5 working days. Custom size: 7–14 working days.\nExchanges within ${cfg.exchangeDays || 7} days for ready-to-wear sizes (unworn, tags on). Custom-made pieces are altered free if they don’t match the measurements you gave. <a href="/shipping-returns">Full policy</a></div></details>
   </div>`;
 
 
@@ -446,7 +446,7 @@ $('#add').addEventListener('click', async () => {
   try { await dropIntoBag({ src, from: shown }); } finally { dropping = false; }
   // The cart does not pop open; the bag (and the header count) show it was added. Tap the bag to open the cart.
 });
-$('#buy').addEventListener('click', () => { if (addToCart()) location.href = '/checkout.html'; });
+$('#buy').addEventListener('click', () => { if (addToCart()) location.href = '/checkout'; });
 
 /* ---------- Returning from the 3D fitting room ---------- */
 if (params.get('fit') === '1' && p.customizable) {

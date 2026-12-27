@@ -206,10 +206,22 @@ app.get(['/gift-packs/:slug'], (req, res, next) => {
   res.set('Cache-Control', 'no-cache').type('html').send(packTpl.replace(/<title>[^<]*<\/title>\s*<meta name="description"[^>]*>/, meta));
 });
 
+/* ---------- Clean addresses: /terms, not /terms.html. Old links (bookmarks, emails, payment
+   return URLs) get a permanent redirect that keeps the query string. ---------- */
+const RENAMED = { privacy: 'privacy-policy', refund: 'refund-policy' };
+app.get(/^\/([a-z0-9-]+)\.html$/, (req, res, next) => {
+  const name = req.params[0];
+  if (name === 'index') return next();
+  const q = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+  res.redirect(301, `/${RENAMED[name] || name}${q}`);
+});
+
 /* ---------- Shop policies (text edited in the admin panel, rendered safely here) ---------- */
 const policyTpl = new Map();
-for (const key of Object.keys(POLICIES)) {
-  app.get([`/${key}`, `/${key}.html`], (req, res) => {
+for (const [key, def] of Object.entries(POLICIES)) {
+  // Served at its clean address (def.page, e.g. /privacy-policy); the old /privacy is redirected below.
+  if (def.page !== `/${key}`) app.get(`/${key}`, (req, res) => res.redirect(301, def.page + (req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '')));
+  app.get(def.page, (req, res) => {
     if (!policyTpl.has(key) || !config.production) policyTpl.set(key, fs.readFileSync(path.join(PUBLIC, `${key}.html`), 'utf8'));
     const s = getSettings();
     const p = getPolicy(key, s);

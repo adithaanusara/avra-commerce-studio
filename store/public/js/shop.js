@@ -28,7 +28,7 @@ const href = (patch) => {
   if (next.q) p.set('q', next.q);
   if (next.sort) p.set('sort', next.sort);
   if (next.sale) p.set('sale', '1');
-  return '/shop.html' + (p.toString() ? '?' + p : '');
+  return '/shop' + (p.toString() ? '?' + p : '');
 };
 // Category links for the top of the filter panel (they open a fresh view of that category).
 const catLinks = () => {
@@ -52,7 +52,7 @@ function query(extra = {}) {
 function syncUrl() {
   const q = query();
   if (state.sort) q.set('sort', state.sort);
-  history.replaceState(null, '', '/shop.html' + (q.toString() ? '?' + q : ''));
+  history.replaceState(null, '', '/shop' + (q.toString() ? '?' + q : ''));
 }
 const filterCount = () => state.sizes.length + (state.stock ? 1 : 0) + (state.min != null || state.max != null ? 1 : 0);
 

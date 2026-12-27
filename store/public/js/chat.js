@@ -44,7 +44,7 @@ export function startChat(cfg) {
         </div>
         <div class="chat-log" role="log" aria-live="polite" aria-relevant="additions"></div>
       </div>
-      <p class="chat-privacy">Your messages are answered by an AI service and aren’t saved by us. Please don’t share card numbers, passwords or OTPs. See our <a href="/privacy.html">privacy policy</a>.${wa ? ` Prefer a person? <a href="${esc(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp us</a>.` : ''}</p>
+      <p class="chat-privacy">Your messages are answered by an AI service and aren’t saved by us. Please don’t share card numbers, passwords or OTPs. See our <a href="/privacy-policy">privacy policy</a>.${wa ? ` Prefer a person? <a href="${esc(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp us</a>.` : ''}</p>
       <div class="chat-suggest" aria-label="Suggested questions"></div>
       <form class="chat-form" autocomplete="off">
         <label class="sr-only" for="tt-chat-in">Your message</label>

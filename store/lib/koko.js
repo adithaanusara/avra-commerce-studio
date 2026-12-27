@@ -17,8 +17,8 @@ export function buildCheckout(order) {
   const f = {
     _mId: k.merchantId,
     api_key: k.apiKey,
-    _returnUrl: `${base}/order.html?${q}`,
-    _cancelUrl: `${base}/order.html?${q}&cancelled=1`,
+    _returnUrl: `${base}/order?${q}`,
+    _cancelUrl: `${base}/order?${q}&cancelled=1`,
     _responseUrl: `${base}/api/payments/koko/notify`,
     _amount: gatewayAmount(order.total),
     _currency: CURRENCY,

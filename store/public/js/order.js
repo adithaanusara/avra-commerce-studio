@@ -50,7 +50,7 @@ function render(o) {
       <div class="grand"><span>Total</span><span>${money(o.total)}</span></div></div>
     <p class="hint">Save this page link to check your order status later.</p>
     ${paid && cfg.whatsapp ? `<div class="wa-order"><p>Send your order number to us on WhatsApp so we can confirm delivery faster.</p><a class="btn wa-order-btn" href="${esc(waLink(waOrderText(o)))}" target="_blank" rel="noopener noreferrer">${SOCIAL.whatsapp}<span>Send order ${esc(o.orderNo)} on WhatsApp</span></a></div>` : ''}
-    ${!paid ? `<p><button class="btn" id="retry">Try payment again</button></p>` : `<p><a class="btn outline" href="/shop.html">Continue shopping</a></p>`}
+    ${!paid ? `<p><button class="btn" id="retry">Try payment again</button></p>` : `<p><a class="btn outline" href="/shop">Continue shopping</a></p>`}
     ${!paid && cfg.whatsapp ? `<p><a class="link-btn" href="${esc(waLink('Hi, about my order ' + o.orderNo))}" target="_blank" rel="noopener noreferrer">Questions? Message us on WhatsApp</a></p>` : ''}`;
   $('#retry')?.addEventListener('click', async (e) => {
     e.target.disabled = true;

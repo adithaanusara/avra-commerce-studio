@@ -304,10 +304,10 @@ export function authForms(id) {
     </form>
     <div class="ac-form" data-mode="forgot" hidden>
       <p class="ac-note">Message us on WhatsApp from the number you shop with, tell us your account email, and we’ll send you a secure link to set a new password.</p>
-      <a class="btn block" data-ac-wa href="/contact.html">Message us on WhatsApp</a>
+      <a class="btn block" data-ac-wa href="/contact">Message us on WhatsApp</a>
       <p class="ac-switch"><button type="button" class="ac-link" data-ac="login">Back to sign in</button></p>
     </div>
-    <p class="ac-guest">Ordered without an account? <a href="/account.html#track">Track an order</a></p>`;
+    <p class="ac-guest">Ordered without an account? <a href="/account#track">Track an order</a></p>`;
 }
 
 export function wireAuthForms(root, onDone) {
@@ -355,14 +355,14 @@ async function renderLayout() {
   // Every category from Admin → Categories is listed (in its admin order), even before it has products.
   const navCats = cats;
   const brand = esc((cfg.storeName || 'Tuutoo').replace(/\s*clothing$/i, ''));
-  const catUrl = (slug) => `/shop.html?category=${encodeURIComponent(slug)}`;
+  const catUrl = (slug) => `/shop?category=${encodeURIComponent(slug)}`;
   const hasCat = (slug) => cats.some((c) => c.slug === slug && c.count > 0);
   // Mega menu picture tiles: built-in photos (fall back to Shop All if a category is empty);
   // Admin → Settings → Menu pictures can change each one's picture, label and link.
   const tiles = [
-    ['/shop.html?sort=newest', '/img/menu/new-arrivals.webp?v=2', 'New arrivals', 'Red butterfly V-back tee dress'],
-    [hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop.html', '/img/menu/tops.webp?v=2', 'Tops & blouses', 'Two-tone folk embroidered shirt'],
-    [hasCat('dresses') ? catUrl('dresses') : '/shop.html', '/img/menu/dresses.webp?v=2', 'Dresses', 'Lilac butterfly tiered dress'],
+    ['/shop?sort=newest', '/img/menu/new-arrivals.webp?v=2', 'New arrivals', 'Red butterfly V-back tee dress'],
+    [hasCat('tops-blouses') ? catUrl('tops-blouses') : '/shop', '/img/menu/tops.webp?v=2', 'Tops & blouses', 'Two-tone folk embroidered shirt'],
+    [hasCat('dresses') ? catUrl('dresses') : '/shop', '/img/menu/dresses.webp?v=2', 'Dresses', 'Lilac butterfly tiered dress'],
   ].map(([href, img, label, alt], i) => {
     const t = Array.isArray(cfg.menuTiles) ? cfg.menuTiles[i] : null;
     if (!t) return [href, img, label, alt];
@@ -371,11 +371,11 @@ async function renderLayout() {
   const womenMenu = `
     <div class="wrap mega-inner">
       <div class="mega-col"><h3>Featured</h3>
-        <a href="/shop.html?sort=newest">New Arrivals</a>
-        <a href="/shop.html?sale=1" class="sale-link">Sale</a>
-        <a href="/shop.html">Shop All</a>
-        <a href="/gift-packs.html">Gift Packs</a>
-        <a href="/fitting-room.html">3D Fitting Room</a>
+        <a href="/shop?sort=newest">New Arrivals</a>
+        <a href="/shop?sale=1" class="sale-link">Sale</a>
+        <a href="/shop">Shop All</a>
+        <a href="/gift-packs">Gift Packs</a>
+        <a href="/fitting-room">3D Fitting Room</a>
       </div>
       <div class="mega-col"><h3>Explore Women</h3>
         ${navCats.map((c) => `<a href="${catUrl(c.slug)}">${esc(c.name)}</a>`).join('')}
@@ -399,17 +399,17 @@ async function renderLayout() {
         </div>
         <nav class="main-nav" aria-label="Main">
           <div class="nav-drop"><button type="button" id="mega-btn" aria-expanded="false" aria-controls="mega-women">Women ${icon('chevron')}</button></div>
-          <a href="/shop.html" class="${isActive('/shop.html')}">Shop All</a>
-          <a href="/gift-packs.html" class="${isActive('/gift-packs.html')}">Gift Packs</a>
-          <a href="/wishlist.html" class="${isActive('/wishlist.html')}">Wishlist</a>
-          <a href="/contact.html" class="${isActive('/contact.html')}">Contact Us</a>
+          <a href="/shop" class="${isActive('/shop')}">Shop All</a>
+          <a href="/gift-packs" class="${isActive('/gift-packs')}">Gift Packs</a>
+          <a href="/wishlist" class="${isActive('/wishlist')}">Wishlist</a>
+          <a href="/contact" class="${isActive('/contact')}">Contact Us</a>
         </nav>
         <div class="header-right">
           <button class="icon-btn" data-open="search" aria-label="Search">${icon('search')}</button>
-          <a class="icon-btn hide-mobile" href="/account.html" data-open="account" aria-label="My account" title="My account">${icon('user')}</a>
-          <a class="icon-btn hide-mobile" href="/wishlist.html" aria-label="Wishlist" title="Wishlist">${icon('heart')}<span class="cart-count" data-wish-count hidden>0</span></a>
-          <a class="icon-btn hide-mobile" href="/compare.html" aria-label="Compare" title="Compare">${icon('compare')}<span class="cart-count" data-compare-count hidden>0</span></a>
-          <a class="icon-btn" href="/cart.html" data-open="cart" aria-label="Shopping cart">${icon('cart')}<span class="cart-count" data-cart-count hidden>0</span></a>
+          <a class="icon-btn hide-mobile" href="/account" data-open="account" aria-label="My account" title="My account">${icon('user')}</a>
+          <a class="icon-btn hide-mobile" href="/wishlist" aria-label="Wishlist" title="Wishlist">${icon('heart')}<span class="cart-count" data-wish-count hidden>0</span></a>
+          <a class="icon-btn hide-mobile" href="/compare" aria-label="Compare" title="Compare">${icon('compare')}<span class="cart-count" data-compare-count hidden>0</span></a>
+          <a class="icon-btn" href="/cart" data-open="cart" aria-label="Shopping cart">${icon('cart')}<span class="cart-count" data-cart-count hidden>0</span></a>
         </div>
       </div>
       <div class="mega" id="mega-women" aria-label="Women">${womenMenu}</div>
@@ -418,30 +418,30 @@ async function renderLayout() {
     <aside class="drawer left menu-drawer" id="menu-drawer" aria-label="Menu">
       <div class="mn-top">
         <button class="icon-btn mn-close" data-close aria-label="Close menu">${icon('close')}</button>
-        <form class="mn-search" action="/shop.html" role="search">${icon('search')}<input name="q" type="search" placeholder="What are you looking for?" aria-label="Search products" maxlength="80"></form>
+        <form class="mn-search" action="/shop" role="search">${icon('search')}<input name="q" type="search" placeholder="What are you looking for?" aria-label="Search products" maxlength="80"></form>
       </div>
       <nav class="drawer-body mobile-nav" aria-label="Menu">
         <div class="mn-group">
           <button type="button" class="mn-row mn-toggle" aria-expanded="false" aria-controls="mn-women">Women ${icon('chevron')}</button>
           <div class="mn-sub" id="mn-women" hidden>
             <div class="mn-tiles">${tiles.map(([href, img, label, alt]) => `<a class="mn-tile" href="${esc(href)}"><img src="${esc(img)}" alt="${esc(alt)}" width="720" height="900" loading="lazy" decoding="async"><span>${esc(label)}</span></a>`).join('')}</div>
-            <a class="mn-all" href="/shop.html">View all Women</a>
+            <a class="mn-all" href="/shop">View all Women</a>
             <h3>Featured</h3>
-            <a href="/shop.html?sort=newest">New Arrivals</a>
-            <a href="/shop.html?sale=1">Sale</a>
-            <a href="/fitting-room.html">3D Fitting Room</a>
+            <a href="/shop?sort=newest">New Arrivals</a>
+            <a href="/shop?sale=1">Sale</a>
+            <a href="/fitting-room">3D Fitting Room</a>
             ${navCats.length ? `<h3>Categories</h3>${navCats.map((c) => `<a href="${catUrl(c.slug)}">${esc(c.name)}</a>`).join('')}` : ''}
           </div>
         </div>
-        <a class="mn-row mn-sale" href="/shop.html?sale=1">Sale</a>
-        <a class="mn-row" href="/gift-packs.html">Gift Packs</a>
-        <a class="mn-row" href="/fitting-room.html">3D Fitting Room</a>
-        <a class="mn-row mn-plain" href="/wishlist.html">Wishlist</a>
-        <a class="mn-row mn-plain" href="/compare.html">Compare</a>
-        <a class="mn-row mn-plain" href="/contact.html">Contact Us</a>
+        <a class="mn-row mn-sale" href="/shop?sale=1">Sale</a>
+        <a class="mn-row" href="/gift-packs">Gift Packs</a>
+        <a class="mn-row" href="/fitting-room">3D Fitting Room</a>
+        <a class="mn-row mn-plain" href="/wishlist">Wishlist</a>
+        <a class="mn-row mn-plain" href="/compare">Compare</a>
+        <a class="mn-row mn-plain" href="/contact">Contact Us</a>
       </nav>
       <div class="mn-foot">
-        <a class="icon-btn" href="/account.html" data-open="account" aria-label="My account" title="My account">${icon('user')}</a>
+        <a class="icon-btn" href="/account" data-open="account" aria-label="My account" title="My account">${icon('user')}</a>
         <p>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></p>
       </div>
     </aside>
@@ -456,13 +456,13 @@ async function renderLayout() {
     </aside>
     <nav class="tabbar" aria-label="Quick links">
       <a href="/" class="${tabOn("/")}">${icon('home')}<span>Home</span></a>
-      <a href="/shop.html" data-open="search">${icon('search')}<span>Search</span></a>
-      <a href="/shop.html" class="${tabOn("/shop.html")}">${icon('grid')}<span>Collection</span></a>
-      <a href="/account.html" data-open="account" class="${tabOn("/account.html")}">${icon('account')}<span>Account</span></a>
-      <a href="/cart.html" data-open="cart" class="${tabOn("/cart.html")}"><i>${icon('bag')}<b class="cart-count" data-cart-count hidden>0</b></i><span>Cart</span></a>
+      <a href="/shop" data-open="search">${icon('search')}<span>Search</span></a>
+      <a href="/shop" class="${tabOn("/shop")}">${icon('grid')}<span>Collection</span></a>
+      <a href="/account" data-open="account" class="${tabOn("/account")}">${icon('account')}<span>Account</span></a>
+      <a href="/cart" data-open="cart" class="${tabOn("/cart")}"><i>${icon('bag')}<b class="cart-count" data-cart-count hidden>0</b></i><span>Cart</span></a>
     </nav>
     <div class="search-panel" id="search-panel" role="dialog" aria-label="Search">
-      <form action="/shop.html" role="search"><input name="q" type="search" placeholder="Search dresses, tops, skirts…" aria-label="Search products" maxlength="80"><button class="btn" type="submit">Search</button><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></form>
+      <form action="/shop" role="search"><input name="q" type="search" placeholder="Search dresses, tops, skirts…" aria-label="Search products" maxlength="80"><button class="btn" type="submit">Search</button><button type="button" class="icon-btn" data-close aria-label="Close">${icon('close')}</button></form>
     </div>`;
   }
 
@@ -480,19 +480,19 @@ async function renderLayout() {
           <div class="socials">${socials}</div>
         </div>
         <div><h4>Shop</h4><ul>
-          <li><a href="/shop.html">Shop all</a></li>
-          <li><a href="/shop.html?sort=newest">New arrivals</a></li>
-          <li><a href="/shop.html?sale=1">Sale</a></li>
-          <li><a href="/gift-packs.html">Gift packs</a></li>
-          <li><a href="/fitting-room.html">3D fitting room</a></li>
-          <li><a href="/size-guide.html">Size guide</a></li>
+          <li><a href="/shop">Shop all</a></li>
+          <li><a href="/shop?sort=newest">New arrivals</a></li>
+          <li><a href="/shop?sale=1">Sale</a></li>
+          <li><a href="/gift-packs">Gift packs</a></li>
+          <li><a href="/fitting-room">3D fitting room</a></li>
+          <li><a href="/size-guide">Size guide</a></li>
         </ul></div>
         <div><h4>Help</h4><ul>
-          <li><a href="/contact.html">Contact us</a></li>
-          <li><a href="/shipping-returns.html">Delivery &amp; exchanges</a></li>
-          <li><a href="/privacy.html">Privacy policy</a></li>
-          <li><a href="/terms.html">Terms &amp; conditions</a></li>
-          <li><a href="/refund.html">Refund policy</a></li>
+          <li><a href="/contact">Contact us</a></li>
+          <li><a href="/shipping-returns">Delivery &amp; exchanges</a></li>
+          <li><a href="/privacy-policy">Privacy policy</a></li>
+          <li><a href="/terms">Terms &amp; conditions</a></li>
+          <li><a href="/refund-policy">Refund policy</a></li>
         </ul></div>
       </div>
       <div class="wrap footer-bottom"><span>© ${new Date().getFullYear()} ${esc(cfg.storeName)}. Powered by <a class="footer-credit" href="https://aditha.me/" target="_blank" rel="noopener">aditha.me</a></span><span>Prices in Sri Lankan Rupees (LKR)</span></div>
@@ -560,7 +560,7 @@ function wireDrawers() {
   overlay?.addEventListener('click', closeAll);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
   document.addEventListener('cart:open', () => open('cart'));
-  wireAuthForms($('#account-drawer'), () => { if (/^\/(checkout|cart)/.test(location.pathname)) location.reload(); else location.href = '/account.html'; });
+  wireAuthForms($('#account-drawer'), () => { if (/^\/(checkout|cart)/.test(location.pathname)) location.reload(); else location.href = '/account'; });
   document.addEventListener('cart:change', () => { if (panels.cart?.classList.contains('open')) renderMiniCart(); });
 
   // Women mega menu: opens on hover (mouse) and closes when the pointer leaves the button + panel;
@@ -592,7 +592,7 @@ export async function renderMiniCart() {
   const cfg = await getConfig();
   const items = cart.items();
   if (!items.length) {
-    body.innerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn outline" href="/shop.html">Continue shopping</a></div>`;
+    body.innerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn outline" href="/shop">Continue shopping</a></div>`;
     foot.innerHTML = '';
     return;
   }
@@ -600,7 +600,7 @@ export async function renderMiniCart() {
   wireCartLines(body);
   const sub = cart.subtotal();
   foot.innerHTML = `${shipProgress(sub, cfg)}<div class="totals"><div><span>Subtotal</span><strong>${money(sub)}</strong></div></div>
-    <a class="btn block" href="/checkout.html">Checkout</a><a class="btn outline block" href="/cart.html">View bag</a>`;
+    <a class="btn block" href="/checkout">Checkout</a><a class="btn outline block" href="/cart">View bag</a>`;
 }
 
 export function shipProgress(sub, cfg) {

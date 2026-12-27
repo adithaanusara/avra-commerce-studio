@@ -110,7 +110,7 @@ function customHero(slides) {
   };
   const copy = (s) => {
     if (!s.title && !s.subtitle) return s.link ? `<a class="hero-hit" href="${esc(s.link)}" aria-label="${esc(s.alt || 'Shop now')}"></a>` : '';
-    return `<div class="hero-copy">${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ''}<a class="btn light" href="${esc(s.link || '/shop.html')}">Shop now</a></div>`;
+    return `<div class="hero-copy">${s.title ? `<h2>${esc(s.title)}</h2>` : ''}${s.subtitle ? `<p>${esc(s.subtitle)}</p>` : ''}<a class="btn light" href="${esc(s.link || '/shop')}">Shop now</a></div>`;
   };
   hero.innerHTML = slides.map((s, i) => `<div class="hero-slide${i ? '' : ' active'}${s.title || s.subtitle ? ' has-copy' : ''}" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${n}"${i ? ' aria-hidden="true" inert' : ''}>${media(s, i)}${copy(s)}</div>`).join('')
     + (n > 1 ? `<div class="hero-dots">${slides.map((_, i) => `<button type="button" aria-label="Show slide ${i + 1}"${i ? '' : ' aria-current="true"'}></button>`).join('')}</div>` : '')

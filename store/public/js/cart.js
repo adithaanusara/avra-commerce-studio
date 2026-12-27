@@ -6,7 +6,7 @@ await refreshCart();
 function render() {
   const items = cart.items();
   if (!items.length) {
-    $('#cart-lines').innerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn" href="/shop.html">Start shopping</a></div>`;
+    $('#cart-lines').innerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn" href="/shop">Start shopping</a></div>`;
     $('#cart-summary').innerHTML = '';
     $('#cart-summary').hidden = true;
     return;
@@ -20,7 +20,7 @@ function render() {
   $('#cart-summary').innerHTML = `<h2>Summary</h2>${shipProgress(sub, cfg)}
     <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div><div><span>Delivery</span><span>${ship ? money(ship) : 'Free'}</span></div>
     <div class="grand"><span>Total</span><span>${money(sub + ship)}</span></div></div>
-    <a class="btn block" href="/checkout.html">Checkout</a>`;
+    <a class="btn block" href="/checkout">Checkout</a>`;
   applyBars($('#cart-summary'));
 }
 document.addEventListener('cart:change', render);

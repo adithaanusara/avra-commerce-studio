@@ -21,7 +21,7 @@ import { HttpError, bad, str, int, json, slugify, rupeesToCents, normalizeSriLan
 
 export const router = Router();
 
-// A link on this site only: "/shop.html" yes; "//other.site" or "/\\other.site" (browsers read both as another website) no.
+// A link on this site only: "/shop" yes; "//other.site" or "/\\other.site" (browsers read both as another website) no.
 const sitePath = (v) => /^\/(?![/\\])/.test(v);
 
 const upload = multer({
@@ -672,8 +672,8 @@ router.put('/settings', (req, res) => {
   if ('heroMode' in b) patch.heroMode = b.heroMode === 'images' ? 'images' : 'video';
   if ('heroLink' in b) {
     const v = str(b.heroLink, { max: 200 });
-    if (v && !sitePath(v)) throw bad('Banner link must be a site path like /shop.html');
-    patch.heroLink = v || '/shop.html';
+    if (v && !sitePath(v)) throw bad('Banner link must be a site path like /shop');
+    patch.heroLink = v || '/shop';
   }
   if ('contactPhone' in b) patch.contactPhone = str(b.contactPhone, { max: 30 });
   if ('orderEmail' in b) {
@@ -763,7 +763,7 @@ router.post(['/hero/slides', '/hero/slides/:id'], heroUpload.fields(heroFields),
   const sameType = old?.type === type;
   if (!f('media') && !sameType) throw bad(type === 'video' ? 'Choose the video.' : 'Choose the image.');
   const link = str(req.body.link, { max: 200 });
-  if (link && !sitePath(link)) throw bad('Link must be a site path like /shop.html');
+  if (link && !sitePath(link)) throw bad('Link must be a site path like /shop');
   const slide = {
     id: old?.id && !old.id.startsWith('old') ? old.id : randomToken(6), type,
     desktop: sameType ? old.desktop : null, mobile: sameType ? old.mobile : null,
@@ -827,7 +827,7 @@ router.post('/settings/banner', upload.fields([{ name: 'image', maxCount: 1 }, {
   const desktopFile = req.files?.image?.[0], mobileFile = req.files?.mobileImage?.[0];
   if (!desktopFile && !old?.src) throw bad('Choose the banner image.');
   const link = str(req.body.link, { max: 200 });
-  if (link && !sitePath(link)) throw bad('Banner link must be a site path like /shop.html');
+  if (link && !sitePath(link)) throw bad('Banner link must be a site path like /shop');
   const removeMobile = req.body.removeMobile === 'true';
   const next = { ...(old || {}), link, alt: str(req.body.alt, { max: 160, name: 'Image description' }) };
   const dropped = [];
@@ -855,7 +855,7 @@ const menuTiles = () => { const t = getSettings().menuTiles; return [0, 1, 2].ma
 router.post('/settings/menu-tiles/:slot', upload.single('image'), async (req, res) => {
   const i = menuSlot(req.params.slot);
   const link = str(req.body.link, { max: 200 });
-  if (link && !sitePath(link)) throw bad('Link must be a site path like /shop.html');
+  if (link && !sitePath(link)) throw bad('Link must be a site path like /shop');
   const label = str(req.body.label, { max: 40, name: 'Label' });
   const tiles = menuTiles();
   const old = tiles[i];

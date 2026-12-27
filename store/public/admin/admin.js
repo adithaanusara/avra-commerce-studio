@@ -892,9 +892,9 @@ async function customersView(q = '') {
 let saleCache = null;
 /* Women menu pictures (Settings). Defaults match the storefront's built-in tiles (public/js/common.js). */
 const MENU_TILE_DEFAULTS = [
-  { src: '/img/menu/new-arrivals.webp?v=3', label: 'New arrivals', link: '/shop.html?sort=newest' },
-  { src: '/img/menu/tops.webp?v=3', label: 'Tops & blouses', link: '/shop.html?category=tops-blouses' },
-  { src: '/img/menu/dresses.webp?v=3', label: 'Dresses', link: '/shop.html?category=dresses' },
+  { src: '/img/menu/new-arrivals.webp?v=3', label: 'New arrivals', link: '/shop?sort=newest' },
+  { src: '/img/menu/tops.webp?v=3', label: 'Tops & blouses', link: '/shop?category=tops-blouses' },
+  { src: '/img/menu/dresses.webp?v=3', label: 'Dresses', link: '/shop?category=dresses' },
 ];
 function wireMenuTiles(s) {
   const grid = $('#mt-grid'); if (!grid) return;
@@ -1181,7 +1181,7 @@ async function settings() {
         <div class="grid2"><label>Desktop image${s.banner?.src ? ' (choose to replace)' : ''}<input type="file" id="banner-file" accept="image/jpeg,image/png,image/webp"></label>
           <label>Phone image (optional)<input type="file" id="banner-mobile" accept="image/jpeg,image/png,image/webp"></label></div>
         ${s.banner?.mobileSrc ? '<label class="check"><input type="checkbox" id="banner-rm-mobile"> Remove the phone image</label>' : ''}
-        <div class="grid2"><label>Link when clicked<input id="banner-link" placeholder="/shop.html?category=dresses" maxlength="200" value="${esc(s.banner?.link || '')}"></label>
+        <div class="grid2"><label>Link when clicked<input id="banner-link" placeholder="/shop?category=dresses" maxlength="200" value="${esc(s.banner?.link || '')}"></label>
           <label>Image description (for accessibility)<input id="banner-alt" maxlength="160" placeholder="e.g. New season dresses" value="${esc(s.banner?.alt || '')}"></label></div>
         <div class="tools"><button type="button" class="btn" id="banner-save">${s.banner?.src ? 'Update banner' : 'Add banner'}</button>${s.banner?.src ? '<button type="button" class="btn danger" id="banner-del">Remove banner</button>' : ''}</div>
       </div>
@@ -1483,7 +1483,7 @@ async function heroView() {
         <div class="grid2"><label>Title (optional)<input id="hs-title" maxlength="80" value="${esc(s.title || '')}" placeholder="e.g. New season dresses"></label>
           <label>Subtitle (optional)<input id="hs-sub" maxlength="140" value="${esc(s.subtitle || '')}"></label></div>
         <p class="hint">With a title, it’s written over the slide with a <b>Shop now</b> button. Leave it empty if your picture already has text on it — then the whole slide is the link.</p>
-        <div class="grid2"><label>Link when clicked<input id="hs-link" maxlength="200" value="${esc(s.link || '')}" placeholder="/shop.html?category=dresses"></label>
+        <div class="grid2"><label>Link when clicked<input id="hs-link" maxlength="200" value="${esc(s.link || '')}" placeholder="/shop?category=dresses"></label>
           <label>Description (for accessibility)<input id="hs-alt" maxlength="160" value="${esc(s.alt || '')}" placeholder="e.g. Models in new summer dresses"></label></div>
         <div class="hero-progress" id="hs-prog" hidden><span></span></div>
         <p class="hint" id="hs-msg" role="status"></p>
@@ -1700,7 +1700,7 @@ async function policiesView(arg) {
           <tr><td><code>- Free delivery</code></td><td>Bullet point</td></tr>
           <tr><td>Empty line</td><td>New paragraph</td></tr>
           <tr><td><code>**word**</code></td><td><b>Bold</b></td></tr>
-          <tr><td><code>[Refund policy](/refund.html)</code></td><td>Link</td></tr>
+          <tr><td><code>[Refund policy](/refund-policy)</code></td><td>Link</td></tr>
         </table>
         <p class="hint">These fill in automatically from Settings. Click one to insert it:</p>
         <div class="pol-chips">${data.placeholders.map((h) => `<button type="button" class="pol-chip" data-ph="{${esc(h.key)}}" title="${esc(h.label)}">{${esc(h.key)}}</button>`).join('')}</div>
@@ -1781,7 +1781,7 @@ fetch('/api/admin/me', { credentials: 'same-origin' }).then(async (r) => {
    (a card, chocolates…), one display photo for the whole pack, and one price. */
 async function giftPacksView() {
   const { packs } = await api('/gift-packs');
-  view.innerHTML = `<div class="head"><h1>Gift packs</h1><div class="tools"><a class="btn outline" href="/gift-packs.html" target="_blank">View in store ↗</a><a class="btn" href="#/gift-packs/new">+ Add gift pack</a></div></div>
+  view.innerHTML = `<div class="head"><h1>Gift packs</h1><div class="tools"><a class="btn outline" href="/gift-packs" target="_blank">View in store ↗</a><a class="btn" href="#/gift-packs/new">+ Add gift pack</a></div></div>
     <p class="hint">A gift pack is a few of your clothes sold together with extras like a greeting card. Customers see the pack’s photo first, open it to see each item, choose sizes and order it for one price.</p>
     ${packs.length ? `<div class="gp-admin-list">${packs.map((k) => `<a class="gp-admin-row" href="#/gift-packs/${k.id}">
       ${k.cover ? `<img src="${esc(k.cover.thumb || k.cover.src)}" alt="">` : '<span class="look-noimg"></span>'}

@@ -4,7 +4,7 @@ const cfg = await ready;
 const items = await refreshCart();
 const form = $('#checkout-form');
 if (!items.length) {
-  form.outerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn" href="/shop.html">Start shopping</a></div>`;
+  form.outerHTML = `<div class="empty"><p>Your bag is empty.</p><a class="btn" href="/shop">Start shopping</a></div>`;
 } else {
   initCheckout();
 }
@@ -35,7 +35,7 @@ accountReady.then((acc) => {
     if (!email.value) email.value = acc.customer.email;
     email.closest('.field')?.insertAdjacentHTML('beforebegin', `<p class="notice ac-at-checkout">Signed in as <strong>${esc(acc.customer.email)}</strong>. This order will be saved to your account.</p>`);
   } else {
-    email.closest('.field')?.insertAdjacentHTML('beforebegin', '<p class="notice ac-at-checkout">Have an account? <a href="/account.html" data-open="account">Sign in</a> to save this order to your orders. Or continue as a guest.</p>');
+    email.closest('.field')?.insertAdjacentHTML('beforebegin', '<p class="notice ac-at-checkout">Have an account? <a href="/account" data-open="account">Sign in</a> to save this order to your orders. Or continue as a guest.</p>');
     form.querySelector('.ac-at-checkout [data-open=account]')?.addEventListener('click', (e) => { e.preventDefault(); document.querySelector('.header-right [data-open=account]')?.click(); });
   }
 });
