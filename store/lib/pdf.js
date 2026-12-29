@@ -128,7 +128,7 @@ export async function orderPdf(order) {
     doc.font('Helvetica-Bold').fontSize(11.5).fillColor(C.ink).text(`${c.firstName} ${c.lastName}`.trim(), M, y + 16, { width: 260 });
     doc.font('Helvetica').fontSize(9).fillColor(C.text).text([
       c.address,
-      [c.city, c.district].filter(Boolean).join(', ') + (c.postalCode ? ' ' + c.postalCode : ''),
+      [c.city, c.district && c.district.toLowerCase() !== String(c.city || '').toLowerCase() ? c.district : ''].filter(Boolean).join(', '),
       c.phone, c.email,
     ].filter(Boolean).join('\n'), M, doc.y + 4, { width: 260, lineGap: 3 });
     y = Math.max(doc.y, 146 + facts.length * 17) + 26;
