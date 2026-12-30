@@ -9,6 +9,7 @@ import { listProducts, getProductById, publicProduct, productFabrics, productCol
 import { getOrder, hydrate, invoiceFor, notifyOwner, ORDER_STATUSES, FULFILMENT_STATUSES } from '../lib/orders.js';
 import { customerMails, cleanCustomerMails, renderCustomerMail, sendCustomerMail, DEFAULT_CUSTOMER_MAILS, PLACEHOLDERS as MAIL_PLACEHOLDERS, CUSTOMER_MAIL_KINDS } from '../lib/customer-mail.js';
 import { orderAlertTo } from '../lib/order-mail.js';
+import { orderReport } from '../lib/order-report.js';
 import { mailReady, sendMail } from '../lib/mail.js';
 import { saveProductImage, saveBannerImage, saveMenuImage, saveGiftImage, saveFabricImage, deleteImageFiles } from '../lib/images.js';
 import { MAX_PACK_ITEMS, packItems, adminPack, getPackById, GIFT_PAGE_DEFAULT, GIFT_PAGE_LIMITS, giftPageText } from '../lib/giftpacks.js';
@@ -545,6 +546,23 @@ router.get('/orders/:no', (req, res) => {
   const { access_token, ...o } = orderOr404(req.params.no);
   o.events = db.prepare('SELECT provider, verified, payload, created_at FROM payment_events WHERE order_no = ? ORDER BY id').all(o.order_no);
   res.json(o);
+});
+
+// Excel report of the orders in a day / month / year / all time (customer details inside: admin only, never cached).
+router.get('/orders-report.xlsx', (req, res) => {
+  const { file, filename } = orderReport(String(req.query.period || ''), String(req.query.value || ''));
+  res.set({
+    'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'Content-Disposition': `attachment; filename="${filename}"`,
+    'Cache-Control': 'no-store',
+  }).send(file);
+});
+// The years that have orders, for the report picker.
+router.get('/orders-report/years', (req, res) => {
+  const r = db.prepare(`SELECT MIN(created_at) a, MAX(created_at) z FROM orders WHERE status != 'pending_payment'`).get();
+  const now = new Date(Date.now() + 330 * 60000).getUTCFullYear();
+  const first = r.a ? Math.min(now, Number(r.a.slice(0, 4))) : now;
+  res.json({ years: Array.from({ length: now - first + 1 }, (_, i) => now - i) });
 });
 
 // Courier names used before, for the suggestions list on the order page.

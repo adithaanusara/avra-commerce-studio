@@ -242,6 +242,7 @@ async function orders(page = 1) {
   const status = qs.get('status') || '', q = qs.get('q') || '';
   const r = await api(`/orders?status=${encodeURIComponent(status)}&q=${encodeURIComponent(q)}&page=${page}`);
   view.innerHTML = `<div class="head"><h1>Orders</h1></div>
+    ${reportCard()}
     <form class="tools" id="order-filter">
       <select name="status"><option value="">All placed orders</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === status ? 'selected' : ''}>${v}</option>`).join('')}<option value="all" ${status === 'all' ? 'selected' : ''}>Everything incl. unpaid</option></select>
       <input name="q" placeholder="Order no, name, phone…" value="${esc(q)}">
@@ -250,9 +251,55 @@ async function orders(page = 1) {
     ${orderTable(r.orders)}
     <div class="pager">${r.total} orders · page ${r.page}/${r.pages} ${r.page > 1 ? '<button class="btn small outline" id="prev">Prev</button>' : ''}${r.page < r.pages ? '<button class="btn small outline" id="next">Next</button>' : ''}</div>`;
   wireOrderRows();
+  wireReport();
   $('#order-filter').addEventListener('submit', (e) => { e.preventDefault(); const f = e.target; location.hash = `#/orders?status=${encodeURIComponent(f.status.value)}&q=${encodeURIComponent(f.q.value)}`; });
   $('#prev')?.addEventListener('click', () => orders(page - 1));
   $('#next')?.addEventListener('click', () => orders(page + 1));
+}
+
+/* Excel report: every order of a day, month, year or all time, with a summary sheet. */
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const slToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
+function reportCard() {
+  const [y, m] = slToday().split('-');
+  return `<form class="card report-card" id="report-form">
+    <div class="report-head"><h2>Excel report</h2><p class="hint">Sheets: Summary, Orders, Items, Products. It has customer names, phones and addresses: keep the file private.</p></div>
+    <div class="report-row">
+      <label>Report<select name="period"><option value="day">Daily</option><option value="month" selected>Monthly</option><option value="year">Yearly</option><option value="all">All time</option></select></label>
+      <label data-for="day" hidden>Day<input type="date" name="day" value="${slToday()}" max="${slToday()}"></label>
+      <label data-for="month">Month<select name="month">${MONTH_NAMES.map((n, i) => `<option value="${String(i + 1).padStart(2, '0')}" ${i + 1 === +m ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label data-for="month year">Year<select name="year"><option value="${y}">${y}</option></select></label>
+      <button class="btn" id="report-go">Download Excel</button>
+    </div>
+    <p class="err" id="report-error" hidden role="alert"></p>
+  </form>`;
+}
+function wireReport() {
+  const f = $('#report-form');
+  if (!f) return;
+  api('/orders-report/years').then(({ years }) => {
+    const cur = f.year.value;
+    f.year.innerHTML = years.map((yr) => `<option value="${yr}" ${String(yr) === cur ? 'selected' : ''}>${yr}</option>`).join('');
+  }).catch(() => {});
+  const show = () => $$('[data-for]', f).forEach((l) => { l.hidden = !l.dataset.for.split(' ').includes(f.period.value); });
+  f.period.addEventListener('change', show); show();
+  f.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const err = $('#report-error'), btn = $('#report-go'), p = f.period.value;
+    const value = p === 'day' ? f.day.value : p === 'month' ? `${f.year.value}-${f.month.value}` : p === 'year' ? f.year.value : 'all';
+    err.hidden = true; btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      const r = await fetch(`/api/admin/orders-report.xlsx?period=${encodeURIComponent(p)}&value=${encodeURIComponent(value)}`, { credentials: 'same-origin' });
+      if (r.status === 401) { showLogin(); return; }
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `Error ${r.status}`);
+      const name = (r.headers.get('content-disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'tuutoo-orders.xlsx';
+      const url = URL.createObjectURL(await r.blob());
+      const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      toast('Excel report downloaded.');
+    } catch (e2) { err.textContent = e2.message; err.hidden = false; }
+    finally { btn.disabled = false; btn.textContent = 'Download Excel'; }
+  });
 }
 
 /* Order progress: one clear next step at a time, and a courier form that shows the customer's email before it goes. */

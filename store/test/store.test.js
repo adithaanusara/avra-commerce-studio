@@ -924,3 +924,24 @@ test('admin forgot password: one-time, expiring link that unlocks and signs out'
   db.prepare('UPDATE admin_resets SET expires_at = ? WHERE admin_id = ?').run(Date.now() - 1, id);
   assert.equal((await req('/api/admin/reset', { method: 'POST', json: { token: old, password: 'brand-new-pass-999' } })).status, 400, 'expired link refused');
 });
+
+test('orders Excel report: admin only, valid xlsx, bad period rejected', async () => {
+  assert.equal((await req('/api/admin/orders-report.xlsx?period=all')).status, 401);
+  const { login } = await import('../lib/auth.js');
+  const { token } = login('owner', 'correct-horse-42-battery');
+  const cookie = `tt_admin=${token}`;
+  for (const [p, v] of [['all', 'all'], ['year', '2026'], ['month', '2026-12'], ['day', '2026-12-30']]) {
+    const r = await req(`/api/admin/orders-report.xlsx?period=${p}&value=${v}`, { headers: { cookie } });
+    assert.equal(r.status, 200, p);
+    assert.match(r.headers.get('content-type'), /spreadsheetml/);
+    assert.match(r.headers.get('content-disposition'), /attachment; filename="tuutoo-orders-[\w-]+\.xlsx"/);
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    const buf = Buffer.from(await r.arrayBuffer());
+    assert.equal(buf.subarray(0, 2).toString(), 'PK');
+  }
+  for (const q of ['period=day&value=2026-02-30', 'period=month&value=2026-13', 'period=year&value=abc', 'period=week&value=1']) {
+    assert.equal((await req(`/api/admin/orders-report.xlsx?${q}`, { headers: { cookie } })).status, 400, q);
+  }
+  const yrs = await (await req('/api/admin/orders-report/years', { headers: { cookie } })).json();
+  assert.ok(Array.isArray(yrs.years) && yrs.years.length >= 1);
+});

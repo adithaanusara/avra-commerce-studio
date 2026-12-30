@@ -507,3 +507,10 @@ details.more[open] summary { margin-bottom: 8px; }
 .mp-head { padding: 8px 12px; background: #f1f0ec; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 .mail-preview pre { margin: 0; padding: 12px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; font-family: inherit; max-height: 320px; overflow: auto; }
 @media (max-width: 600px) { .next-card .stages li { font-size: 11px; padding: 8px 2px; } .next-say { font-size: 15px; } }
+
+/* Orders: Excel report */
+.report-card { display: grid; gap: 12px; }
+.report-head h2 { margin: 0 0 2px; font-size: 16px; }
+.report-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.report-row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.report-row select, .report-row input { min-width: 150px; }
