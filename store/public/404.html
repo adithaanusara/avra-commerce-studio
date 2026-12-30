@@ -11,13 +11,107 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=23e40cfa">
+<link rel="stylesheet" href="/css/store.css?v=d0af4f80">
 <meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Arvo:wght@700&display=swap">
 </head>
 <body>
 <div id="site-header"></div>
 <main id="main">
-<div class="wrap"><div class="status-card"><h1>Page not found</h1><p>The page you’re looking for has moved or doesn’t exist.</p><a class="btn" href="/shop">Continue shopping</a></div></div>
+<section class="page_404" aria-labelledby="nf-title">
+  <h1 class="nf-code" id="nf-title"><span class="sr-only">Error </span>404</h1>
+  <div class="nf-stage" aria-hidden="true">
+    <svg viewBox="0 0 640 300" focusable="false">
+      <!-- ground -->
+      <path class="nf-ground" d="M24 262 H616"/>
+      <!-- stacked stones (left) -->
+      <g class="nf-rock">
+        <path d="M96 262 V222 C96 194 160 194 160 222 V262 Z"/>
+        <rect x="76" y="172" width="108" height="32" rx="16"/>
+        <rect x="100" y="152" width="48" height="16" rx="8"/>
+        <ellipse cx="124" cy="128" rx="16" ry="21"/>
+      </g>
+      <!-- tall rock (right) -->
+      <path class="nf-rock" d="M468 262 V150 C468 82 562 82 562 150 V262 Z"/>
+      <!-- bushes and pebbles -->
+      <g class="nf-bush">
+        <path d="M54 262 C50 238 74 228 86 240 C92 226 116 232 112 252 C120 252 122 262 118 262 Z"/>
+        <path d="M184 262 C182 248 198 242 206 250 C212 242 228 248 226 262 Z"/>
+        <path d="M440 262 C436 244 454 236 462 246 C468 234 488 240 486 262 Z"/>
+        <path d="M584 262 C582 248 596 242 604 250 C610 246 622 252 618 262 Z"/>
+      </g>
+      <g class="nf-pebble"><ellipse cx="44" cy="260" rx="10" ry="6"/><ellipse cx="576" cy="260" rx="9" ry="5"/><ellipse cx="458" cy="260" rx="7" ry="4"/></g>
+
+      <!-- electric glow (zap) -->
+      <path class="nf-glow" d="M320 52 L338 98 L384 70 L366 116 L416 116 L376 146 L420 176 L370 178 L392 226 L346 200 L320 246 L294 200 L248 226 L270 178 L220 176 L264 146 L224 116 L274 116 L256 70 L302 98 Z"/>
+
+      <!-- the caveman -->
+      <g class="nf-man">
+        <!-- legs -->
+        <g class="nf-skin">
+          <rect x="304" y="228" width="11" height="32" rx="5"/>
+          <rect x="325" y="228" width="11" height="32" rx="5"/>
+          <ellipse cx="307" cy="261" rx="10" ry="4"/>
+          <ellipse cx="333" cy="261" rx="10" ry="4"/>
+        </g>
+        <!-- spotted tunic -->
+        <path class="nf-tunic" d="M298 168 C310 162 332 162 344 168 L352 236 C334 242 306 242 288 236 Z"/>
+        <g class="nf-spot">
+          <circle cx="306" cy="186" r="4"/><circle cx="326" cy="180" r="3"/><circle cx="338" cy="198" r="4.5"/>
+          <circle cx="314" cy="206" r="3.5"/><circle cx="300" cy="224" r="4"/><circle cx="330" cy="222" r="3"/><circle cx="342" cy="228" r="2.5"/>
+        </g>
+        <!-- arms holding the cable -->
+        <g class="nf-arm">
+          <path class="nf-arm-l" d="M300 176 C286 190 284 204 296 212"/>
+          <path class="nf-arm-r" d="M342 176 C356 190 358 204 346 212"/>
+        </g>
+        <!-- head (chews) -->
+        <g class="nf-head">
+          <circle class="nf-skin" cx="320" cy="128" r="25"/>
+          <circle class="nf-cheek" cx="297" cy="134" r="6"/>
+          <circle class="nf-cheek" cx="343" cy="134" r="6"/>
+          <path class="nf-hair" d="M294 128 C288 96 352 92 346 128 C340 112 328 108 320 116 C312 108 300 112 294 128 Z"/>
+          <path class="nf-hair nf-hair-zap" d="M294 120 L282 96 L302 106 L304 80 L318 102 L330 78 L334 104 L354 92 L346 120 C336 110 304 110 294 120 Z"/>
+          <path class="nf-beard" d="M297 132 C294 162 306 180 320 180 C334 180 346 162 343 132 C334 146 306 146 297 132 Z"/>
+          <ellipse class="nf-nose" cx="320" cy="137" rx="5.5" ry="4.5"/>
+          <g class="nf-eyes">
+            <circle cx="311" cy="126" r="2.6"/><circle cx="329" cy="126" r="2.6"/>
+            <path class="nf-brow" d="M305 118 L315 121 M335 118 L325 121"/>
+          </g>
+          <g class="nf-eyes-dizzy">
+            <path d="M307 122 l8 8 m0 -8 l-8 8 M325 122 l8 8 m0 -8 l-8 8"/>
+          </g>
+          <ellipse class="nf-mouth" cx="320" cy="153" rx="6" ry="4"/>
+        </g>
+      </g>
+
+      <!-- the cable: from behind the stones, bitten in the middle, into the rock -->
+      <path class="nf-cable" d="M150 261 H276 C298 261 300 214 314 156"/>
+      <path class="nf-cable" d="M326 156 C340 214 342 261 364 261 H470"/>
+      <circle class="nf-plug" cx="320" cy="154" r="3.2"/>
+
+      <!-- sparks at the bite -->
+      <g class="nf-spark">
+        <path d="M292 140 L282 132 L290 130 L280 120"/>
+        <path d="M348 140 L358 132 L350 130 L360 120"/>
+        <path d="M320 166 L314 176 L322 176 L316 188"/>
+      </g>
+
+      <!-- dizzy stars -->
+      <g class="nf-stars">
+        <path d="M0 -7 L2 -2 L7 -2 L3 1 L5 6 L0 3 L-5 6 L-3 1 L-7 -2 L-2 -2 Z" transform="translate(296 92)"/>
+        <path d="M0 -7 L2 -2 L7 -2 L3 1 L5 6 L0 3 L-5 6 L-3 1 L-7 -2 L-2 -2 Z" transform="translate(344 92)"/>
+        <path d="M0 -7 L2 -2 L7 -2 L3 1 L5 6 L0 3 L-5 6 L-3 1 L-7 -2 L-2 -2 Z" transform="translate(320 80)"/>
+      </g>
+    </svg>
+  </div>
+  <h2 class="nf-lost">Looks like you’re lost</h2>
+  <p class="nf-sub">The page you’re looking for has moved or doesn’t exist.</p>
+  <div class="nf-actions">
+    <a class="btn" href="/">Back to home</a>
+    <a class="btn outline" href="/shop">Continue shopping</a>
+  </div>
+</section>
 </main>
 <div id="site-footer"></div>
 <script type="module" src="/js/page.js?v=9cc69ea2"></script>
