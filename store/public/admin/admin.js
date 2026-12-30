@@ -29,7 +29,55 @@ async function api(path, { method = 'GET', body, form } = {}) {
 }
 
 /* ---------------- Auth ---------------- */
-function showLogin() { $('#app').hidden = true; $('#login-view').hidden = false; $('[name=username]').focus(); }
+function showLogin(msg) {
+  $('#app').hidden = true; $('#login-view').hidden = false;
+  showCard('#login-form');
+  $('#login-ok')?.remove();
+  if (typeof msg === 'string' && msg) {
+    const p = document.createElement('p'); p.id = 'login-ok'; p.className = 'login-ok'; p.setAttribute('role', 'status'); p.textContent = msg;
+    $('#login-error').before(p);
+  }
+  $('#login-form [name=username]').focus();
+}
+function showCard(id) { for (const f of ['#login-form', '#forgot-form', '#reset-form']) $(f).hidden = f !== id; }
+
+/* Forgot password: the server emails a one-time link (with the username) to the shop's admin email. */
+$('#forgot-open').addEventListener('click', () => { $('#forgot-error').hidden = true; $('#forgot-send').disabled = false; showCard('#forgot-form'); $('#forgot-send').focus(); });
+$$('[data-back-login]').forEach((b) => b.addEventListener('click', () => showLogin()));
+$('#forgot-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#forgot-error'), btn = $('#forgot-send');
+  err.hidden = true; btn.disabled = true;
+  try {
+    const r = await fetch('/api/admin/forgot', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    if (!d.sentTo) throw new Error('Email is not set up on the server, so a reset link cannot be sent.');
+    $('#forgot-msg').textContent = `A reset link is on its way to ${d.sentTo}. It works once, for 30 minutes. Check spam too.`;
+  } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; }
+});
+
+/* Reset link: /admin/#reset=TOKEN (after "#", so the token never reaches server logs). */
+const resetToken = (() => {
+  const m = location.hash.match(/^#reset=([A-Za-z0-9_-]{20,100})$/);
+  if (m) history.replaceState(null, '', location.pathname); // hide it from the address bar and history
+  return m ? m[1] : '';
+})();
+$('#reset-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, err = $('#reset-error');
+  err.hidden = true;
+  try {
+    if (f.password.value !== f.confirm.value) throw new Error('The two passwords are not the same.');
+    const r = await fetch('/api/admin/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: resetToken, password: f.password.value }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    f.reset();
+    showLogin('Password changed. Sign in with your new password.');
+    $('#login-form [name=username]').value = d.username || '';
+    $('#login-form [name=password]').focus();
+  } catch (e2) { err.textContent = e2.message; err.hidden = false; }
+});
 $('#login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.target, err = $('#login-error');
@@ -53,7 +101,7 @@ function start(username) {
 
 /* ---------------- Router ---------------- */
 const view = $('#view');
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => (/^#reset=/.test(location.hash) ? location.reload() : route()));
 async function route() {
   const [, page = 'dashboard', arg] = location.hash.split('?')[0].split('/');
   $$('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === page));
@@ -1771,7 +1819,9 @@ async function policiesView(arg) {
 }
 
 /* ---------------- Boot ---------------- */
-fetch('/api/admin/me', { credentials: 'same-origin' }).then(async (r) => {
+if (resetToken) {
+  $('#app').hidden = true; $('#login-view').hidden = false; showCard('#reset-form'); $('#reset-form [name=password]').focus();
+} else fetch('/api/admin/me', { credentials: 'same-origin' }).then(async (r) => {
   if (!r.ok) return showLogin();
   const d = await r.json(); csrf = d.csrf; start(d.username);
 }).catch(showLogin);

@@ -4,6 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { db, getSettings, saveSettings, tx } from '../lib/db.js';
 import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth.js';
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
+import { requestReset, resetWithToken } from '../lib/admin-reset.js';
 import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
 import { getOrder, hydrate, invoiceFor, notifyOwner, ORDER_STATUSES, FULFILMENT_STATUSES } from '../lib/orders.js';
 import { customerMails, cleanCustomerMails, renderCustomerMail, sendCustomerMail, DEFAULT_CUSTOMER_MAILS, PLACEHOLDERS as MAIL_PLACEHOLDERS, CUSTOMER_MAIL_KINDS } from '../lib/customer-mail.js';
@@ -39,6 +40,12 @@ router.post('/login', loginLimiter, (req, res) => {
   setSessionCookie(res, token);
   res.json({ username, csrf });
 });
+
+// Forgot password: the link goes only to the server-set recovery email (see lib/admin-reset.js).
+const forgotLimiter = rateLimit({ windowMs: 60 * 60 * 1000, limit: 5, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many requests. Try again in an hour.' } });
+const resetLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false, message: { error: 'Too many tries. Try again later.' } });
+router.post('/forgot', forgotLimiter, async (req, res) => { res.set('Cache-Control', 'no-store'); res.json(await requestReset()); });
+router.post('/reset', resetLimiter, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(resetWithToken(req.body?.token, req.body?.password)); });
 
 router.use(requireAdmin);
 router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });

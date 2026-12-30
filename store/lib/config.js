@@ -40,6 +40,8 @@ export const config = {
     user: env.SMTP_USER || '', pass: env.SMTP_PASS || '',
     // Admin OTPs for sign-in changes go here (the shop owner's email).
     adminEmail: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
+    // "Forgot password" links go here (ADMIN_EMAIL when not set).
+    resetEmail: (env.ADMIN_RESET_EMAIL || env.ADMIN_EMAIL || '').trim().toLowerCase(),
     from: env.MAIL_FROM || (env.SMTP_USER ? `TUUTOO Clothing <${env.SMTP_USER}>` : ''),
     // Local testing only: print emails to the server log instead of sending them.
     devLog: !production && env.MAIL_DEV_LOG === '1',

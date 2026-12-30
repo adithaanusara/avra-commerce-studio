@@ -18,6 +18,25 @@
     <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="200"></label>
     <p class="err" id="login-error" hidden role="alert"></p>
     <button class="btn" type="submit">Sign in</button>
+    <button class="link-btn" type="button" id="forgot-open">Forgot password?</button>
+  </form>
+  <form id="forgot-form" class="login-card" hidden>
+    <div class="brand"><img src="/img/logo.webp" alt="" width="56" height="56"><span class="brand-text">TUUTOO<small>Clothing · Admin</small></span></div>
+    <p class="login-sub">Forgot your password?</p>
+    <p class="login-note" id="forgot-msg">We'll email a reset link and your username to the shop's admin email.</p>
+    <p class="err" id="forgot-error" hidden role="alert"></p>
+    <button class="btn" type="submit" id="forgot-send">Email me a reset link</button>
+    <button class="link-btn" type="button" data-back-login>Back to sign in</button>
+  </form>
+  <form id="reset-form" class="login-card" hidden autocomplete="off">
+    <div class="brand"><img src="/img/logo.webp" alt="" width="56" height="56"><span class="brand-text">TUUTOO<small>Clothing · Admin</small></span></div>
+    <p class="login-sub">Choose a new password</p>
+    <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label>
+    <label>Type it again<input name="confirm" type="password" autocomplete="new-password" required minlength="12" maxlength="200"></label>
+    <p class="login-note">At least 12 characters, with letters and numbers.</p>
+    <p class="err" id="reset-error" hidden role="alert"></p>
+    <button class="btn" type="submit">Save new password</button>
+    <button class="link-btn" type="button" data-back-login>Back to sign in</button>
   </form>
 </div>
 

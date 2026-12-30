@@ -891,3 +891,36 @@ test('clean addresses: pages work without .html and old links redirect, keeping 
   assert.equal((await req('/shop.html')).headers.get('location'), '/shop');
   assert.equal((await req('/index.html')).status, 200);
 });
+
+test('admin forgot password: one-time, expiring link that unlocks and signs out', async () => {
+  const { createResetToken } = await import('../lib/admin-reset.js');
+  // Mail is off in tests: the endpoint answers without sending and without leaking anything.
+  let r = await req('/api/admin/forgot', { method: 'POST', json: { email: 'attacker@example.com' } });
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { sentTo: '' });
+
+  db.prepare('INSERT INTO admins (username, password_hash) VALUES (?, ?)').run('resetme', hashPassword('old-password-123456'));
+  const id = db.prepare("SELECT id FROM admins WHERE username = 'resetme'").get().id;
+  const { sha256 } = await import('../lib/util.js');
+  db.prepare('INSERT INTO sessions (token_hash, admin_id, csrf, expires_at) VALUES (?, ?, ?, ?)').run(sha256('sess-resetme'), id, 'c', Date.now() + 60_000);
+  const cookie = 'tt_admin=sess-resetme';
+  assert.equal((await req('/api/admin/stats', { headers: { cookie } })).status, 200);
+  db.prepare('UPDATE admins SET locked_until = ? WHERE id = ?').run(Date.now() + 60_000, id);
+
+  assert.equal((await req('/api/admin/reset', { method: 'POST', json: { token: 'nope', password: 'brand-new-pass-777' } })).status, 400);
+  const token = createResetToken(id);
+  assert.equal((await req('/api/admin/reset', { method: 'POST', json: { token, password: 'short1' } })).status, 400, 'weak password refused');
+  r = await req('/api/admin/reset', { method: 'POST', json: { token, password: 'brand-new-pass-777' } });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).username, 'resetme');
+  assert.equal((await req('/api/admin/reset', { method: 'POST', json: { token, password: 'another-new-pass-888' } })).status, 400, 'link works once');
+  assert.equal((await req('/api/admin/stats', { headers: { cookie } })).status, 401, 'old sessions signed out');
+  const { verifyPassword } = await import('../lib/auth.js');
+  const row = db.prepare('SELECT * FROM admins WHERE id = ?').get(id);
+  assert.ok(verifyPassword('brand-new-pass-777', row.password_hash), 'new password saved');
+  assert.equal(row.locked_until, 0, 'lock cleared');
+
+  const old = createResetToken(id);
+  db.prepare('UPDATE admin_resets SET expires_at = ? WHERE admin_id = ?').run(Date.now() - 1, id);
+  assert.equal((await req('/api/admin/reset', { method: 'POST', json: { token: old, password: 'brand-new-pass-999' } })).status, 400, 'expired link refused');
+});
