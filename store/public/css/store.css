@@ -1650,3 +1650,6 @@ a.ct-item:hover strong { text-decoration: underline; text-underline-offset: 4px;
   62% { opacity: 1; transform: none; }
 }
 @keyframes nf-dizzy { 0%, 62%, 100% { opacity: 0; } 62.1%, 94% { opacity: 1; } 98% { opacity: 0; } }
+.nf-arc polyline { fill: none; stroke: #ffd84a; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.nf-burst circle { fill: #fff3a6; opacity: .8; }
+.nf-burst path { fill: #ffc400; }
