@@ -57,10 +57,10 @@ $('#forgot-form').addEventListener('submit', async (e) => {
   } catch (e2) { err.textContent = e2.message; err.hidden = false; btn.disabled = false; }
 });
 
-/* Reset link: /admin/#reset=TOKEN (after "#", so the token never reaches server logs). */
+/* Reset link: <admin page>/#reset=TOKEN (after "#", so the token never reaches server logs). */
 const resetToken = (() => {
   const m = location.hash.match(/^#reset=([A-Za-z0-9_-]{20,100})$/);
-  if (m) history.replaceState(null, '', location.pathname); // hide it from the address bar and history
+  if (m) history.replaceState(null, '', location.pathname + location.search); // hide it from the address bar and history
   return m ? m[1] : '';
 })();
 $('#reset-form').addEventListener('submit', async (e) => {
@@ -453,7 +453,7 @@ async function makeTryOnCuts(prod, say, force = false) {
   if (!prod || prod.garmentType === 'other') return prod;
   const jobs = [['front', prod.tryOnImage, prod.tryOnCut], ['back', prod.tryOnBack, prod.tryOnBackCut]].filter(([, src, cut]) => src && (force || !cut));
   if (!jobs.length) return prod;
-  const { autoCutout } = await import('/admin/cutout.js');
+  const { autoCutout } = await import('./cutout.js');
   for (const [side, src] of jobs) {
     try {
       const blob = await autoCutout(src, ({ stage, pct }) => say(`3D ${side}: ${stage} · ${Math.round(pct * 100)}%`), prod.garmentType === 'shirt' ? 'upper' : 'all');
@@ -472,7 +472,7 @@ async function ensureRailCut(prod, say) {
   if (!prod?.comparePrice || prod.railCut || prod.tryOnCut || !prod.images?.[0]?.src || cutting.has(prod.id)) return prod;
   cutting.add(prod.id);
   try {
-    const { autoCutout } = await import('/admin/cutout.js');
+    const { autoCutout } = await import('./cutout.js');
     const blob = await autoCutout(prod.images[0].src, ({ stage, pct }) => say(`Sale rail cut-out: ${stage} · ${Math.round(pct * 100)}%`));
     const fd = new FormData(); fd.append('image', blob, 'cutout.webp');
     await api(`/settings/cutouts/${prod.id}`, { method: 'POST', form: fd });
@@ -492,7 +492,7 @@ async function ensureColorCuts(prod, say) {
   if (!need.length || colorCutting.has(prod.id)) return prod;
   colorCutting.add(prod.id);
   try {
-    const { autoCutout } = await import('/admin/cutout.js');
+    const { autoCutout } = await import('./cutout.js');
     for (const name of need) {
       const src = raw.find((im) => im.color === name).src;
       try {
@@ -1041,7 +1041,7 @@ async function wireLooks(s) {
         const status = $('.cut-status', tile);
         tile.classList.add('busy');
         try {
-          const { autoCutout, hasTransparency } = await import('/admin/cutout.js');
+          const { autoCutout, hasTransparency } = await import('./cutout.js');
           let file = source;
           if (typeof source === 'string' || !(await hasTransparency(source))) {
             status.textContent = 'Starting…';
@@ -1090,7 +1090,7 @@ async function wireLooks(s) {
         .filter((id) => !cuts[id] && !itemById.get(id)?.tryOnCut && itemById.get(id)?.images?.[0]?.src);
       if (missing.length) {
         const sb = e.currentTarget; sb.disabled = true;
-        const { autoCutout } = await import('/admin/cutout.js');
+        const { autoCutout } = await import('./cutout.js');
         for (const [k, id] of missing.entries()) {
           try {
             const blob = await autoCutout(itemById.get(id).images[0].src, ({ stage, pct }) => { sb.textContent = `Cut-out ${k + 1}/${missing.length}: ${stage} · ${Math.round(pct * 100)}%`; });

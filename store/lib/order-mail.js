@@ -24,7 +24,7 @@ export function orderAlertMail(order) {
   const c = order.customer || {};
   const name = oneLine(`${c.firstName || ''} ${c.lastName || ''}`);
   const address = [c.address, c.city, c.district, c.postalCode].filter(Boolean).join(', ');
-  const link = `${config.baseUrl.replace(/\/$/, '')}/admin/#/orders/${encodeURIComponent(order.order_no)}`;
+  const link = `${config.baseUrl.replace(/\/$/, '')}${config.adminPath}/#/orders/${encodeURIComponent(order.order_no)}`;
   const items = order.items.map(itemLine);
   const totals = [
     `Subtotal: ${formatLKR(order.subtotal)}`,

@@ -4,7 +4,7 @@ const jobs = new Map();
 
 function getWorker() {
   if (!worker) {
-    worker = new Worker('/admin/cutout-worker.js', { type: 'module' });
+    worker = new Worker(new URL('./cutout-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       const job = jobs.get(data.id);
       if (!job) return;

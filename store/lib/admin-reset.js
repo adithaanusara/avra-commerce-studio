@@ -39,7 +39,7 @@ export async function requestReset() {
   if (Date.now() - last < COOLDOWN) return answer;
   const admins = db.prepare('SELECT id, username FROM admins ORDER BY id').all();
   for (const a of admins) {
-    const link = `${config.baseUrl}/admin/#reset=${createResetToken(a.id)}`;
+    const link = `${config.baseUrl}${config.adminPath}/#reset=${createResetToken(a.id)}`;
     const { text, html } = brandedMail({
       title: 'Reset your admin password',
       lines: [

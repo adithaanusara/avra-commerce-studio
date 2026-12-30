@@ -74,11 +74,12 @@ const adminHelmet = helmet({
   strictTransportSecurity: config.production ? { maxAge: 31536000, includeSubDomains: true } : false,
   referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
 });
+const isAdminPage = (p) => p === config.adminPath || p.startsWith(`${config.adminPath}/`);
 app.use((req, res, next) => {
   res.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=()');
   // Preview/demo deploys (NOINDEX=1) stay out of Google until the real launch.
   if (process.env.NOINDEX === '1') res.set('X-Robots-Tag', 'noindex, nofollow');
-  (req.path.startsWith('/studio') ? studioHelmet : req.path.startsWith('/admin') ? adminHelmet : storeHelmet)(req, res, next);
+  (req.path.startsWith('/studio') ? studioHelmet : isAdminPage(req.path) ? adminHelmet : storeHelmet)(req, res, next);
 });
 
 /* ---------- Body parsing ---------- */
@@ -253,6 +254,20 @@ app.get(['/', '/index', '/index.html'], (req, res, next) => {
     .replace('</head>', () => `${preloads}</head>`);
   res.set('Cache-Control', 'no-cache').type('html').send(html);
 });
+
+/* ---------- Admin panel (at ADMIN_PATH; /admin itself is "not found" when it is moved) ---------- */
+const ADMIN_DIR = path.join(PUBLIC, 'admin');
+app.use((req, res, next) => {
+  let p = req.path;
+  try { p = decodeURIComponent(p); } catch { /* bad escapes: express.static refuses them too */ }
+  p = p.toLowerCase().replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+  if (p === '/admin' || p.startsWith('/admin/') || p.startsWith('/admin.')) {
+    if (config.adminPath !== '/admin') return res.status(404).sendFile(path.join(PUBLIC, '404.html'));
+  }
+  next();
+});
+app.use(config.adminPath, (req, res, next) => { res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-cache' }); next(); },
+  express.static(ADMIN_DIR, { index: 'index.html', dotfiles: 'deny' }));
 
 /* ---------- Static storefront ---------- */
 app.use(express.static(PUBLIC, {

@@ -25,6 +25,16 @@ export const config = {
   port: Number(env.PORT || 3000),
   // Public base URL, used for payment return/notify URLs. Must be https in production.
   baseUrl: (env.BASE_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:3000').replace(/\/$/, ''),
+  // Where the admin panel lives, e.g. ADMIN_PATH=/my-secret-word. Set on the server only (not in git).
+  // When it is not /admin, /admin shows "Page not found".
+  adminPath: (() => {
+    const v = String(env.ADMIN_PATH || '/admin').trim().toLowerCase().replace(/\/+$/, '');
+    const p = v.startsWith('/') ? v : `/${v}`;
+    if (!/^\/[a-z0-9][a-z0-9-]{2,59}$/.test(p) || /^\/(api|uploads|studio|vendor|media|img|css|js|shop|product|account|cart|checkout)$/.test(p)) {
+      throw new Error('ADMIN_PATH must look like /my-secret-word (3-60 letters, numbers or dashes) and not clash with a shop page.');
+    }
+    return p;
+  })(),
   dataDir: path.resolve(ROOT, env.DATA_DIR || 'data'),
   get dbPath() { return path.join(this.dataDir, 'store.db'); },
   get uploadDir() { return path.join(this.dataDir, 'uploads'); },

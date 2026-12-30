@@ -2,6 +2,7 @@
 // Prompts for the password (not echoed). Re-running for an existing user resets its password.
 import readline from 'node:readline';
 import { db } from '../lib/db.js';
+import { config } from '../lib/config.js';
 import { hashPassword, validatePasswordStrength } from '../lib/auth.js';
 
 const username = String(process.argv[2] || '').trim().toLowerCase();
@@ -30,5 +31,5 @@ if (existing) {
   console.log(`Password reset for "${username}".`);
 } else {
   db.prepare('INSERT INTO admins (username, password_hash) VALUES (?, ?)').run(username, hash);
-  console.log(`Admin "${username}" created. Sign in at /admin/`);
+  console.log(`Admin "${username}" created. Sign in at ${config.adminPath}/ (ADMIN_PATH)`);
 }
