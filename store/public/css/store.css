@@ -1606,93 +1606,97 @@ a.ct-item:hover strong { text-decoration: underline; text-underline-offset: 4px;
 .ct-socials a:hover svg { fill: #fff; }
 @media (max-width: 860px) { .contact-page { grid-template-columns: 1fr; gap: 44px; } }
 
-/* ---------- 404 page: caveman bites the cable (inline SVG + CSS, loops every 6s) ---------- */
+/* ---------- 404 page: caveman bites the cable (original inline SVG + CSS, loops every 8s) ---------- */
 .page_404 { min-height: calc(100vh - 220px); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: clamp(28px, 6vw, 64px) var(--gutter); background: #fff; }
-.nf-code { font-family: 'Arvo', Georgia, serif; font-weight: 700; font-size: clamp(64px, 13vw, 112px); line-height: 1; letter-spacing: 0; color: var(--ink); margin: 0; }
-.nf-stage { width: min(640px, 100%); margin: clamp(-8px, -1vw, 0px) auto 6px; }
+.nf-code { font-family: 'Arvo', Georgia, serif; font-weight: 700; font-size: clamp(64px, 13vw, 112px); line-height: 1; letter-spacing: 0; color: var(--ink); margin: 0; position: relative; z-index: 1; }
+.nf-stage { width: min(680px, 100%); margin: -10px auto 6px; }
 .nf-stage svg { display: block; width: 100%; height: auto; overflow: visible; }
 .nf-lost { font-family: 'Arvo', Georgia, serif; font-weight: 700; font-size: clamp(20px, 3vw, 26px); color: var(--ink); margin: 0 0 8px; letter-spacing: 0; }
 .nf-sub { color: var(--muted); margin: 0 0 22px; font-size: 14px; }
 .nf-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .nf-actions .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .page_404 { overflow: hidden; }
+  .nf-stage { width: 150%; max-width: none; margin: -6px -25% 4px; }
+  .nf-actions .btn { min-width: 220px; }
+}
 
-.nf-ground { stroke: #e9e9e9; stroke-width: 2; fill: none; }
+/* colours */
+.nf-ground { stroke: #ebebeb; stroke-width: 2; fill: none; }
 .nf-rock { fill: #ececec; }
-.nf-bush { fill: #6cbf4b; }
-.nf-pebble { fill: #e2e2e2; }
-.nf-skin { fill: #f2c4a0; }
-.nf-cheek { fill: #f3a49b; }
-.nf-tunic { fill: #f6a531; }
-.nf-spot { fill: #e2762a; }
-.nf-arm path { fill: none; stroke: #f2c4a0; stroke-width: 10; stroke-linecap: round; }
-.nf-hair, .nf-beard { fill: #6e3f23; }
-.nf-nose { fill: #ef9486; }
-.nf-eyes { fill: #1d1d1d; }
-.nf-brow { fill: none; stroke: #4a2814; stroke-width: 3; stroke-linecap: round; }
-.nf-eyes-dizzy path { fill: none; stroke: #1d1d1d; stroke-width: 2.4; stroke-linecap: round; }
-.nf-mouth { fill: #3a1c10; }
-.nf-cable { fill: none; stroke: #161616; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
-.nf-plug { fill: #161616; }
-.nf-glow { fill: #ffe36b; }
+.nf-bush { fill: #5fbf3f; }
+.nf-pebble { fill: #e3e3e3; }
+.nf-skin { fill: #f5c6a0; }
+.nf-cheek { fill: #f59c8f; opacity: .8; }
+.nf-nose { fill: #f0897a; }
+.nf-hair, .nf-beard { fill: #6b3a1f; }
+.nf-moustache { fill: #59301a; }
+.nf-mouth { fill: #33170b; }
+.nf-tunic { fill: #f7a733; }
+.nf-spot { fill: #e66f2a; }
+.nf-arm path:not(.nf-band) { fill: none; stroke: #f5c6a0; stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.nf-band { fill: none; stroke: #3a2216; stroke-width: 2; stroke-linecap: round; }
+.nf-eyes { fill: #1b1b1b; }
+.nf-brow { fill: none; stroke: #4a2510; stroke-width: 3.4; stroke-linecap: round; }
+.nf-x, .nf-tired { fill: none; stroke: #1b1b1b; stroke-width: 2.6; stroke-linecap: round; }
+.nf-cable { fill: none; stroke: #151515; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.nf-plug { fill: #151515; stroke: #151515; stroke-width: 2; stroke-linecap: round; }
+.nf-live { stroke: #ffd23f; }
+/* shock: glowing outline + x-ray */
+.nf-glow { fill: #ffe866; }
+.nf-glow-limbs { fill: none; stroke: #ffe866; stroke-width: 40; stroke-linecap: round; }
+.nf-xray { fill: #fbe2cc; }
+.nf-xray-limbs { fill: none; stroke: #fbe2cc; stroke-width: 15; stroke-linecap: round; }
+.nf-bone { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: round; }
+.nf-joint { fill: #fff; }
+.nf-beard-zap { fill: #8a5634; }
 .nf-spark path { fill: none; stroke: #ffc400; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 .nf-stars { fill: #ffc400; }
 
-/* Calm (also the reduced-motion) state */
-.nf-glow, .nf-spark, .nf-stars, .nf-eyes-dizzy, .nf-hair-zap { opacity: 0; }
+/* calm frame (and the whole story when the visitor prefers less motion) */
+.nf-dazed, .nf-sit, .nf-zap, .nf-c-zap, .nf-c-sit, .nf-spark, .nf-stars { opacity: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .nf-man { transform-box: view-box; transform-origin: 320px 262px; animation: nf-man 6s infinite; }
-  .nf-head { transform-box: view-box; transform-origin: 320px 150px; animation: nf-chew 6s infinite; }
-  .nf-arm-l { transform-box: view-box; transform-origin: 300px 176px; animation: nf-tug-l 6s infinite; }
-  .nf-arm-r { transform-box: view-box; transform-origin: 342px 176px; animation: nf-tug-r 6s infinite; }
-  .nf-cable { animation: nf-cable 6s infinite; }
-  .nf-glow { transform-box: view-box; transform-origin: 320px 150px; animation: nf-glow 6s infinite; }
-  .nf-spark { animation: nf-spark 6s infinite; }
-  .nf-hair-zap { animation: nf-zap-on 6s infinite; }
-  .nf-hair:not(.nf-hair-zap) { animation: nf-zap-off 6s infinite; }
-  .nf-eyes { animation: nf-eyes 6s infinite; }
-  .nf-eyes-dizzy { animation: nf-dizzy 6s infinite; }
-  .nf-stars { transform-box: view-box; transform-origin: 320px 92px; animation: nf-stars 6s infinite; }
+  .nf-stage * { animation-duration: 8s; animation-iteration-count: infinite; }
+  /* who is on stage: 0-38% biting · 38-54% zapped · 54-70% dizzy · 70-92% sits down · then again */
+  .nf-calm, .nf-bite { animation-name: nf-calm; }
+  .nf-c-stand { animation-name: nf-stand; }
+  .nf-stars { animation-name: nf-dazed; }
+  .nf-zap, .nf-c-zap { animation-name: nf-zap; }
+  .nf-sit, .nf-c-sit { animation-name: nf-sit; }
+  .nf-spark { animation-name: nf-spark; }
+  /* movement */
+  .nf-chew { transform-box: fill-box; transform-origin: 50% 90%; animation-name: nf-chew; }
+  .nf-arm-l { transform-box: fill-box; transform-origin: 85% 5%; animation-name: nf-tug-l; }
+  .nf-arm-r { transform-box: fill-box; transform-origin: 15% 5%; animation-name: nf-tug-r; }
+  .nf-dazed { transform-box: fill-box; transform-origin: 50% 100%; animation-name: nf-dazed, nf-sway; }
+  .nf-shake { animation-name: nf-shake; }
+  .nf-glow { transform-box: fill-box; transform-origin: 50% 50%; animation-name: nf-glow; }
+  .nf-live { animation-name: nf-live; }
+  .nf-stars path { transform-box: fill-box; transform-origin: 50% 50%; }
+  .nf-stars { transform-box: fill-box; transform-origin: 50% 70%; animation-name: nf-dazed, nf-spin; }
+  .nf-breathe { transform-box: fill-box; transform-origin: 50% 100%; animation-name: nf-breathe; }
 }
-/* 0-42% chewing and tugging · 44-58% zapped · 58-86% dizzy · back to calm */
+@keyframes nf-calm { 0%, 37.9%, 39.5%, 40.9%, 92%, 100% { opacity: 1; } 38%, 39.4%, 41%, 91.9% { opacity: 0; } }
+@keyframes nf-stand { 0%, 37.9%, 54%, 69.9%, 92%, 100% { opacity: 1; } 38%, 53.9%, 70%, 91.9% { opacity: 0; } }
+@keyframes nf-zap { 0%, 37.9%, 39.5%, 40.9%, 54%, 100% { opacity: 0; } 38%, 39.4%, 41%, 53.9% { opacity: 1; } }
+@keyframes nf-dazed { 0%, 53.9%, 70%, 100% { opacity: 0; } 54%, 69.9% { opacity: 1; } }
+@keyframes nf-sit { 0%, 69.9%, 92%, 100% { opacity: 0; } 70%, 91.9% { opacity: 1; } }
+@keyframes nf-spark { 0%, 31%, 38%, 100% { opacity: 0; } 32%, 34%, 36% { opacity: 1; } 33%, 35%, 37% { opacity: .15; } }
 @keyframes nf-chew {
-  0%, 42%, 86%, 100% { transform: translateY(0) rotate(0); }
-  6%, 18%, 30% { transform: translateY(2px) rotate(-3deg); }
-  12%, 24%, 36% { transform: translateY(-1px) rotate(3deg); }
+  0%, 36%, 100% { transform: rotate(0) translateY(0); }
+  5%, 15%, 25% { transform: rotate(-6deg) translateY(1px); }
+  10%, 20%, 30% { transform: rotate(5deg) translateY(-1px); }
 }
-@keyframes nf-tug-l { 0%, 42%, 100% { transform: rotate(0); } 10%, 26% { transform: rotate(10deg); } 18%, 34% { transform: rotate(-4deg); } 48%, 56% { transform: rotate(-40deg); } 62% { transform: rotate(0); } }
-@keyframes nf-tug-r { 0%, 42%, 100% { transform: rotate(0); } 14%, 30% { transform: rotate(-10deg); } 22%, 38% { transform: rotate(4deg); } 48%, 56% { transform: rotate(40deg); } 62% { transform: rotate(0); } }
-@keyframes nf-man {
-  0%, 43%, 100% { transform: translate(0, 0) rotate(0); }
-  45% { transform: translate(-3px, -14px) rotate(-2deg); }
-  47% { transform: translate(4px, -18px) rotate(2deg); }
-  49% { transform: translate(-4px, -16px) rotate(-2deg); }
-  51% { transform: translate(3px, -18px) rotate(2deg); }
-  53% { transform: translate(-3px, -15px) rotate(-1deg); }
-  56% { transform: translate(0, -6px) rotate(0); }
-  58% { transform: translate(0, 0) rotate(0); }
-  64%, 76% { transform: rotate(-3deg); }
-  70%, 82% { transform: rotate(3deg); }
-  86% { transform: rotate(0); }
+@keyframes nf-tug-l { 0%, 36%, 100% { transform: rotate(0); } 5%, 15%, 25% { transform: rotate(-12deg); } 10%, 20%, 30% { transform: rotate(6deg); } }
+@keyframes nf-tug-r { 0%, 36%, 100% { transform: rotate(0); } 5%, 15%, 25% { transform: rotate(-6deg); } 10%, 20%, 30% { transform: rotate(12deg); } }
+@keyframes nf-shake {
+  0%, 41%, 54%, 100% { transform: translate(0, 0); }
+  43% { transform: translate(-4px, -3px); } 45% { transform: translate(4px, 2px); } 47% { transform: translate(-3px, 3px); }
+  49% { transform: translate(4px, -2px); } 51% { transform: translate(-4px, 2px); } 53% { transform: translate(2px, -3px); }
 }
-@keyframes nf-cable { 0%, 43%, 58%, 100% { stroke: #161616; } 45%, 49%, 53% { stroke: #ffc400; } 47%, 51%, 55% { stroke: #fff2a8; } }
-@keyframes nf-glow {
-  0%, 43%, 58%, 100% { opacity: 0; transform: scale(.6) rotate(0); }
-  45%, 49%, 53% { opacity: .95; transform: scale(1.05) rotate(4deg); }
-  47%, 51%, 55% { opacity: .55; transform: scale(.92) rotate(-4deg); }
-}
-@keyframes nf-spark { 0%, 38%, 60%, 100% { opacity: 0; } 40%, 44%, 48%, 52%, 56% { opacity: 1; } 42%, 46%, 50%, 54%, 58% { opacity: .2; } }
-@keyframes nf-zap-on { 0%, 44%, 60%, 100% { opacity: 0; } 45%, 59% { opacity: 1; } }
-@keyframes nf-zap-off { 0%, 44%, 60%, 100% { opacity: 1; } 45%, 59% { opacity: 0; } }
-@keyframes nf-eyes { 0%, 44%, 86%, 100% { opacity: 1; } 45%, 85% { opacity: 0; } }
-@keyframes nf-dizzy { 0%, 44%, 86%, 100% { opacity: 0; } 45%, 85% { opacity: 1; } }
-@keyframes nf-stars {
-  0%, 57%, 87%, 100% { opacity: 0; transform: rotate(0); }
-  60% { opacity: 1; transform: rotate(60deg); }
-  84% { opacity: 1; transform: rotate(420deg); }
-}
-@media (max-width: 520px) {
-  .page_404 { overflow: hidden; }
-  .nf-stage { width: 150%; max-width: none; margin: 0 -25% 4px; }
-  .nf-actions .btn { min-width: 220px; }
-}
+@keyframes nf-glow { 0%, 41%, 100% { transform: scale(1); opacity: 1; } 43%, 47%, 51% { transform: scale(1.06); opacity: .7; } 45%, 49%, 53% { transform: scale(.96); opacity: 1; } }
+@keyframes nf-live { 0%, 100% { stroke: #ffd23f; } 43%, 47%, 51% { stroke: #fff5b8; } }
+@keyframes nf-sway { 0%, 54%, 70%, 100% { transform: rotate(0); } 58%, 66% { transform: rotate(-4deg); } 62% { transform: rotate(4deg); } }
+@keyframes nf-spin { 0%, 54% { transform: rotate(0); } 70%, 100% { transform: rotate(360deg); } }
+@keyframes nf-breathe { 0%, 70%, 92%, 100% { transform: translateY(0); } 76%, 84% { transform: translateY(2px) rotate(-3deg); } 80%, 88% { transform: translateY(0) rotate(2deg); } }
