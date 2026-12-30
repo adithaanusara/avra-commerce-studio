@@ -226,10 +226,15 @@ async function loadSales() {
   $$('.bar', svg).forEach((g) => { g.addEventListener('mouseenter', () => show(g)); g.addEventListener('click', () => show(g)); });
   svg.addEventListener('mouseleave', hide);
 }
+const sizeText = (i) => (i.pack ? 'Gift pack' : i.custom ? 'Custom size' : i.size || '');
+const itemPhoto = (i, cls) => (i.photo ? `<img class="${cls}" src="${esc(i.photo)}" alt="" loading="lazy">` : `<span class="${cls} no-photo" aria-hidden="true"></span>`);
+function listItems(items = []) {
+  return `<div class="li-items">${items.map((i) => `<div class="li-item" title="${esc(i.name)}">${itemPhoto(i, 'li-ph')}<span><b class="size-tag">${esc(sizeText(i))}</b>${i.color ? ` <small>${esc(i.color)}</small>` : ''} ×${i.qty}</span></div>`).join('')}</div>`;
+}
 function orderTable(rows) {
   if (!rows.length) return '<p class="empty">No orders yet.</p>';
-  return `<div class="table-wrap"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Total</th><th>Status</th><th>PDF</th></tr></thead><tbody>
-    ${rows.map((o) => `<tr class="click" data-order="${esc(o.order_no)}"><td><strong>${esc(o.order_no)}</strong></td><td>${date(o.created_at)}</td><td>${esc(o.customer.firstName)} ${esc(o.customer.lastName)}<br><small>${esc(o.customer.phone)}</small></td><td>${money(o.total)}</td><td>${pill(o.status)}</td><td><a class="btn small outline" data-pdf href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download</a></td></tr>`).join('')}
+  return `<div class="table-wrap"><table><thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Items</th><th>Total</th><th>Status</th><th>PDF</th></tr></thead><tbody>
+    ${rows.map((o) => `<tr class="click" data-order="${esc(o.order_no)}"><td><strong>${esc(o.order_no)}</strong></td><td>${date(o.created_at)}</td><td>${esc(o.customer.firstName)} ${esc(o.customer.lastName)}<br><small>${esc(o.customer.phone)}</small></td><td>${listItems(o.items)}</td><td>${money(o.total)}</td><td>${pill(o.status)}</td><td><a class="btn small outline" data-pdf href="/api/admin/orders/${encodeURIComponent(o.order_no)}/pdf?download=1" download>Download</a></td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function wireOrderRows() {
@@ -414,15 +419,17 @@ async function orderDetail(no) {
     <div class="form-grid">
       <div>
         <div class="card"><h2>Items</h2>
-          ${o.items.map((i) => `<div class="card">
-            <strong>${esc(i.name)}</strong> ${i.sku ? `<small>(${esc(i.sku)})</small>` : ''}<br>
-            ${i.color ? `Colour: <b>${esc(i.color)}</b> · ` : ''}Size: <b>${esc(i.size)}</b> · Qty ${i.qty} · ${money(i.price)} each = <b>${money(i.price * i.qty)}</b>
+          ${o.items.map((i) => `<div class="card order-item"><div class="oi-top">
+            ${i.photo ? `<a class="oi-photo" href="${esc(i.photoFull || i.photo)}" target="_blank" rel="noopener" title="Open the large photo"><img src="${esc(i.photo)}" alt="${esc(i.name)}"></a>` : '<span class="oi-photo no-photo" aria-hidden="true"></span>'}
+            <div class="oi-info"><strong>${esc(i.name)}</strong> ${i.sku ? `<small>(${esc(i.sku)})</small>` : ''}
+              <div class="oi-tags"><span class="size-tag big">${i.pack ? 'Gift pack' : i.custom ? 'Custom size' : `Size ${esc(i.size)}`}</span>${i.color ? `<span class="color-tag">${esc(i.color)}</span>` : ''}<span class="qty-tag">Qty ${i.qty}</span></div>
+              <small>${money(i.price)} each = <b>${money(i.price * i.qty)}</b></small></div></div>
             ${i.fabric ? `<div class="measure fab-order"><a href="${esc(i.fabric.src || i.fabric.thumb)}" target="_blank" rel="noopener"><img src="${esc(i.fabric.thumb)}" alt=""></a><div><b>Make in fabric: ${esc(i.fabric.name)}</b><br><small>Made to order — sew this design in this fabric.</small></div></div>` : ''}
             ${i.custom ? `<div class="measure"><b>Custom measurements (cm)</b> — ${i.custom.source === '3d-avatar' ? 'from 3D avatar, reviewed by customer' : 'entered by customer'}<br>
               ${Object.entries(i.custom.measurements).map(([k, v]) => `${MLABEL[k] || esc(k)}: <strong>${esc(v)}</strong>`).join(' · ')}
               ${i.custom.note ? `<br>Note: ${esc(i.custom.note)}` : ''}</div>` : ''}
             ${i.pack ? `<div class="measure"><b>Gift pack — pack these together</b><ul class="pack-list">
-              ${i.pack.items.map((x) => `<li>${esc(x.name)}${x.sku ? ` <small>(${esc(x.sku)})</small>` : ''} — Size <b>${esc(x.size)}</b>${x.color ? ` · ${esc(x.color)}` : ''}</li>`).join('')}
+              ${i.pack.items.map((x) => `<li class="pack-piece">${x.photo ? `<a href="${esc(x.photoFull || x.photo)}" target="_blank" rel="noopener"><img src="${esc(x.photo)}" alt=""></a>` : '<span class="no-photo" aria-hidden="true"></span>'}<span>${esc(x.name)}${x.sku ? ` <small>(${esc(x.sku)})</small>` : ''}<br><span class="size-tag">Size ${esc(x.size)}</span>${x.color ? ` <span class="color-tag">${esc(x.color)}</span>` : ''}</span></li>`).join('')}
               ${(i.pack.extras || []).map((e) => `<li>${esc(e)}</li>`).join('')}</ul></div>` : ''}
           </div>`).join('')}
           <dl class="kv"><dt>Subtotal</dt><dd>${money(o.subtotal)}</dd><dt>Delivery</dt><dd>${o.shipping ? money(o.shipping) : 'Free'}</dd><dt><strong>Total</strong></dt><dd><strong>${money(o.total)}</strong></dd></dl>

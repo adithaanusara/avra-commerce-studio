@@ -514,3 +514,19 @@ details.more[open] summary { margin-bottom: 8px; }
 .report-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .report-row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .report-row select, .report-row input { min-width: 150px; }
+
+/* Orders: photos + clear sizes */
+.no-photo { display: inline-block; background: #f1efe9; }
+.size-tag { display: inline-block; background: #111; color: #fff; border-radius: 5px; padding: 1px 7px; font-size: 12px; font-weight: 600; letter-spacing: .02em; }
+.size-tag.big { font-size: 15px; padding: 3px 11px; }
+.color-tag, .qty-tag { display: inline-block; border: 1px solid var(--line, #ddd); border-radius: 5px; padding: 2px 9px; font-size: 13px; }
+.order-item .oi-top { display: flex; gap: 14px; align-items: flex-start; }
+.oi-photo { flex: none; width: 110px; height: 140px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line, #e5e5e5); }
+.oi-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.oi-info { display: grid; gap: 8px; min-width: 0; }
+.oi-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pack-list .pack-piece { display: flex; gap: 10px; align-items: center; margin: 6px 0; list-style: none; }
+.pack-piece img, .pack-piece .no-photo { width: 48px; height: 60px; object-fit: cover; border-radius: 6px; display: block; }
+.li-items { display: grid; gap: 4px; }
+.li-item { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 13px; }
+.li-ph { width: 34px; height: 44px; object-fit: cover; border-radius: 5px; flex: none; }

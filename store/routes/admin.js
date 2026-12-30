@@ -533,8 +533,33 @@ router.get('/orders', (req, res) => {
   const w = where.length ? 'WHERE ' + where.join(' AND ') : '';
   const total = db.prepare(`SELECT COUNT(*) n FROM orders ${w}`).get(...args).n;
   const rows = db.prepare(`SELECT * FROM orders ${w} ORDER BY id DESC LIMIT 30 OFFSET ?`).all(...args, (page - 1) * 30).map(hydrate);
-  res.json({ total, page, pages: Math.max(1, Math.ceil(total / 30)), orders: rows.map(({ access_token, ...o }) => o) });
+  res.json({ total, page, pages: Math.max(1, Math.ceil(total / 30)), orders: rows.map(({ access_token, ...o }) => withPhotos(o)) });
 });
+
+// Photos for the order screens: the picture saved with the order, else the product's current one (same colour
+// if it has one). Gift pack pieces get their own. `photo` = small, `photoFull` = large, both from /uploads only.
+function withPhotos(o) {
+  const cache = new Map();
+  const productPhotos = (id) => {
+    if (!cache.has(id)) cache.set(id, json(db.prepare('SELECT images FROM products WHERE id = ?').get(Number(id))?.images, []));
+    return cache.get(id);
+  };
+  const local = (u) => (typeof u === 'string' && u.startsWith('/uploads/') ? u : null);
+  const pick = (productId, color, saved) => {
+    const photos = productId ? productPhotos(productId) : [];
+    const match = (saved && photos.find((im) => im.thumb === saved || im.src === saved))
+      || (color && photos.find((im) => im.color === color)) || photos[0];
+    const photo = local(saved) || local(match?.thumb) || local(match?.src);
+    return photo ? { photo, photoFull: local(match?.src) || photo } : {};
+  };
+  o.items = o.items.map((it) => {
+    const pieces = (it.pack?.items || []).map((x) => ({ ...x, ...pick(x.productId, x.color, null) }));
+    const own = pick(it.productId, it.color, it.image);
+    const cover = own.photo ? own : pieces.find((x) => x.photo) || {};
+    return { ...it, ...(cover.photo ? { photo: cover.photo, photoFull: cover.photoFull } : {}), ...(it.pack ? { pack: { ...it.pack, items: pieces } } : {}) };
+  });
+  return o;
+}
 
 function orderOr404(no) {
   const o = getOrder(no);
@@ -543,7 +568,7 @@ function orderOr404(no) {
 }
 
 router.get('/orders/:no', (req, res) => {
-  const { access_token, ...o } = orderOr404(req.params.no);
+  const { access_token, ...o } = withPhotos(orderOr404(req.params.no));
   o.events = db.prepare('SELECT provider, verified, payload, created_at FROM payment_events WHERE order_no = ? ORDER BY id').all(o.order_no);
   res.json(o);
 });
