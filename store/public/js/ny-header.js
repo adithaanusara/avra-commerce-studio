@@ -12,8 +12,8 @@ const APPLE = /iP(hone|ad|od)/.test(UA) || (/Macintosh/.test(UA) && navigator.ma
   || (/Safari\//.test(UA) && !/Chrome|Chromium|CriOS|Edg|Firefox|FxiOS|OPR/.test(UA));
 const probe = document.createElement('video');
 const SRC = APPLE
-  ? (probe.canPlayType('video/mp4; codecs="hvc1"') ? '/media/ny-header-alpha.mp4' : '')
-  : (probe.canPlayType('video/webm; codecs="vp9"') ? '/media/ny-header-alpha.webm' : '');
+  ? (probe.canPlayType('video/mp4; codecs="hvc1"') ? '/media/ny-header-alpha.mp4?v=2' : '')
+  : (probe.canPlayType('video/webm; codecs="vp9"') ? '/media/ny-header-alpha.webm?v=2' : '');
 
 export function shouldShow(cfg, { preview = false } = {}) {
   if (!SRC || matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return false;
