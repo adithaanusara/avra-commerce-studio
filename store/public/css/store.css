@@ -1272,17 +1272,10 @@ small.pack-in { display: block; }
 .ny-fx { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .ny-fx { display: none; } }
 
-/* New Year header video (public/js/ny-header.js): plays behind the logo and menu; the header stays white
-   while it plays (its white background blends in), also over the home hero. */
-.ny-hv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; z-index: 1; pointer-events: none; background: #fff; }
+/* New Year header video (public/js/ny-header.js): a transparent-background video behind the logo and
+   menu, so over the home hero the header stays see-through and she walks over the hero video. */
+.ny-hv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 50%; z-index: 1; pointer-events: none; }
 .ny-hv-on .site-header .header-row { position: relative; z-index: 3; }
-.ny-hv-on .site-header, .ny-hv-on.hero-overlay .site-header { background: #fff; border-bottom-color: var(--line); }
-.ny-hv-on.hero-overlay .site-header { margin-bottom: 0; }   /* sits above the hero instead of over it */
-.ny-hv-on .site-header .main-nav > a, .ny-hv-on .site-header .nav-drop > button, .ny-hv-on .site-header .logo-text, .ny-hv-on .site-header .logo-text small, .ny-hv-on .site-header .icon-btn { color: var(--ink) !important; text-shadow: 0 0 8px #fff, 0 0 3px #fff !important; }
-.ny-hv-on .site-header .main-nav > a::after, .ny-hv-on .site-header .nav-drop > button::after { background: var(--ink) !important; }
-.ny-hv-on .site-header .icon-btn svg { filter: drop-shadow(0 0 3px #fff) !important; }
-.ny-hv-on .site-header .logo img { filter: none !important; }
-.ny-hv-on .site-header .cart-count { background: var(--ink) !important; color: #fff !important; }
 @media (max-width: 900px) { .ny-hv { object-position: 68% 50%; } }   /* phones: the part where she stops and turns */
 @media (prefers-reduced-motion: reduce) { .ny-hv { display: none; } }
 
