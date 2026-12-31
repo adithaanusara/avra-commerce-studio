@@ -520,11 +520,9 @@ async function renderLayout() {
       t.data = txt.slice(0, -1); t.after(last);
     }
   }).catch(() => {});
-  // Happy New Year fireworks welcome (Admin → Settings → New Year): loads only on those days, or with ?newyear=preview.
+  // The full-screen "Happy New Year" welcome pop-up (newyear.js) is switched off at the owner's request;
+  // the hero fireworks and the header video below still run on the New Year days.
   const nyPreview = new URLSearchParams(location.search).get('newyear') === 'preview';
-  if (cfg.newYear?.on || nyPreview) import('./newyear.js').then((m) => {
-    if (m.shouldShow(cfg.newYear, { preview: nyPreview })) m.startNewYear(cfg, { preview: nyPreview });
-  }).catch(() => {});
   // New Year fireworks in the home hero (same days as the welcome), or ?fireworks=preview to see them any day.
   const fxPreview = new URLSearchParams(location.search).get('fireworks') === 'preview';
   if (cfg.newYear?.on || nyPreview || fxPreview) import('./ny-fireworks.js').then((m) => {
