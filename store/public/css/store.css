@@ -1147,8 +1147,15 @@ main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp
 @media (max-width: 900px) {
   /* Without phone versions the slides keep their wide shape and the header sits above them. */
   .hero.hero-custom:not(.tall) { aspect-ratio: 16 / 9; height: auto; min-height: 0; }
-  /* Upright phones with phone versions: the whole 9:16 picture/video, below the header, nothing cropped. */
-  @media (orientation: portrait) { .hero.hero-custom.tall { aspect-ratio: 9 / 16; height: auto; min-height: 0; max-height: none; } }
+  /* Upright phones with phone versions: below the solid header, filling the screen like the built-in video
+     ("New arrivals" peeks in below). The picture is not zoomed: it fills the width, starts at its top and only
+     the bottom is trimmed (never taller than its own 9:16 shape, so the sides are never cut). */
+  @media (orientation: portrait) {
+    .hero.hero-custom.tall { aspect-ratio: auto; min-height: 0; max-height: none;
+      height: min(calc(100vw * 16 / 9), calc(100vh - var(--hero-top, 104px) - 72px - var(--tabbar-h, 0px)));
+      height: min(calc(100vw * 16 / 9), calc(100svh - var(--hero-top, 104px) - 72px - var(--tabbar-h, 0px))); }
+    .hero-custom.tall .hero-slide img, .hero-custom.tall .hero-slide video { object-position: 50% 0; }
+  }
   .hero-overlay .hero.hero-custom { background: #111; }
   .hero-overlay .hero-custom .hero-slide video { object-position: 50% 50%; }
   .hero-custom .hero-copy { padding-bottom: 0; }
