@@ -1268,6 +1268,10 @@ small.pack-in { display: block; }
 .logo-last { position: relative; display: inline-block; }
 .logo-hat { position: absolute; z-index: 2; left: calc(50% + .02em); top: -.43em; width: 1.32em !important; height: auto !important; max-width: none; transform: translateX(-50%) rotate(-5deg); transform-origin: 45% 62%; pointer-events: none; filter: none !important; }
 
+/* New Year fireworks in the home hero (public/js/ny-fireworks.js); the canvas runs on below the hero for the falling sparks. Never takes clicks. */
+.ny-fx { position: absolute; left: 0; top: 0; z-index: 30; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ny-fx { display: none; } }
+
 /* Product options the shopper still has to choose */
 .opt-need { font-style: normal; font-weight: 400; color: var(--muted); }
 .fab-btn.fab-shown { width: auto; padding: 0 12px; background: #fff; font-size: 12px; letter-spacing: .04em; color: var(--ink); }

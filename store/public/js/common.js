@@ -525,6 +525,11 @@ async function renderLayout() {
   if (cfg.newYear?.on || nyPreview) import('./newyear.js').then((m) => {
     if (m.shouldShow(cfg.newYear, { preview: nyPreview })) m.startNewYear(cfg, { preview: nyPreview });
   }).catch(() => {});
+  // New Year fireworks in the home hero (same days as the welcome), or ?fireworks=preview to see them any day.
+  const fxPreview = new URLSearchParams(location.search).get('fireworks') === 'preview';
+  if (cfg.newYear?.on || nyPreview || fxPreview) import('./ny-fireworks.js').then((m) => {
+    if (m.shouldShow(cfg.newYear, { preview: fxPreview || nyPreview })) m.startFireworks();
+  }).catch(() => {});
   // Shopping assistant chat (Admin → Settings → Shopping assistant chat; needs the AI key on the server).
   if (cfg.chat) import('./chat.js').then((m) => m.startChat(cfg)).catch(() => {});
   return cfg;
