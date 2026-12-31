@@ -100,9 +100,8 @@ function customHero(slides) {
   hero.className = `hero hero-video hero-custom${tall ? ' tall' : ''}`;
   hero.setAttribute('aria-roledescription', 'carousel');
   hero.setAttribute('aria-label', 'Featured');
-  // Computers: the header floats over the slides. Phones: a solid header, then the slide in its own 9:16
-  // shape (phone versions) so nothing at the top or bottom of the owner's video is cut off or hidden.
-  const overlay = () => document.body.classList.toggle('hero-overlay', !SMALL.matches);
+  // The header floats over the slides (computers, and phones when every slide has a phone version).
+  const overlay = () => document.body.classList.toggle('hero-overlay', tall || !SMALL.matches);
   overlay(); SMALL.addEventListener('change', overlay);
 
   const media = (s, i) => {
