@@ -1,15 +1,16 @@
 // "Happy New Year" welcome: fireworks over a night sky, then the greeting, on the days set in
-// Admin → Settings → New Year (Sri Lanka dates). Shown once per visit (browser tab session), never on
+// Admin → Settings → New Year (Sri Lanka dates), on the home page only. Shown once per visit (browser tab session), never on
 // checkout or order pages (and again on refresh), skippable at any moment (button, tap, Esc), and calm for "reduce motion".
 // Add ?newyear=preview to any page to see it on other days.
 import { inSeason } from './snow.js';
 
 const KEY = 'tt-newyear-seen';
 const SKIP_PAGES = /^\/(checkout|order|cart)(\.html)?\/?$/;
+const HOME = /^\/(index\.html)?$/;
 
 export function shouldShow(cfg, { preview = false, path = location.pathname } = {}) {
   if (preview) return true;
-  if (!inSeason(cfg) || SKIP_PAGES.test(path)) return false;
+  if (!inSeason(cfg) || SKIP_PAGES.test(path) || !HOME.test(path)) return false;   // home page only
   // First page of a visit, and again whenever the page is refreshed (not when moving between pages).
   if (performance.getEntriesByType?.('navigation')[0]?.type === 'reload') return true;
   try { return !sessionStorage.getItem(KEY); } catch { return true; }

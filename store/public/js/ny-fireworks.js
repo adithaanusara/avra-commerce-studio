@@ -8,7 +8,7 @@ import { inSeason } from './snow.js';
 
 export function shouldShow(cfg, { preview = false } = {}) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  return preview || inSeason(cfg);
+  return preview || (inSeason(cfg) && /^\/(index\.html)?$/.test(location.pathname));   // home page only
 }
 
 const rand = (a, b) => a + Math.random() * (b - a);
