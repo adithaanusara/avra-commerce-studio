@@ -1154,7 +1154,8 @@ main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp
     .hero.hero-custom.tall { aspect-ratio: auto; min-height: 0; max-height: none;
       height: min(calc(100vw * 16 / 9), calc(100vh - var(--hero-top, 37px) - 72px - var(--tabbar-h, 0px)));
       height: min(calc(100vw * 16 / 9), calc(100svh - var(--hero-top, 37px) - 72px - var(--tabbar-h, 0px))); }
-    .hero-custom.tall .hero-slide img, .hero-custom.tall .hero-slide video { object-position: 50% 0; }
+    .hero-custom.tall .hero-slide img, .hero-custom.tall .hero-slide video,
+    .hero-overlay .hero-custom.tall .hero-slide img, .hero-overlay .hero-custom.tall .hero-slide video { object-position: 50% 0; }
   }
   .hero-overlay .hero.hero-custom { background: #111; }
   .hero-overlay .hero-custom .hero-slide video { object-position: 50% 50%; }
