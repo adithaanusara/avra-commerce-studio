@@ -1147,6 +1147,8 @@ main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp
 @media (max-width: 900px) {
   /* Without phone versions the slides keep their wide shape and the header sits above them. */
   .hero.hero-custom:not(.tall) { aspect-ratio: 16 / 9; height: auto; min-height: 0; }
+  /* Upright phones with phone versions: the whole 9:16 picture/video, below the header, nothing cropped. */
+  @media (orientation: portrait) { .hero.hero-custom.tall { aspect-ratio: 9 / 16; height: auto; min-height: 0; max-height: none; } }
   .hero-overlay .hero.hero-custom { background: #111; }
   .hero-overlay .hero-custom .hero-slide video { object-position: 50% 50%; }
   .hero-custom .hero-copy { padding-bottom: 0; }
