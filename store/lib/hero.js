@@ -55,8 +55,12 @@ export async function saveHeroPoster(buf) {
 }
 
 const UPLOAD = /^\/uploads\/[A-Za-z0-9_-]+(-t)?\.(webp|jpg|mp4|webm)$/;
+// Optional smaller/sharper encodings of a slide video (AV1 / VP9 WebM). The browser plays the first one it can,
+// else `src` (the H.264 MP4 every browser plays). A new upload for that side drops them (and their files).
+const ALT_TYPES = new Set(['video/webm; codecs="av01.0.08M.08, opus"', 'video/webm; codecs="vp9, opus"', 'video/mp4; codecs="avc1.640028, mp4a.40.2"']);
+const alts = (m) => (Array.isArray(m?.alts) ? m.alts : []).filter((a) => a && ALT_TYPES.has(a.type) && typeof a.src === 'string' && UPLOAD.test(a.src)).slice(0, 3);
 export function heroFiles(slide) {
-  return [slide?.desktop, slide?.mobile].flatMap((m) => [m?.src, m?.poster]).concat(slide?.legacy || []).filter((p) => typeof p === 'string' && UPLOAD.test(p));
+  return [slide?.desktop, slide?.mobile].flatMap((m) => [m?.src, m?.poster, ...alts(m).map((a) => a.src)]).concat(slide?.legacy || []).filter((p) => typeof p === 'string' && UPLOAD.test(p));
 }
 export function deleteHeroFiles(paths) {
   for (const p of paths) if (UPLOAD.test(p)) fs.rm(path.join(config.uploadDir, path.basename(p)), { force: true }, () => {});
@@ -72,6 +76,6 @@ export function heroSlides(settings) {
 
 /** What the storefront needs (no internal fields). */
 export function publicHero(settings) {
-  const media = (m) => m && { src: m.src, poster: m.poster || '', width: m.width || 0, height: m.height || 0 };
+  const media = (m) => m && { src: m.src, poster: m.poster || '', width: m.width || 0, height: m.height || 0, ...(alts(m).length ? { alts: alts(m).map(({ src, type }) => ({ src, type })) } : {}) };
   return heroSlides(settings).map((s) => ({ type: s.type, desktop: media(s.desktop), mobile: media(s.mobile), title: s.title, subtitle: s.subtitle, link: s.link, alt: s.alt }));
 }

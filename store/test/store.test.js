@@ -945,3 +945,14 @@ test('orders Excel report: admin only, valid xlsx, bad period rejected', async (
   const yrs = await (await req('/api/admin/orders-report/years', { headers: { cookie } })).json();
   assert.ok(Array.isArray(yrs.years) && yrs.years.length >= 1);
 });
+
+test('hero slide video alternates: only allow-listed types and /uploads files are passed on and cleaned up', async () => {
+  const { publicHero, heroFiles } = await import('../lib/hero.js');
+  const av1 = 'video/webm; codecs="av01.0.08M.08, opus"';
+  const slide = { id: 'a1', type: 'video', desktop: { src: '/uploads/abc.mp4', poster: '/uploads/abc.webp', alts: [
+    { src: '/uploads/abc-av1.webm', type: av1 }, { src: 'https://evil.example/x.webm', type: av1 }, { src: '/uploads/x.webm', type: 'video/evil' }] }, mobile: null };
+  const [pub] = publicHero({ hero: [slide] });
+  assert.deepEqual(pub.desktop.alts, [{ src: '/uploads/abc-av1.webm', type: av1 }]);
+  assert.deepEqual(heroFiles(slide).sort(), ['/uploads/abc-av1.webm', '/uploads/abc.mp4', '/uploads/abc.webp']);
+  assert.equal(publicHero({ hero: [{ ...slide, desktop: { src: '/uploads/abc.mp4' } }] })[0].desktop.alts, undefined);
+});

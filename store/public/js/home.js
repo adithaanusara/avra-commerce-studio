@@ -123,7 +123,9 @@ function customHero(slides) {
   const playBtn = $('#hero-play'), soundBtn = $('#hero-sound');
   const vid = (i) => els[i].querySelector('video');
   // Each video gets the right file for the screen; a still from it shows until it plays.
-  const srcFor = (s) => { const m = phoneCut() && s.mobile ? s.mobile : s.desktop; return { src: m.src, poster: m.poster || s.desktop.poster || '' }; };
+  const probe = document.createElement('video');
+  const best = (m) => (Array.isArray(m.alts) ? m.alts : []).find((a) => probe.canPlayType(a.type) === 'probably')?.src || m.src; // AV1/VP9 when the browser can, else the MP4
+  const srcFor = (s) => { const m = phoneCut() && s.mobile ? s.mobile : s.desktop; return { src: best(m), poster: m.poster || s.desktop.poster || '' }; };
   const load = (i) => {
     const v = vid(i); if (!v) return;
     const { src, poster } = srcFor(slides[i]);
