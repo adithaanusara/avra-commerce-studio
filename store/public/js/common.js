@@ -530,6 +530,11 @@ async function renderLayout() {
   if (cfg.newYear?.on || nyPreview || fxPreview) import('./ny-fireworks.js').then((m) => {
     if (m.shouldShow(cfg.newYear, { preview: fxPreview || nyPreview })) m.startFireworks();
   }).catch(() => {});
+  // New Year header video (the model pulling the "Happy New Year" sign), same days, home page; ?headervideo=preview to see it.
+  const hvPreview = fxPreview || new URLSearchParams(location.search).get('headervideo') === 'preview';
+  if (cfg.newYear?.on || hvPreview) import('./ny-header.js').then((m) => {
+    if (m.shouldShow(cfg.newYear, { preview: hvPreview })) m.startHeaderVideo();
+  }).catch(() => {});
   // Shopping assistant chat (Admin → Settings → Shopping assistant chat; needs the AI key on the server).
   if (cfg.chat) import('./chat.js').then((m) => m.startChat(cfg)).catch(() => {});
   return cfg;
