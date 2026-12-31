@@ -19,11 +19,24 @@ export function startHeaderVideo() {
   v.preload = 'auto';
   v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.setAttribute('aria-hidden', 'true'); v.setAttribute('tabindex', '-1');
   v.disablePictureInPicture = true;
-  v.innerHTML = '<source src="/media/ny-header-av1.webm" type="video/webm; codecs=av01.0.05M.08"><source src="/media/ny-header.mp4" type="video/mp4">';
   header.prepend(v);
   document.body.classList.add('ny-hv-on');
   const play = () => v.play().catch(() => {});
-  play();
+  // Fetch it only after the page (and the hero video, when there is one) has loaded, so it never
+  // takes bandwidth from the hero; the white header shows meanwhile.
+  let started = false;
+  const begin = () => {
+    if (started) return; started = true;
+    v.innerHTML = '<source src="/media/ny-header-av1.webm" type="video/webm; codecs=av01.0.05M.08"><source src="/media/ny-header.mp4" type="video/mp4">';
+    v.load(); play();
+  };
+  const afterHero = () => {
+    const hero = document.querySelector('.hero video');
+    if (!hero || hero.readyState >= 3) return setTimeout(begin, 300);
+    hero.addEventListener('canplaythrough', begin, { once: true });
+    setTimeout(begin, 4000);   // slow line: start anyway
+  };
+  if (document.readyState === 'complete') afterHero(); else addEventListener('load', afterHero, { once: true });
   // Pause while the header is off screen (it is sticky, so mostly while a drawer covers it) or the tab is hidden.
   document.addEventListener('visibilitychange', () => (document.hidden ? v.pause() : play()));
 }

@@ -274,8 +274,10 @@ app.use(express.static(PUBLIC, {
   extensions: ['html'], index: 'index.html',
   setHeaders: (res, p) => {
     // Pages, scripts and styles are revalidated every visit (a quick 304 when unchanged) so a new
-    // deploy shows at once; images, video and fonts keep a day of caching.
-    if (/\.(html|js|mjs|css)$/.test(p)) res.set('Cache-Control', 'no-cache');
+    // deploy shows at once; images, video and fonts keep a day of caching. store.css is linked with a
+    // content hash (?v=…, tools/build-pages.py), so that exact URL never changes and is cached for a year.
+    if (config.production && p.endsWith('.css') && /[?&]v=[0-9a-f]{6,}/.test(res.req.originalUrl)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    else if (/\.(html|js|mjs|css)$/.test(p)) res.set('Cache-Control', 'no-cache');
     else res.set('Cache-Control', config.production ? 'public, max-age=86400' : 'no-cache');
   },
 }));
