@@ -1149,13 +1149,13 @@ main:has(> .lk-more:last-child:not([hidden])) ~ .site-footer { margin-top: clamp
   .hero.hero-custom:not(.tall) { aspect-ratio: 16 / 9; height: auto; min-height: 0; }
   /* Upright phones with phone versions: right under the announcement bar with the header floating over it,
      filling the screen like the built-in video ("New arrivals" peeks in below). The picture is not zoomed: it
-     fills the width, starts at its top and only the bottom is trimmed (never taller than its own 9:16 shape). */
+     fills the width; what does not fit is trimmed mostly from the bottom (never taller than its own 9:16 shape). */
   @media (orientation: portrait) {
     .hero.hero-custom.tall { aspect-ratio: auto; min-height: 0; max-height: none;
       height: min(calc(100vw * 16 / 9), calc(100vh - var(--hero-top, 37px) - 72px - var(--tabbar-h, 0px)));
       height: min(calc(100vw * 16 / 9), calc(100svh - var(--hero-top, 37px) - 72px - var(--tabbar-h, 0px))); }
     .hero-custom.tall .hero-slide img, .hero-custom.tall .hero-slide video,
-    .hero-overlay .hero-custom.tall .hero-slide img, .hero-overlay .hero-custom.tall .hero-slide video { object-position: 50% 0; }
+    .hero-overlay .hero-custom.tall .hero-slide img, .hero-overlay .hero-custom.tall .hero-slide video { object-position: 50% 20%; } /* ~1 cm up on most phones: a little off the top, more of the bottom */
   }
   .hero-overlay .hero.hero-custom { background: #111; }
   .hero-overlay .hero-custom .hero-slide video { object-position: 50% 50%; }
