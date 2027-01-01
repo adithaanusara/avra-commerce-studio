@@ -790,39 +790,28 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .cat-section ~ .lookbook { padding-top: clamp(8px, 1.5vw, 20px); }
 .cat-head { margin-bottom: clamp(16px, 2vw, 26px); }
 .cat-head h2 { margin: 0; text-transform: uppercase; font-size: clamp(24px, 3vw, 34px); letter-spacing: .04em; font-weight: 600; }
-/* Shop by category: full-width panels; the one under the mouse widens, brightens and shows its story. */
-.cat-grid { --cat-h: clamp(460px, 74vh, 780px); display: flex; gap: 0; height: var(--cat-h); }
-.cat-tile { position: relative; display: block; flex: 1 1 0; min-width: 0; overflow: hidden; background: #e9e7e4; color: #fff; text-decoration: none; isolation: isolate; transition: flex-grow .8s ease; }
-.cat-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; filter: brightness(1) saturate(1.04); transition: filter .8s ease; }
-.cat-tile::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 52%, rgba(0, 0, 0, .5) 100%); transition: background .7s ease; }
+/* Shop by category: two rows of four equal photo tiles edge to edge (two columns on phones). Each photo keeps
+   its own background under a light, even tint; just the name sits at the bottom. Hover lifts the tint and
+   eases the photo in. (The short description and "Shop now" stay in the markup for screen readers.) */
+.cat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+.cat-tile { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; background: #e9e7e4; color: #fff; text-decoration: none; isolation: isolate; }
+.cat-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transform: scale(1); transition: transform 1.2s cubic-bezier(.2, .7, .2, 1); }
+.cat-tile::after { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(0, 0, 0, .16) 0%, rgba(0, 0, 0, .2) 55%, rgba(0, 0, 0, .46) 100%); transition: opacity .6s ease; }
 .cat-tile.no-img::after { background: linear-gradient(180deg, #d9d6d1, #8c8780); }
-.cat-info { position: absolute; z-index: 2; left: 0; right: 0; bottom: clamp(22px, 3vw, 42px); display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 clamp(14px, 2vw, 36px); }
-.cat-name { font-size: clamp(17px, 1.8vw, 28px); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; text-shadow: 0 2px 14px rgba(0, 0, 0, .3); }
-.cat-desc { max-width: 30em; font-size: clamp(13px, 1vw, 15.5px); font-weight: 500; line-height: 1.5; text-shadow: 0 1px 10px rgba(0, 0, 0, .35); max-height: 0; opacity: 0; overflow: hidden; transform: translateY(10px); transition: max-height .7s cubic-bezier(.22, .8, .25, 1), opacity .5s ease, transform .7s cubic-bezier(.22, .8, .25, 1), margin .7s; }
-.cat-cta { position: relative; display: inline-flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; max-height: 0; opacity: 0; transform: translateY(10px); transition: max-height .7s, opacity .5s ease .08s, transform .7s cubic-bezier(.22, .8, .25, 1) .08s, margin .7s; }
-.cat-cta::after { content: ''; position: absolute; left: 0; right: 22px; bottom: -5px; height: 1px; background: currentColor; transform: scaleX(0); transform-origin: left; transition: transform .6s .2s cubic-bezier(.2, .7, .2, 1); }
-.cat-cta svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .45s ease; }
+.cat-info { position: absolute; z-index: 2; left: 0; right: 0; bottom: clamp(22px, 3.4vw, 56px); display: flex; flex-direction: column; align-items: center; text-align: center; padding: 0 12px; }
+.cat-name { font-size: clamp(17px, 2vw, 30px); font-weight: 500; letter-spacing: .05em; text-transform: uppercase; line-height: 1.15; white-space: nowrap; text-shadow: 0 2px 14px rgba(0, 0, 0, .35); }
+.cat-desc, .cat-cta { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (hover: hover) and (min-width: 721px) {
-  .cat-grid .cat-tile:hover { flex-grow: 1.5; }
-  .cat-grid .cat-tile:hover img { filter: brightness(1.04) saturate(1.06); }
-  .cat-tile:hover::after { background: linear-gradient(180deg, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, .58) 100%); }
-  .cat-tile:hover .cat-desc { max-height: 6em; opacity: 1; transform: none; margin-top: 12px; }
-  .cat-tile:hover .cat-cta { max-height: 2em; opacity: 1; transform: none; margin-top: 16px; }
-  .cat-tile:hover .cat-cta::after { transform: scaleX(1); }
-  .cat-tile:hover .cat-cta svg { transform: translateX(4px); }
+  .cat-tile:hover img { transform: scale(1.05); }
+  .cat-tile:hover::after { opacity: .7; }
 }
-.cat-tile:focus-visible { outline: 2px solid var(--ink); outline-offset: -4px; }
-.cat-tile:focus-visible .cat-desc { max-height: 6em; opacity: 1; transform: none; margin-top: 12px; }
-@media (hover: none), (max-width: 720px) { .cat-desc { max-height: 6em; opacity: 1; transform: none; margin-top: 8px; } .cat-cta { max-height: 2em; opacity: 1; transform: none; margin-top: 12px; } }
+.cat-tile:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
 @media (max-width: 720px) {
-  .cat-grid { display: grid; height: auto; grid-auto-flow: column; grid-auto-columns: 72%; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; padding: 0 var(--gutter); scroll-padding: 0 var(--gutter); }
-  .cat-grid::-webkit-scrollbar { display: none; }
-  .cat-tile { aspect-ratio: 2 / 3; scroll-snap-align: start; }
-  .cat-name { font-size: 18px; }
-  .cat-desc { font-size: 12.5px; }
-  .cat-cta { font-size: 10.5px; }
+  .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cat-name { font-size: 15px; letter-spacing: .04em; white-space: normal; }
+  .cat-info { bottom: 16px; }
 }
-@media (prefers-reduced-motion: reduce) { .cat-tile, .cat-tile img, .cat-desc, .cat-cta, .cat-cta::after { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .cat-tile img, .cat-tile::after { transition: none; } }
 /* Best sellers: one fixed row on desktop (4, or 3 on small laptops); phones swipe sideways */
 .best-section { padding-top: 0; margin-top: calc(-1 * clamp(8px, 2vw, 30px)); }
 .row-head { display: flex; align-items: center; justify-content: center; position: relative; }

@@ -246,13 +246,17 @@ const latest = await api('/home/new').catch(() => ({ products: [] }));
 $('#new-grid').innerHTML = latest.products.length ? latest.products.map((p) => productCard(p, cfg)).join('') : '<p class="empty">New styles are coming soon.</p>';
 
 // Shop by category: a tile without its photo in /img/categories/ shows a photo from that category instead.
-$$('#cat-grid .cat-tile').forEach((tile) => {
+$$('.cat-grid .cat-tile').forEach((tile) => {
   const img = $('img', tile);
   // A photo uploaded in Admin > Categories replaces the built-in one.
   const own = cfg.catImages?.[tile.dataset.cat];
   if (typeof own === 'string' && own.startsWith('/uploads/')) img.src = own;
   const fallback = async () => {
     img.onerror = null;
+    if ('pack' in tile.dataset) {   // Gift Packs tile: the first gift pack's cover
+      const cover = (await api('/gift-packs').catch(() => null))?.packs?.[0]?.cover?.src;
+      if (cover) { img.src = cover; return; }
+    }
     const r = await api(`/products?category=${encodeURIComponent(tile.dataset.cat)}&limit=1`).catch(() => null);
     const any = r?.products?.[0] || (await api('/products?limit=1').catch(() => null))?.products?.[0];
     if (any?.images?.[0]?.src) img.src = any.images[0].src; else tile.classList.add('no-img');

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@500;700&display=swap">
-<link rel="stylesheet" href="/css/store.css?v=47573487">
+<link rel="stylesheet" href="/css/store.css?v=9f8f9ca5">
 <link rel="preload" as="image" href="/media/hero-poster.webp?v=10" fetchpriority="high" media="not all and (max-width: 900px) and (orientation: portrait)"><link rel="preload" as="image" href="/media/mobile-poster.webp?v=3" fetchpriority="high" media="(max-width: 900px) and (orientation: portrait)">
 </head>
 <body>
@@ -86,6 +86,25 @@
         <span class="cat-info"><span class="cat-name">Co-ord Sets</span><span class="cat-desc">Matching sets — one choice, a complete look.</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
       </a>
   </div>
+  <!-- Second row: each tile shows a photo from its own category (or the one set in Admin > Categories), so every tile has its own background. -->
+  <div class="cat-grid cat-grid-2" id="cat-grid-2">
+      <a class="cat-tile" href="/shop?category=maxi-dresses" data-cat="maxi-dresses">
+        <img alt="" loading="lazy" decoding="async" width="1200" height="1800">
+        <span class="cat-info"><span class="cat-name">Maxi Dresses</span><span class="cat-desc">Flowing full-length dresses — ready to wear, or made to your measurements.</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+      </a>
+      <a class="cat-tile" href="/shop?category=kurtas-kurtis" data-cat="kurtas-kurtis">
+        <img alt="" loading="lazy" decoding="async" width="1200" height="1800">
+        <span class="cat-info"><span class="cat-name">Kurtas &amp; Kurtis</span><span class="cat-desc">Easy kurtas and kurtis with hand-finished embroidery.</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+      </a>
+      <a class="cat-tile" href="/shop?category=pants" data-cat="pants">
+        <img alt="" loading="lazy" decoding="async" width="1200" height="1800">
+        <span class="cat-info"><span class="cat-name">Pants &amp; Skirts</span><span class="cat-desc">Pants and skirts to pair with your favourite tops.</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+      </a>
+      <a class="cat-tile" href="/gift-packs" data-cat="gift-packs" data-pack>
+        <img alt="" loading="lazy" decoding="async" width="1200" height="1800">
+        <span class="cat-info"><span class="cat-name">Gift Packs</span><span class="cat-desc">Dresses wrapped together with a card — ready to give.</span><span class="cat-cta">Shop now<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+      </a>
+  </div>
 </section>
 
 <section class="promo-banner" id="promo-banner" hidden aria-label="Featured collection"></section>
@@ -127,6 +146,6 @@
 <div class="wrap load-more lk-more" id="lk-more" hidden><a class="btn-pill" href="/shop?sale=1"><svg class="pill-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg><span>View all</span><span class="pill-dot" aria-hidden="true"></span></a></div>
 </main>
 <div id="site-footer"></div>
-<script type="module" src="/js/home.js?v=a8639164"></script>
+<script type="module" src="/js/home.js?v=ad84baec"></script>
 </body>
 </html>
