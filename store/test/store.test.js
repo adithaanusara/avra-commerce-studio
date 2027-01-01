@@ -202,7 +202,7 @@ test('CSV parse + formula-injection-safe export', () => {
   assert.equal(csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
 });
 
-test('sale lookbook shows only active, in-stock sale items', async () => {
+test('lookbook: admin looks show in-stock items, sale price only on reduced ones', async () => {
   const { saveSettings } = await import('../lib/db.js');
   const ins = db.prepare(`INSERT INTO products (sku, slug, name, price, compare_price, sizes, stock, images, active) VALUES (?, ?, ?, ?, ?, '["M"]', ?, '[{"src":"/uploads/x.webp","thumb":"/uploads/x-t.webp"}]', ?)`);
   const sale = ins.run('L1', 'sale-a', 'Sale A', 300000, 400000, 4, 1).lastInsertRowid;
@@ -218,8 +218,16 @@ test('sale lookbook shows only active, in-stock sale items', async () => {
     { title: 'Worn piece full price', image: null, productIds: [Number(full), Number(sale)] },
   ] });
   ({ looks } = await (await req('/api/looks')).json());
-  assert.deepEqual(looks.map((l) => l.title), ['Mixed'], 'a look is hidden when the piece she wears (first item) is sold out or not on sale');
-  assert.deepEqual(looks[0].products.map((p) => p.name), ['Sale A']);
+  assert.deepEqual(looks.map((l) => l.title), ['Mixed', 'Empty', 'Worn piece full price'], 'a look is hidden only when the piece she wears (first item) is sold out');
+  assert.deepEqual(looks[0].products.map((p) => p.name), ['Sale A', 'Full Price B'], 'sold-out items are dropped; full-price items stay');
+  assert.equal(looks[0].products[1].comparePrice, null, 'a full-price item carries no sale price');
+  assert.equal((await (await req('/api/looks')).json()).sale, true);
+  saveSettings({ looks: [{ title: 'Full', image: null, productIds: [Number(full)] }] });
+  const fullOnly = await (await req('/api/looks')).json();
+  assert.equal(fullOnly.looks.length, 1, 'looks still show when nothing is reduced');
+  assert.equal(fullOnly.sale, false, 'sale flag is off when nothing shown is reduced');
+  saveSettings({ looks: [{ title: 'Mixed', image: null, productIds: [Number(sale), Number(full), Number(gone)] }] });
+  ({ looks } = await (await req('/api/looks')).json());
   assert.equal(looks[0].image.src, '/uploads/x.webp', 'falls back to the first item photo');
   assert.equal(looks[0].image.cutout, false);
   saveSettings({ looks: [{ title: 'Cut', image: { src: '/uploads/m.webp', width: 600, height: 1500 }, productIds: [Number(sale)] }], cutouts: { [Number(sale)]: { src: '/uploads/g.webp', width: 400, height: 800 } } });

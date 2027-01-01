@@ -11,11 +11,17 @@ const HANGER = '<svg class="lk-hanger" viewBox="0 0 100 44" aria-hidden="true"><
 export async function initLookbook() {
   const root = $('#lookbook');
   if (!root) return;
-  let looks = [];
-  try { ({ looks } = await api('/looks')); } catch { return; }
+  let looks = [], onSale = false;
+  try { ({ looks, sale: onSale } = await api('/looks')); } catch { return; }
   if (!looks?.length) return;
   root.hidden = false;
   const more = $('#lk-more'); if (more) more.hidden = false;
+  // Nothing reduced right now: keep the looks but drop the sale wording (and point "View all" at the shop).
+  if (!onSale) {
+    const t = $('#lk-sale-title'); if (t) t.textContent = 'Shop the Look';
+    const w = $('.lk-when', root); if (w) w.textContent = 'Styled by Tuutoo';
+    const a = more?.querySelector('a'); if (a) a.href = '/shop';
+  }
 
   const stage = $('#lk-stage'), models = $('#lk-models'), items = $('#lk-items'), cursor = $('#lk-cursor');
   anchorBag(stage); // on wide screens the bag stands on the stage; on phones it floats
@@ -33,7 +39,7 @@ export async function initLookbook() {
 
   /* ---------- Stage: current look in front, neighbours smaller at the sides ---------- */
   models.innerHTML = looks.map((l, i) => `<div class="lk-model${l.image?.cutout ? '' : ' framed'}" data-i="${i}">
-      <span class="lk-shadow"></span>${l.image ? `<img src="${esc(l.image.src)}" alt="${esc(l.title || `Sale look ${i + 1}`)}" ${i < 2 || i === n - 1 ? '' : 'loading="lazy"'} decoding="async" draggable="false">` : ''}
+      <span class="lk-shadow"></span>${l.image ? `<img src="${esc(l.image.src)}" alt="${esc(l.title || `Look ${i + 1}`)}" ${i < 2 || i === n - 1 ? '' : 'loading="lazy"'} decoding="async" draggable="false">` : ''}
     </div>`).join('');
   const modelEls = $$('.lk-model', models);
   function place() {
@@ -58,16 +64,17 @@ export async function initLookbook() {
     const shown = idx.map((i) => looks[(i + n) % n].products[0]).filter((p) => p && !seen.has(p.id) && seen.add(p.id));
     onRail = shown;
     $('#lk-count').textContent = `${pad(cur + 1)} / ${pad(n)}`;
-    $('#lk-stage-badge').textContent = `Up to ${Math.max(...shown.map(off))}% off`;
+    const offs = shown.filter((p) => p.comparePrice).map(off);
+    $('#lk-stage-badge').textContent = offs.length ? `Up to ${Math.max(...offs)}% off` : '';
     items.classList.toggle('single', shown.length === 1);
     items.innerHTML = shown.map((p) => {
       const im = photo(p), size = sizeFor(p);
       const g = p.cutout ? `<span class="lk-fab"><img src="${esc(p.cutout.src)}" alt="${esc(p.name)}" decoding="async" draggable="false"></span>` : `<img src="${esc(im.thumb || im.src || '')}" alt="${esc(p.name)}" loading="lazy" decoding="async" draggable="false">`;
       return `<article class="lk-item" data-id="${p.id}">
-        <div class="lk-hang">${HANGER}<a class="lk-garment${p.cutout ? '' : ' photo'}" href="/product/${encodeURIComponent(p.slug)}">${g}</a><span class="lk-badge">${off(p)}% off</span></div>
+        <div class="lk-hang">${HANGER}<a class="lk-garment${p.cutout ? '' : ' photo'}" href="/product/${encodeURIComponent(p.slug)}">${g}</a>${p.comparePrice ? `<span class="lk-badge">${off(p)}% off</span>` : ''}</div>
         <a class="lk-name" href="/product/${encodeURIComponent(p.slug)}">${esc(p.name)}</a>
-        <div class="lk-price"><b>${money(p.price)}</b><s>${money(p.comparePrice)}</s></div>
-        <div class="lk-save">Sale · you save ${money(p.comparePrice - p.price)}</div>
+        <div class="lk-price"><b>${money(p.price)}</b>${p.comparePrice ? `<s>${money(p.comparePrice)}</s>` : ''}</div>
+        ${p.comparePrice ? `<div class="lk-save">Sale · you save ${money(p.comparePrice - p.price)}</div>` : ''}
         ${p.sizes.length ? `<div class="lk-sizes" role="radiogroup" aria-label="Size for ${esc(p.name)}">${p.sizes.map((s) => `<button type="button" role="radio" aria-checked="${s === size}" class="${s === size ? 'on' : ''}" data-size="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
         <button class="lk-add" type="button" data-add>Add</button>
       </article>`;

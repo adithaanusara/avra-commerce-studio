@@ -47,15 +47,19 @@ router.get('/config', (req, res) => {
   });
 });
 
-// Sale lookbook. Only active products that are on sale (compare price above price) appear.
-// Without looks set in admin, the newest sale items are grouped three to a look.
+// Lookbook ("The Sale Edit"). Looks set in admin show their active, in-stock items whether or not they
+// are reduced; only reduced items get a sale price (comparePrice), and `sale` says whether any shown item
+// is reduced, so the page can drop the sale wording when nothing is. Without looks set in admin, the
+// newest sale items are grouped three to a look.
 router.get('/looks', (req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
   const sale = listProducts({ sale: true, sort: 'newest', limit: 48 }).rows.map(publicProduct).filter((p) => p.comparePrice && p.inStock);
-  const byId = new Map(sale.map((p) => [p.id, p]));
   const set = Array.isArray(getSettings().looks) ? getSettings().looks : [];
+  const ids = [...new Set(set.flatMap((l) => (Array.isArray(l.productIds) ? l.productIds : [])).map(Number).filter(Number.isInteger))].slice(0, 200);
+  const picked = ids.length ? listProducts({ ids, limit: ids.length }).rows.map(publicProduct).filter((p) => p.inStock) : [];
+  const byId = new Map(picked.map((p) => [p.id, p]));
   // The first item is the dress the model is wearing (it hangs on the rail under her). If that one is
-  // sold out or no longer on sale, the whole look is hidden — never hang a different dress under her.
+  // sold out or hidden, the whole look is hidden — never hang a different dress under her.
   let looks = set.filter((l) => byId.has((l.productIds || [])[0]))
     .map((l) => ({ title: l.title || '', image: l.image?.src ? l.image : null, products: (l.productIds || []).map((id) => byId.get(id)).filter(Boolean) }));
   if (!set.length) {
@@ -70,7 +74,7 @@ router.get('/looks', (req, res) => {
   }
   const cut = getSettings().cutouts || {};
   for (const l of looks) l.products = l.products.map((p) => { const c = railCutout(p, cut); return c ? { ...p, cutout: c } : p; });
-  res.json({ looks });
+  res.json({ looks, sale: looks.some((l) => l.products.some((p) => p.comparePrice)) });
 });
 
 // Gift packs: list (cover, name, price) and one pack with its clothes (photos, sizes) and extras.

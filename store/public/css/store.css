@@ -605,6 +605,7 @@ dialog.modal::backdrop { background: rgba(31, 26, 23, .45); }
 .lk-model.pos-prev img, .lk-model.pos-next img { cursor: none; }
 .lk-cursor { position: absolute; left: -36px; top: -36px; z-index: 6; width: 72px; height: 72px; border-radius: 50%; background: #a51d1d; color: #fff; display: grid; place-items: center; font-size: 10px; font-weight: 600; letter-spacing: .16em; text-transform: uppercase; pointer-events: none; opacity: 0; scale: .4; transition: opacity .2s, scale .25s cubic-bezier(.34, 1.56, .64, 1); box-shadow: 0 6px 18px rgba(165, 29, 29, .35); }
 .lk-cursor.on { opacity: 1; scale: 1; }
+.lk-stage-badge:empty { display: none; }
 .lk-stage-badge { position: absolute; top: 18px; left: 18px; z-index: 5; background: var(--sale); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; padding: 7px 11px; }
 .lk-ctrl { position: absolute; left: 18px; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 10px; }
 .lk-count { font-size: 12px; letter-spacing: .18em; font-weight: 600; color: #111; min-width: 62px; text-align: center; }
