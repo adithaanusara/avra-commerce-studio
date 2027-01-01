@@ -22,7 +22,7 @@ export async function saveProductImage(buf) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
   fs.mkdirSync(config.uploadDir, { recursive: true });
   const id = randomToken(12);
-  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const img = sharp(buf, { limitInputPixels: 120_000_000 }).rotate();
   const meta = await img.metadata();
   if (!meta.width || meta.width < 300 || meta.height < 300) throw bad('Images must be at least 300×300 pixels.');
   await img.clone().resize({ width: 1600, height: 2000, fit: 'inside', withoutEnlargement: true }).webp({ quality: 84 }).toFile(path.join(config.uploadDir, `${id}.webp`));
@@ -36,7 +36,7 @@ export async function saveProductImage(buf) {
 export async function saveBannerImage(buf, { maxWidth = 2400, minWidth = 1000 } = {}) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
   fs.mkdirSync(config.uploadDir, { recursive: true });
-  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const img = sharp(buf, { limitInputPixels: 120_000_000 }).rotate();
   const meta = await img.metadata();
   if (!meta.width || meta.width < minWidth) throw bad(`Banner image must be at least ${minWidth}px wide.`);
   const id = randomToken(12);
@@ -49,7 +49,7 @@ export async function saveBannerImage(buf, { maxWidth = 2400, minWidth = 1000 } 
 export async function saveMenuImage(buf) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
   fs.mkdirSync(config.uploadDir, { recursive: true });
-  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const img = sharp(buf, { limitInputPixels: 120_000_000 }).rotate();
   const meta = await img.metadata();
   if (!meta.width || meta.width < 400 || meta.height < 400) throw bad('Menu pictures must be at least 400×500 pixels.');
   const id = randomToken(12);
@@ -64,7 +64,7 @@ export async function saveMenuImage(buf) {
 export async function saveFabricImage(buf) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
   fs.mkdirSync(config.uploadDir, { recursive: true });
-  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const img = sharp(buf, { limitInputPixels: 120_000_000 }).rotate();
   const meta = await img.metadata();
   if (!meta.width || meta.width < 200 || meta.height < 200) throw bad('Fabric photos must be at least 200×200 pixels.');
   const id = randomToken(12);
@@ -77,7 +77,7 @@ export async function saveFabricImage(buf) {
 export async function saveGiftImage(buf) {
   if (!sniff(buf)) throw bad('Images must be JPG, PNG or WebP.');
   fs.mkdirSync(config.uploadDir, { recursive: true });
-  const img = sharp(buf, { limitInputPixels: 40_000_000 }).rotate();
+  const img = sharp(buf, { limitInputPixels: 120_000_000 }).rotate();
   const meta = await img.metadata();
   if (!meta.width || meta.width < 300 || meta.height < 300) throw bad('Gift pack pictures must be at least 300×300 pixels.');
   const id = randomToken(12);

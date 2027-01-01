@@ -9,6 +9,7 @@
 //   {phone} {email} ...   -> filled from Settings (see PLACEHOLDERS)
 // Every character is HTML-escaped first, so nothing typed here can inject markup or script.
 import { getSettings, saveSettings } from './db.js';
+import { feeRange } from './orders.js';
 
 const DEFAULT_DATE = '2026-12-23';
 export const MAX_POLICY_CHARS = 40000;
@@ -24,7 +25,8 @@ export const PLACEHOLDERS = {
   phone: ['Phone / WhatsApp', (s) => s.contactPhone],
   email: ['Email', (s) => s.contactEmail],
   exchangeDays: ['Exchange days', (s) => (s.exchangeDays ? String(s.exchangeDays) : '')],
-  shippingFee: ['Delivery fee (Rs.)', (s) => num(s.shippingFee)],
+  // One fee for everyone -> "400"; fees set per district (Admin → Delivery) -> "350 – 450 (depending on your district)".
+  shippingFee: ['Delivery fee (Rs.)', (s) => { const r = feeRange(s); return r.min === r.max ? num(r.min) : `${num(r.min)} – ${num(r.max)} (depending on your district)`; }],
   freeShippingOver: ['Free delivery over (Rs.)', (s) => num(s.freeShippingOver)],
 };
 const HIDE_WHEN_EMPTY = ['legalName', 'businessReg'];

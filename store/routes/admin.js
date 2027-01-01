@@ -6,7 +6,7 @@ import { login, setSessionCookie, clearSession, requireAdmin } from '../lib/auth
 import { accountInfo, startChange, confirmChange, cancelChange } from '../lib/admin-account.js';
 import { requestReset, resetWithToken } from '../lib/admin-reset.js';
 import { listProducts, getProductById, publicProduct, productFabrics, productColors, MAX_FABRICS, SIZE_ORDER, GARMENT_STYLES } from '../lib/products.js';
-import { getOrder, hydrate, invoiceFor, notifyOwner, ORDER_STATUSES, FULFILMENT_STATUSES } from '../lib/orders.js';
+import { getOrder, hydrate, invoiceFor, notifyOwner, ORDER_STATUSES, FULFILMENT_STATUSES, DISTRICTS } from '../lib/orders.js';
 import { customerMails, cleanCustomerMails, renderCustomerMail, sendCustomerMail, DEFAULT_CUSTOMER_MAILS, PLACEHOLDERS as MAIL_PLACEHOLDERS, CUSTOMER_MAIL_KINDS } from '../lib/customer-mail.js';
 import { orderAlertTo } from '../lib/order-mail.js';
 import { orderReport } from '../lib/order-report.js';
@@ -26,11 +26,14 @@ export const router = Router();
 // A link on this site only: "/shop" yes; "//other.site" or "/\\other.site" (browsers read both as another website) no.
 const sitePath = (v) => /^\/(?![/\\])/.test(v);
 
+// Photos straight from a camera are often 10–20 MB, so images may be up to 25 MB each (they are
+// resized to WebP on upload). nginx caps one request at 200 MB; the admin page splits bigger saves.
+const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 20, fields: 40, fieldSize: 64 * 1024 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: 20, fields: 40, fieldSize: 64 * 1024 },
 });
-const bulkUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: 60 } });
+const bulkUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 60 } });
 const heroUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_VIDEO_BYTES, files: 4, fields: 20, fieldSize: 8 * 1024 } });
 const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024, files: 1 } });
 
@@ -749,6 +752,17 @@ router.put('/settings', (req, res) => {
   if ('chatbot' in b) patch.chatbot = { on: b.chatbot?.on !== false };
   if ('shippingFee' in b) patch.shippingFee = int(b.shippingFee, { min: 0, max: 100000, name: 'Delivery fee' });
   if ('freeShippingOver' in b) patch.freeShippingOver = int(b.freeShippingOver, { min: 0, max: 10000000, name: 'Free delivery threshold' });
+  // Delivery fee per district (Admin → Delivery). Empty = that district pays the standard fee.
+  if ('districtFees' in b) {
+    if (!b.districtFees || typeof b.districtFees !== 'object' || Array.isArray(b.districtFees)) throw bad('District fees are missing.');
+    const fees = {};
+    for (const [d, v] of Object.entries(b.districtFees)) {
+      if (!DISTRICTS.includes(d)) throw bad(`Unknown district: ${String(d).slice(0, 40)}`);
+      if (v === '' || v === null || v === undefined) continue;
+      fees[d] = int(v, { min: 0, max: 100000, name: `Delivery fee for ${d}` });
+    }
+    patch.districtFees = fees;
+  }
   if ('exchangeDays' in b) patch.exchangeDays = int(b.exchangeDays, { min: 0, max: 60, name: 'Exchange days' });
   saveSettings(patch);
   res.json(getSettings());
@@ -1117,7 +1131,7 @@ router.delete('/settings/looks/:index', (req, res) => {
    A pack = some of the shop's clothes (customers choose each one's size) + extras with their own photo
    (a card, chocolates…), one cover photo and one price. Saved as multipart: the text fields, `items` as
    JSON, `cover` and one file per new extra photo (field `x<n>`, matched by the extra's `file` key). */
-const giftUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024, files: MAX_PACK_ITEMS + 1, fields: 20, fieldSize: 32 * 1024 } });
+const giftUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: MAX_PACK_ITEMS + 1, fields: 20, fieldSize: 32 * 1024 } });
 const giftFiles = (req, res, next) => giftUpload.any()(req, res, (err) => {
   if (err) return next(err);
   if ((req.files || []).some((f) => f.fieldname !== 'cover' && !/^x\d{1,2}$/.test(f.fieldname))) return next(bad('Unexpected file.'));

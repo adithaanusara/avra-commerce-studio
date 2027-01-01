@@ -618,6 +618,18 @@ export function shipProgress(sub, cfg) {
   const pct = Math.min(100, (sub / over) * 100);
   return `<div class="ship-progress">${left > 0 ? `Add <strong>${money(left)}</strong> more for free delivery` : 'You’ve unlocked <strong>free delivery</strong>'}<div class="bar"><i data-w="${pct}"></i></div></div>`;
 }
+/** Delivery fee in cents: free over the free-delivery amount, else the district's own fee (Admin → Delivery),
+ *  else the standard fee. Same rule as the server (lib/orders.js), which has the final say. */
+export function deliveryFee(cfg, sub, district) {
+  if (cfg.freeShippingOver && sub >= cfg.freeShippingOver * 100) return 0;
+  const own = cfg.districtFees?.[district];
+  return Math.round(Number(Number.isFinite(own) ? own : cfg.shippingFee || 0) * 100);
+}
+/** Lowest and highest delivery fee in cents across the districts (equal when every district pays the same). */
+export function deliveryRange(cfg) {
+  const fees = (cfg.districts?.length ? cfg.districts : ['']).map((d) => deliveryFee({ ...cfg, freeShippingOver: 0 }, 0, d));
+  return { min: Math.min(...fees), max: Math.max(...fees) };
+}
 export function applyBars(root = document) { for (const i of $$('.bar i[data-w]', root)) i.style.width = i.dataset.w + '%'; }
 
 /** What is inside a gift pack line: "Dress (M) · Top (S, Red) · Greeting card". */

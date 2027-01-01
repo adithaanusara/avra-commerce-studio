@@ -530,3 +530,20 @@ details.more[open] summary { margin-bottom: 8px; }
 .li-items { display: grid; gap: 4px; }
 .li-item { display: flex; gap: 8px; align-items: center; white-space: nowrap; font-size: 13px; }
 .li-ph { width: 34px; height: 44px; object-fit: cover; border-radius: 5px; flex: none; }
+
+/* Delivery fees page: provinces in a grid, one row per district (name · fee · "standard" note). */
+.d-summary { margin: 4px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--brand-soft); font-weight: 600; }
+.d-tools { align-items: end; }
+.d-inline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.d-inline input { width: 110px; min-width: 0; }
+.d-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; }
+.d-prov { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.d-prov-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.d-prov-head h3 { margin: 0; font-size: 14px; }
+.d-prov-set { display: flex; gap: 6px; }
+.d-prov-set input { width: 78px; padding: 5px 8px; font-size: 13px; }
+.d-row { display: grid; grid-template-columns: 1fr 100px; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line-2); font-size: 14px; color: var(--ink); }
+.d-row input { padding: 6px 9px; text-align: right; }
+.d-note { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); font-weight: 400; }
+.d-note:empty { display: none; }
+.d-savebar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; padding: 12px 0; background: linear-gradient(transparent, var(--bg) 35%); }

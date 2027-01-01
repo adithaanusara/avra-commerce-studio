@@ -7,7 +7,7 @@ import { saveBannerImage } from './images.js';
 
 export const MAX_SLIDES = 8;
 export const MAX_VIDEO_BYTES = 40 * 1024 * 1024;
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024;
 
 const VIDEO_CODECS = new Set(['avc1', 'avc3', 'av01', 'vp09']);
 const HEVC = new Set(['hvc1', 'hev1']);
@@ -43,14 +43,14 @@ export function saveHeroVideo(buf) {
 }
 
 export async function saveHeroImage(buf, phone) {
-  if (buf.length > MAX_IMAGE_BYTES) throw bad('Image is too large (max 10 MB).');
+  if (buf.length > MAX_IMAGE_BYTES) throw bad('Image is too large (max 25 MB).');
   const im = await saveBannerImage(buf, phone ? { maxWidth: 1200, minWidth: 600 } : { maxWidth: 2400, minWidth: 1200 });
   return { src: im.src, width: im.width, height: im.height };
 }
 
 /** Still shown before a video starts (made from its first frame in the admin browser). */
 export async function saveHeroPoster(buf) {
-  if (buf.length > MAX_IMAGE_BYTES) throw bad('Cover image is too large (max 10 MB).');
+  if (buf.length > MAX_IMAGE_BYTES) throw bad('Cover image is too large (max 25 MB).');
   return (await saveBannerImage(buf, { maxWidth: 1920, minWidth: 320 })).src;
 }
 

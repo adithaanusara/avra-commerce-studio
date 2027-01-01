@@ -1,4 +1,4 @@
-import { ready, api, $, esc, money, cart, refreshCart, accountReady, packSummary, lineImg } from './common.js';
+import { ready, api, $, esc, money, cart, refreshCart, accountReady, packSummary, lineImg, deliveryFee, deliveryRange } from './common.js';
 
 const cfg = await ready;
 const items = await refreshCart();
@@ -45,15 +45,20 @@ form.addEventListener('input', () => {
 
 function renderSummary() {
   const sub = cart.subtotal();
+  // Delivery follows the district chosen in the form (fees can differ by district: Admin → Delivery).
+  const district = form.elements.district?.value || '';
+  const r = deliveryRange(cfg), varies = r.min !== r.max;
   const free = cfg.freeShippingOver && sub >= cfg.freeShippingOver * 100;
-  const ship = free ? 0 : (cfg.shippingFee || 0) * 100;
+  const waiting = !free && varies && !district;   // fee not known until a district is picked
+  const ship = waiting ? 0 : deliveryFee(cfg, sub, district);
   $('#summary').innerHTML = `<h2>Order summary</h2>
     ${cart.items().map((i) => `<div class="cart-line">${lineImg(i)}<div><div class="name">${esc(i.name)}</div><div class="meta">${i.packId ? `Gift pack · Qty ${i.qty}</div><div class="meta pack-in">${packSummary(i)}` : `${i.color ? `Colour: ${esc(i.color)} · ` : ''}${i.fabric ? `Fabric: ${esc(i.fabric.name)} · ` : ''}Size: ${esc(i.size)} · Qty ${i.qty}`}</div></div><strong>${money(i.price * i.qty)}</strong></div>`).join('')}
-    <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div><div><span>Delivery</span><span>${ship ? money(ship) : 'Free'}</span></div>
-    <div class="grand"><span>Total</span><span>${money(sub + ship)}</span></div></div>
+    <div class="totals"><div><span>Subtotal</span><span>${money(sub)}</span></div><div><span>Delivery${district && varies && !free ? ` (${esc(district)})` : ''}</span><span>${waiting ? 'Choose your district' : ship ? money(ship) : 'Free'}</span></div>
+    <div class="grand"><span>Total</span><span>${waiting ? `${money(sub)} + delivery` : money(sub + ship)}</span></div></div>
     <p class="hint">Final total is confirmed by our server before payment.</p>`;
 }
 renderSummary();
+form.elements.district?.addEventListener('change', renderSummary);
 
 function postToGateway({ action, fields: f }) {
   const allowed = ['https://sandbox.payhere.lk/', 'https://www.payhere.lk/', 'https://devapi.paykoko.com/', 'https://prodapi.paykoko.com/'];

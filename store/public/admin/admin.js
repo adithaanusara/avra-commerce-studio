@@ -17,12 +17,16 @@ function toast(msg, bad = false) {
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.className = 'toast'), 3500);
 }
 
+// Photos may be up to 25 MB each (the server resizes them). One upload request stays under nginx's 200 MB.
+const MAX_FILE = 25 * 1024 * 1024, MAX_BATCH = 180 * 1024 * 1024;
+const batchBytes = (files) => files.reduce((a, f) => a + (f?.size || 0), 0);
 async function api(path, { method = 'GET', body, form } = {}) {
   const headers = {};
   if (method !== 'GET') headers['X-CSRF-Token'] = csrf;
   if (body) headers['Content-Type'] = 'application/json';
   const res = await fetch('/api/admin' + path, { method, headers, body: form || (body ? JSON.stringify(body) : undefined), credentials: 'same-origin' });
   if (res.status === 401) { showLogin(); throw new Error('Please sign in.'); }
+  if (res.status === 413) throw new Error('Too many large photos in one go. Save a few at a time.');
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok) throw new Error(data?.error || `Error ${res.status}`);
   return data;
@@ -118,6 +122,7 @@ async function route() {
     else if (page === 'account') await accountView();
     else if (page === 'policies') await policiesView(arg);
     else if (page === 'sale') await saleView();
+    else if (page === 'delivery') await deliveryView();
     else if (page === 'hero') await heroView();
     else if (page === 'gift-packs' && arg) await giftPackForm(arg);
     else if (page === 'gift-packs') await giftPacksView();
@@ -624,7 +629,7 @@ async function productForm(idArg) {
         <p class="hint">Add the photos for each colour of this design (front, back, details). Shoppers pick a colour on the product page and see only that colour's photos. The first photo of each colour is its colour button. <b>One colour only?</b> Leave the colour name empty.</p>
         <div id="groups" class="cgroups"></div>
         <div><button type="button" class="btn outline" id="add-group">+ Add another colour</button></div>
-        <p class="hint">Drag photos onto a colour box or click <b>Add photos</b>. Use ← → to change the order. The photo marked <b>3D</b> is used in the 3D try-on — choose a clear front photo on a plain background. JPG, PNG or WebP, up to 10 MB each, 20 new photos per save.</p>
+        <p class="hint">Drag photos onto a colour box or click <b>Add photos</b>. Use ← → to change the order. The photo marked <b>3D</b> is used in the 3D try-on — choose a clear front photo on a plain background. JPG, PNG or WebP, up to 25 MB each, 20 new photos per save.</p>
       </div>
       <div class="card stack"><h2>Fabrics</h2>
         <p class="hint">Cloth you have for this design but haven’t sewn yet. Shoppers see these under the product and can order the design made in one of them (made to order, ready-made stock is not used). Add a clear, close photo of each fabric — they are kept sharp so they can be shown on the model later.</p>
@@ -645,7 +650,7 @@ async function productForm(idArg) {
         <p class="hint">Mark a clear <b>front</b> photo with <b>3D</b> and, if the back has a design, a <b>back</b> photo with <b>Back</b>. When you save, the garment is cut out of those photos automatically (tops only for shirts, the whole frock for dresses), so the 3D fitting room shows its real colours and prints.</p>
       </div>
       <div class="card stack"><h2>Size guide image</h2>
-        <p class="hint">A measurement chart for <b>this design only</b> (photo or image of its sizes). Shoppers see it when they tap <b>Size guide</b> on the product page. No image? The standard size chart is shown. JPG, PNG or WebP, at least 300px wide, up to 10 MB.</p>
+        <p class="hint">A measurement chart for <b>this design only</b> (photo or image of its sizes). Shoppers see it when they tap <b>Size guide</b> on the product page. No image? The standard size chart is shown. JPG, PNG or WebP, at least 300px wide, up to 25 MB.</p>
         <div class="sg-box" id="sg-box"></div>
         <input type="file" id="sg-file" accept="image/jpeg,image/png,image/webp" hidden>
       </div>
@@ -670,7 +675,8 @@ async function productForm(idArg) {
   function addFiles(g, list) {
     for (const file of list) {
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast(`${file.name}: use JPG, PNG or WebP`, true); continue; }
-      if (file.size > 10 * 1024 * 1024) { toast(`${file.name} is over 10 MB`, true); continue; }
+      if (file.size > MAX_FILE) { toast(`${file.name} is over 25 MB`, true); continue; }
+      if (batchBytes(allItems().filter((im) => im.file).map((im) => im.file)) + file.size > MAX_BATCH) { toast('That is a lot of large photos for one save. Save now, then add the rest.', true); break; }
       if (newCount() >= MAX_NEW) { toast(`Up to ${MAX_NEW} new photos per save — save, then add more.`, true); break; }
       if (allItems().length >= MAX_TOTAL) { toast(`A product can have up to ${MAX_TOTAL} photos.`, true); break; }
       g.items.push({ file, url: URL.createObjectURL(file) });
@@ -771,7 +777,7 @@ async function productForm(idArg) {
     const file = ev.target.files[0]; ev.target.value = '';
     if (!file) return;
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Use a JPG, PNG or WebP image', true); return; }
-    if (file.size > 10 * 1024 * 1024) { toast('Image is over 10 MB', true); return; }
+    if (file.size > MAX_FILE) { toast('Image is over 25 MB', true); return; }
     if (sgUrl) URL.revokeObjectURL(sgUrl);
     sgFile = file; sgUrl = URL.createObjectURL(file); sgRemove = false; renderSg();
   });
@@ -888,7 +894,7 @@ function fabricsEditor(p) {
       const nm = $('#fab-name').value.trim();
       if (!nm) { toast('Type the fabric name first', true); $('#fab-name').focus(); return; }
       if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Use a JPG, PNG or WebP image', true); return; }
-      if (file.size > 10 * 1024 * 1024) { toast('Image is over 10 MB', true); return; }
+      if (file.size > MAX_FILE) { toast('Image is over 25 MB', true); return; }
       const fd = new FormData(); fd.append('name', nm); fd.append('image', file, file.name);
       toast('Uploading fabric…');
       run(() => api(`/products/${p.id}/fabrics`, { method: 'POST', form: fd })).then(() => { if (list.some((f) => f.name === nm)) toast('Fabric added'); });
@@ -924,6 +930,8 @@ function importView() {
   $('#do-bulk').addEventListener('click', async (e) => {
     const files = [...$('#bulk').files]; if (!files.length) return toast('Choose images', true);
     if (files.length > 60) return toast('Max 60 images per upload', true);
+    if (files.some((f) => f.size > MAX_FILE)) return toast(`${files.find((f) => f.size > MAX_FILE).name} is over 25 MB`, true);
+    if (batchBytes(files) > MAX_BATCH) return toast('These photos are too large to send at once. Upload them in smaller groups.', true);
     const fd = new FormData(); files.forEach((f) => fd.append('images', f, f.name));
     e.target.disabled = true; e.target.textContent = 'Uploading…';
     try { const r = await api('/products/bulk-images', { method: 'POST', form: fd }); const out = $('#bulk-out'); out.hidden = false; out.textContent = `Attached: ${r.attached}\n${r.errors.length ? 'Problems:\n' + r.errors.join('\n') : 'No problems.'}`; }
@@ -932,26 +940,26 @@ function importView() {
 }
 
 /* ---------------- Categories ---------------- */
-const HOME_CATS = ['dresses', 'tops-blouses', 'party-dresses', 'co-ord-sets'];
+const HOME_CATS = ['dresses', 'tops-blouses', 'party-dresses', 'co-ord-sets', 'kurtas-kurtis'];
 async function categories() {
   const [cats, s] = await Promise.all([getCats(true), api('/settings')]);
   const imgs = s.catImages || {};
   const photo = (c) => {
-    const own = imgs[c.slug]?.src, builtIn = HOME_CATS.includes(c.slug) ? `/img/categories/cat-${c.slug}.webp?v=3` : '';
+    const own = imgs[c.slug]?.src, builtIn = HOME_CATS.includes(c.slug) ? `/img/categories/cat-${c.slug}.webp?v=5` : '';
     const src = own || builtIn;
     return `<div class="cat-photo">${src ? `<img src="${esc(src)}" alt="" width="48" height="72">` : '<span class="hint">-</span>'}
       <label class="btn small outline"><span>${own ? 'Change' : 'Upload'}</span><input type="file" accept="image/jpeg,image/png,image/webp" data-cat-img hidden></label>
       ${own ? '<button class="btn small outline" type="button" data-cat-img-off>Use built-in</button>' : ''}</div>`;
   };
   view.innerHTML = `<h1>Categories</h1>
-    <p class="hint"><b>Homepage photo</b> is the tall picture in the <b>Shop by category</b> panels (Dresses, Tops &amp; Blouses, Party Dresses, Co-ord Sets). Use a portrait photo (about 2:3, e.g. 1200x1800) with the model's head near the top; JPG, PNG or WebP up to 10 MB.</p>
+    <p class="hint"><b>Homepage photo</b> is the tall picture in the <b>Shop by category</b> panels (Dresses, Tops &amp; Blouses, Party Dresses, Co-ord Sets). Use a portrait photo (about 2:3, e.g. 1200x1800) with the model's head near the top; JPG, PNG or WebP up to 25 MB.</p>
     <form class="tools card" id="cform"><input name="name" placeholder="New category name" required maxlength="60"><input name="sort" type="number" placeholder="Order" value="${cats.length}"><button class="btn">Add</button></form>
     <div class="table-wrap"><table><thead><tr><th>Name</th><th>Order</th><th>Products</th><th>Homepage photo</th><th></th></tr></thead><tbody>
     ${cats.map((c) => `<tr data-id="${c.id}"><td><input data-k="name" value="${esc(c.name)}" maxlength="60"></td><td><input data-k="sort" type="number" class="inline" value="${c.sort}"></td><td>${c.count}</td><td>${photo(c)}</td><td><button class="btn small outline" data-save>Save</button> <button class="btn small danger" data-del>Delete</button></td></tr>`).join('')}
     </tbody></table></div>`;
   for (const inp of $$('[data-cat-img]')) inp.addEventListener('change', async () => {
     const f = inp.files[0]; if (!f) return;
-    if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+    if (f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
     const fd = new FormData(); fd.append('image', f);
     inp.closest('label').querySelector('span').textContent = 'Uploading...';
     try { await api(`/categories/${inp.closest('tr').dataset.id}/image`, { method: 'POST', form: fd }); toast('Homepage photo saved'); categories(); }
@@ -1018,7 +1026,7 @@ function wireMenuTiles(s) {
       $('.mt-file', el).addEventListener('change', (e) => { const f = e.target.files[0]; if (f) $('.mt-ph img', el).src = URL.createObjectURL(f); });
       $('.mt-save', el).addEventListener('click', async (e) => {
         const f = $('.mt-file', el).files[0];
-        if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+        if (f && f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
         const fd = new FormData(); if (f) fd.append('image', f);
         fd.append('label', $('.mt-label', el).value.trim()); fd.append('link', $('.mt-link', el).value.trim());
         e.target.disabled = true; e.target.textContent = f ? 'Uploading…' : 'Saving…';
@@ -1111,7 +1119,7 @@ async function wireLooks(s) {
       $$('[data-cut-file]', ed).forEach((inp) => {
         inp.onchange = () => {
           const f = inp.files[0]; if (!f) return;
-          if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+          if (f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
           saveCut(+inp.dataset.cutFile, f, inp.closest('.cut-tile'));
         };
       });
@@ -1158,7 +1166,7 @@ async function wireLooks(s) {
       const ids = [...order.filter((id) => checked.has(id)), ...[...checked].filter((id) => !order.includes(id))];
       if (!ids.length) return toast('Choose at least one sale item', true);
       const f = $('#look-file').files[0];
-      if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+      if (f && f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
       const fd = new FormData();
       if (index !== null) fd.append('index', index);
       fd.append('title', $('#look-title').value);
@@ -1242,7 +1250,8 @@ async function settings() {
       <div class="card stack"><h2>Orders &amp; WhatsApp</h2>
         ${f('orderEmail', 'Order alert email', 'email', s._mail?.ready ? `Every paid order is emailed here with its PDF.${!s.orderEmail && s._mail.alertTo ? ` Empty = ${s._mail.alertTo}.` : ''}` : 'Email (SMTP) is not set up on the server yet, so alerts cannot be sent.')}
         ${f('ownerWhatsapp', 'Owner WhatsApp number', 'tel', 'Sri Lankan mobile, e.g. 0771234567. The chat button on the site and the “Send order on WhatsApp” button open it.')}
-        <div class="grid3">${f('shippingFee', 'Delivery fee (Rs.)', 'number')}${f('freeShippingOver', 'Free delivery over (Rs.)', 'number', '0 = never free')}${f('exchangeDays', 'Exchange days', 'number')}</div>
+        <div class="grid3">${f('exchangeDays', 'Exchange days', 'number')}</div>
+        <p class="hint">Delivery fees (standard fee, free delivery and a fee for each district) are on the <a href="#/delivery">Delivery</a> page.</p>
       </div>
       <div class="card stack" id="cmail-card"><h2>Customer emails</h2>
         <p class="next-say">Customers get 2 emails by themselves: a <b>thank-you email</b> when they pay, and a <b>courier email</b> when you hand the order to the courier. Their name, order number and the courier details are filled in automatically, so you don’t need to change anything here.</p>
@@ -1270,7 +1279,7 @@ async function settings() {
     </div>
     <div>
       <div class="card stack" id="menu-tiles-card"><h2>Menu pictures (Women menu)</h2>
-        <p class="hint">The 3 pictures in the <b>Women</b> menu (and the phone menu). Upload a <b>portrait photo, 4:5 — e.g. 900 × 1125 px</b> (JPG, PNG or WebP, under 10 MB); it’s cropped to fit around the model. Leave a box empty to keep what’s there. <b>Reset</b> brings back the original picture.</p>
+        <p class="hint">The 3 pictures in the <b>Women</b> menu (and the phone menu). Upload a <b>portrait photo, 4:5 — e.g. 900 × 1125 px</b> (JPG, PNG or WebP, under 25 MB); it’s cropped to fit around the model. Leave a box empty to keep what’s there. <b>Reset</b> brings back the original picture.</p>
         <div class="mt-grid" id="mt-grid"></div>
       </div>
       <div class="card stack"><h2>Homepage top video / slides</h2>
@@ -1278,7 +1287,7 @@ async function settings() {
         <div><a class="btn outline" href="#/hero">Open Homepage hero</a></div>
       </div>
       <div class="card stack"><h2>Homepage banner (full width)</h2>
-        <p class="hint">Shown edge to edge under <b>Shop by category</b>, with the whole picture visible. <b>Desktop: 2400 × 900 px</b> (JPG, PNG or WebP, under 10 MB) — keep text and faces inside the middle 2000 × 760 px. <b>Phone (optional): 1080 × 1350 px</b>; without it the desktop image is shown smaller on phones.</p>
+        <p class="hint">Shown edge to edge under <b>Shop by category</b>, with the whole picture visible. <b>Desktop: 2400 × 900 px</b> (JPG, PNG or WebP, under 25 MB) — keep text and faces inside the middle 2000 × 760 px. <b>Phone (optional): 1080 × 1350 px</b>; without it the desktop image is shown smaller on phones.</p>
         ${s.banner?.src ? `<div class="banner-prev"><img src="${esc(s.banner.src)}" alt=""><small>Desktop · ${s.banner.width}×${s.banner.height}</small>${s.banner.mobileSrc ? `<img class="m" src="${esc(s.banner.mobileSrc)}" alt=""><small>Phone · ${s.banner.mobileWidth}×${s.banner.mobileHeight}</small>` : ''}</div>` : '<p class="hint">No banner yet.</p>'}
         <div class="grid2"><label>Desktop image${s.banner?.src ? ' (choose to replace)' : ''}<input type="file" id="banner-file" accept="image/jpeg,image/png,image/webp"></label>
           <label>Phone image (optional)<input type="file" id="banner-mobile" accept="image/jpeg,image/png,image/webp"></label></div>
@@ -1411,7 +1420,7 @@ async function settings() {
   $('#banner-save').addEventListener('click', async (e) => {
     const fd = new FormData();
     const d = $('#banner-file').files[0], m = $('#banner-mobile').files[0];
-    for (const f of [d, m]) if (f && f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+    for (const f of [d, m]) if (f && f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
     if (d) fd.append('image', d); if (m) fd.append('mobileImage', m);
     fd.append('link', $('#banner-link').value); fd.append('alt', $('#banner-alt').value);
     if ($('#banner-rm-mobile')?.checked) fd.append('removeMobile', 'true');
@@ -1425,6 +1434,83 @@ async function settings() {
   });
   wireMenuTiles(s);
   wireLooks(s);
+}
+
+/* ---------------- Delivery fees (per district) ---------------- */
+// Grouped by province so the owner finds a district fast. Names must match DISTRICTS in lib/orders.js.
+const PROVINCES = [
+  ['Western', ['Colombo', 'Gampaha', 'Kalutara']],
+  ['Central', ['Kandy', 'Matale', 'Nuwara Eliya']],
+  ['Southern', ['Galle', 'Matara', 'Hambantota']],
+  ['Northern', ['Jaffna', 'Kilinochchi', 'Mannar', 'Vavuniya', 'Mullaitivu']],
+  ['Eastern', ['Batticaloa', 'Ampara', 'Trincomalee']],
+  ['North Western', ['Kurunegala', 'Puttalam']],
+  ['North Central', ['Anuradhapura', 'Polonnaruwa']],
+  ['Uva', ['Badulla', 'Monaragala']],
+  ['Sabaragamuwa', ['Ratnapura', 'Kegalle']],
+];
+async function deliveryView() {
+  const s = await api('/settings');
+  const fees = s.districtFees || {};
+  const std = () => Number($('#d-std').value || 0);
+  const rs = (n) => `Rs. ${Number(n).toLocaleString('en-US')}`;
+  view.innerHTML = `<div class="head"><div><h1>Delivery fees</h1><p class="sub">What customers pay for delivery. Changes go live as soon as you press <b>Save</b>.</p></div>
+      <button class="btn" type="button" data-d-save>Save</button></div>
+    <div class="card stack">
+      <h2>Standard fee &amp; free delivery</h2>
+      <div class="grid3">
+        <label>Standard delivery fee (Rs.)<input id="d-std" type="number" min="0" max="100000" step="1" value="${esc(s.shippingFee ?? 0)}"><span class="hint">Used for every district below that is left empty.</span></label>
+        <label>Free delivery over (Rs.)<input id="d-free" type="number" min="0" max="10000000" step="1" value="${esc(s.freeShippingOver ?? 0)}"><span class="hint">Orders above this pay no delivery. 0 = never free.</span></label>
+      </div>
+      <p class="d-summary" id="d-summary" aria-live="polite"></p>
+    </div>
+    <div class="card stack">
+      <h2>Fee for each district</h2>
+      <p class="hint">Type a fee next to a district to give it its own price. Leave it empty to use the standard fee. The customer sees the fee for their district at checkout.</p>
+      <div class="tools d-tools">
+        <label class="d-inline">Set every district to Rs.<input id="d-all" type="number" min="0" max="100000" step="1" placeholder="e.g. 450"></label>
+        <button class="btn small outline" type="button" id="d-all-go">Apply to all</button>
+        <button class="btn small outline" type="button" id="d-clear">Clear all (use standard fee)</button>
+      </div>
+      <div class="d-grid">${PROVINCES.map(([prov, list]) => `<section class="d-prov">
+        <div class="d-prov-head"><h3>${esc(prov)} Province</h3>
+          <span class="d-prov-set"><input type="number" min="0" max="100000" step="1" placeholder="Rs." aria-label="Fee for all of ${esc(prov)} Province" data-prov-fee><button class="btn small outline" type="button" data-prov-go>Set all</button></span></div>
+        ${list.map((d) => `<label class="d-row"><span class="d-name">${esc(d)}</span>
+          <input type="number" min="0" max="100000" step="1" data-district="${esc(d)}" value="${Number.isFinite(fees[d]) ? fees[d] : ''}" aria-label="Delivery fee for ${esc(d)} (Rs.)">
+          <span class="d-note" data-note></span></label>`).join('')}
+      </section>`).join('')}</div>
+    </div>
+    <div class="d-savebar"><button class="btn" type="button" data-d-save>Save delivery fees</button></div>`;
+
+  const inputs = $$('[data-district]');
+  const refresh = () => {
+    const base = std();
+    const all = inputs.map((i) => (i.value === '' ? base : Number(i.value)));
+    inputs.forEach((i) => { i.parentElement.querySelector('[data-note]').textContent = i.value === '' ? `Standard · ${rs(base)}` : ''; i.placeholder = String(base); });
+    const lo = Math.min(...all), hi = Math.max(...all), free = Number($('#d-free').value || 0);
+    $('#d-summary').textContent = `Customers pay ${lo === hi ? rs(lo) : `${rs(lo)} – ${rs(hi)}, depending on the district`}.${free ? ` Orders over ${rs(free)} get free delivery.` : ''}`;
+  };
+  view.addEventListener('input', refresh);
+  $('#d-all-go').addEventListener('click', () => {
+    const v = $('#d-all').value; if (v === '') return toast('Type a fee first', true);
+    inputs.forEach((i) => { i.value = v; }); refresh(); toast('Set for all districts. Press Save to keep it.');
+  });
+  $('#d-clear').addEventListener('click', () => { inputs.forEach((i) => { i.value = ''; }); refresh(); toast('All districts use the standard fee. Press Save to keep it.'); });
+  $$('[data-prov-go]').forEach((b) => b.addEventListener('click', () => {
+    const box = b.closest('.d-prov'), v = $('[data-prov-fee]', box).value;
+    if (v === '') return toast('Type a fee first', true);
+    $$('[data-district]', box).forEach((i) => { i.value = v; }); refresh();
+  }));
+  $$('[data-d-save]').forEach((b) => b.addEventListener('click', async () => {
+    const districtFees = Object.fromEntries(inputs.map((i) => [i.dataset.district, i.value === '' ? '' : Number(i.value)]));
+    $$('[data-d-save]').forEach((x) => { x.disabled = true; });
+    try {
+      await api('/settings', { method: 'PUT', body: { shippingFee: $('#d-std').value || 0, freeShippingOver: $('#d-free').value || 0, districtFees } });
+      toast('Delivery fees saved');
+    } catch (err) { toast(err.message, true); }
+    $$('[data-d-save]').forEach((x) => { x.disabled = false; });
+  }));
+  refresh();
 }
 
 /* ---------------- Account & security ---------------- */
@@ -1573,7 +1659,7 @@ async function heroView() {
         <div class="seg" role="tablist" aria-label="Slide type">${[['image', 'Image'], ['video', 'Video']].map(([k, l]) => `<button type="button" role="tab" data-type="${k}" aria-selected="${type === k}">${l}</button>`).join('')}</div>
         <p class="hint">${vid
           ? `<b>Computer: MP4 (H.264), 1920 × 1080 (16:9).</b> <b>Phone (optional): 1080 × 1920 (9:16).</b> Up to ${st.maxVideoMB} MB each — under 15 MB loads much faster on phones. Short clips (5–20 s) work best. Videos play muted; shoppers can tap the sound button.`
-          : '<b>Computer: 2400 × 1350 px (16:9)</b>, JPG, PNG or WebP, under 10 MB. <b>Phone (optional): 1080 × 1920 px (9:16).</b>'}
+          : '<b>Computer: 2400 × 1350 px (16:9)</b>, JPG, PNG or WebP, under 25 MB. <b>Phone (optional): 1080 × 1920 px (9:16).</b>'}
           Keep faces and text near the middle. ${isEdit && s.type === type ? 'Leave a file empty to keep the current one.' : ''}</p>
         <div class="grid2">
           <label>${vid ? 'Computer video' : 'Computer image'}${isEdit && s.type === type ? ' (choose to replace)' : ''}<input type="file" id="hs-d" accept="${vid ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp'}"></label>
@@ -1991,7 +2077,7 @@ async function giftPackForm(arg) {
     $$('[data-name]').forEach((inp) => inp.oninput = () => { items[+inp.dataset.name].name = inp.value; });
     $$('[data-file]').forEach((inp) => inp.onchange = () => {
       const f = inp.files[0]; if (!f) return;
-      if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+      if (f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
       const it = items[+inp.dataset.file]; it.file = f; if (it.preview) URL.revokeObjectURL(it.preview); it.preview = URL.createObjectURL(f); renderItems();
     });
     $('#gp-add-extra').disabled = $('#gp-add-clothes').disabled = items.length >= 12;
@@ -2015,7 +2101,7 @@ async function giftPackForm(arg) {
   $('#gp-add-extra').onclick = () => { items.push({ type: 'extra', name: '' }); renderItems(); $(`[data-name="${items.length - 1}"]`)?.focus(); };
   $('#gp-cover-file').onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
-    if (f.size > 10 * 1024 * 1024) return toast(`${f.name} is over 10 MB`, true);
+    if (f.size > MAX_FILE) return toast(`${f.name} is over 25 MB`, true);
     cover = f; const url = URL.createObjectURL(f);
     $('#gp-cover-img').outerHTML = `<img id="gp-cover-img" src="${esc(url)}" alt="">`;
   };

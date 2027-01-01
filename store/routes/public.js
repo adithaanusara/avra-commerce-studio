@@ -32,7 +32,7 @@ router.get('/config', (req, res) => {
   res.set('Cache-Control', 'public, max-age=60');
   res.json({
     storeName: s.storeName, tagline: s.tagline, announcement: s.announcement, announcementColor: s.announcementColor || 'black', announcementBg: s.announcementBg || '#0b0b0b', announcementText: s.announcementText || '#ffffff',
-    shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, exchangeDays: s.exchangeDays,
+    shippingFee: s.shippingFee, freeShippingOver: s.freeShippingOver, districtFees: s.districtFees || {}, exchangeDays: s.exchangeDays,
     contactPhone: s.contactPhone, contactEmail: s.contactEmail, address: s.address, legalName: s.legalName || '', businessReg: s.businessReg || '',
     whatsapp: s.ownerWhatsapp ? String(s.ownerWhatsapp).replace(/\D/g, '') : '',
     facebook: s.facebook, instagram: s.instagram, tiktok: s.tiktok, hero: publicHero(s),

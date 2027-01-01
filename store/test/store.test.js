@@ -75,6 +75,33 @@ test('order uses server prices, rejects bad input', async () => {
   assert.equal(o.payment.fields.amount, '5400.00', 'Rs 5000 + Rs 400 delivery, client price ignored');
 });
 
+test('delivery fee by district: admin sets it, checkout charges the chosen district, free delivery still wins', async () => {
+  const { login } = await import('../lib/auth.js');
+  const { saveSettings } = await import('../lib/db.js');
+  const { token, csrf } = login('owner', 'correct-horse-42-battery');
+  const h = { cookie: `tt_admin=${token}`, 'x-csrf-token': csrf };
+  const put = (b) => req('/api/admin/settings', { method: 'PUT', headers: h, json: b });
+  assert.equal((await req('/api/admin/settings', { method: 'PUT', json: { districtFees: { Colombo: 300 } } })).status, 401, 'admin only');
+  assert.equal((await put({ districtFees: { Atlantis: 300 } })).status, 400, 'unknown district rejected');
+  assert.equal((await put({ districtFees: { Colombo: -5 } })).status, 400, 'negative fee rejected');
+  assert.equal((await put({ districtFees: { Colombo: 'abc' } })).status, 400, 'non-number rejected');
+  assert.equal((await put({ shippingFee: 400, freeShippingOver: 10000, districtFees: { Colombo: 300, Jaffna: 650, Kandy: '' } })).status, 200);
+  const cfg = await (await req('/api/config')).json();
+  assert.deepEqual(cfg.districtFees, { Colombo: 300, Jaffna: 650 }, 'empty = standard fee, not stored');
+  // Orders are made directly (checkout over HTTP is rate limited per network and other tests need it).
+  const { deliveryFee, createOrder } = await import('../lib/orders.js');
+  const o = createOrder({ customer: { ...customer, district: 'Colombo' }, paymentMethod: 'payhere', items: [{ productId: 1, size: 'S', qty: 1 }] }, ['payhere']);
+  assert.deepEqual([o.subtotal, o.shipping, o.total], [500000, 30000, 530000], 'the order charges the chosen district\'s fee');
+  db.prepare('DELETE FROM orders WHERE id = ?').run(o.id);
+  assert.equal(deliveryFee('Jaffna', 500000), 65000, 'Jaffna pays its own fee');
+  assert.equal(deliveryFee('Kandy', 500000), 40000, 'a district without its own fee pays the standard fee');
+  assert.equal(deliveryFee('', 500000), 40000, 'no district: standard fee');
+  assert.equal(deliveryFee('Jaffna', 1000000), 0, 'free delivery over the amount, whatever the district');
+  const html = await (await req('/shipping-returns')).text();
+  assert.match(html, /300 – 650 \(depending on your district\)/, 'delivery policy shows the range');
+  saveSettings({ districtFees: {} });
+});
+
 test('colour variants: public colours, order needs a valid colour', async () => {
   const images = [
     { src: '/uploads/r1.webp', thumb: '/uploads/r1-t.webp', color: 'Red' },

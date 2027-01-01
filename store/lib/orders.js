@@ -27,6 +27,19 @@ export const MEASUREMENT_RANGES = {
   shoulder: [28, 60], arm: [35, 90], inseam: [45, 115], length: [40, 170], sleeve: [0, 90],
 };
 
+/** Delivery fee in cents for an order going to `district` (Admin → Delivery). Free over the free-delivery
+ *  amount; a district without its own fee (or no district) pays the standard fee. */
+export function deliveryFee(district, subtotal, s = getSettings()) {
+  if (s.freeShippingOver > 0 && subtotal >= s.freeShippingOver * 100) return 0;
+  const own = s.districtFees?.[district];
+  return Math.round(Number(Number.isFinite(own) ? own : s.shippingFee || 0) * 100);
+}
+/** Lowest and highest delivery fee in LKR across all districts (for "Rs. 350 – 450" wording). */
+export function feeRange(s = getSettings()) {
+  const fees = DISTRICTS.map((d) => (Number.isFinite(s.districtFees?.[d]) ? s.districtFees[d] : Number(s.shippingFee || 0)));
+  return { min: Math.min(...fees), max: Math.max(...fees) };
+}
+
 export const DISTRICTS = ['Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo', 'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara', 'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar', 'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya', 'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya'];
 
 function parseCustom(c) {
@@ -137,8 +150,7 @@ export function createOrder(body, enabledMethods) {
   }
   const s = getSettings();
   const subtotal = items.reduce((a, i) => a + i.price * i.qty, 0);
-  const free = s.freeShippingOver > 0 && subtotal >= s.freeShippingOver * 100;
-  const shipping = free ? 0 : Math.round(Number(s.shippingFee || 0) * 100);
+  const shipping = deliveryFee(customer.district, subtotal, s);
   const total = subtotal + shipping;
   if (total < 100) throw bad('Order total is too low.');
 

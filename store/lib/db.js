@@ -103,6 +103,8 @@ export const DEFAULT_SETTINGS = {
   announcementText: '#ffffff',
   shippingFee: 400,          // LKR
   freeShippingOver: 10000,   // LKR, 0 disables
+  // Admin → Delivery: {District: LKR}. A district left out pays shippingFee (the standard fee).
+  districtFees: {},
   ownerWhatsapp: '94716555950', // business WhatsApp: the chat buttons open it
   orderEmail: '',            // gets an email with the PDF for every paid order ('' = ADMIN_EMAIL)
   // Customer emails (thank-you on payment, "handed to courier"): {confirmation|shipped: {on, subject, body}}.

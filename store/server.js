@@ -288,7 +288,7 @@ app.use((req, res) => res.status(404).sendFile(path.join(PUBLIC, '404.html')));
 app.use((err, req, res, next) => {
   let status = err.status || err.statusCode || 500;
   let message = err instanceof HttpError ? err.message : 'Something went wrong. Please try again.';
-  if (err.code === 'LIMIT_FILE_SIZE') { status = 400; message = req.path.includes('/hero/') ? 'File is too large (videos up to 40 MB, images up to 10 MB).' : 'File is too large (max 10 MB).'; }
+  if (err.code === 'LIMIT_FILE_SIZE') { status = 400; message = req.path.includes('/hero/') ? 'File is too large (videos up to 40 MB, images up to 25 MB).' : 'File is too large (max 25 MB per photo).'; }
   else if (err.code?.startsWith?.('LIMIT_')) { status = 400; message = 'Upload rejected: too many files or fields.'; }
   else if (err.type === 'entity.too.large') { status = 413; message = 'Request too large.'; }
   else if (err.type === 'entity.parse.failed') { status = 400; message = 'Invalid request.'; }
