@@ -158,10 +158,15 @@ export function homeRow(kind, limit = 8) {
   const picked = db.prepare(`${BASE} WHERE p.active = 1 AND p.${col} = 1 ORDER BY p.created_at DESC, p.id DESC`).all();
   const rank = kind === 'best' ? topSellerIds() : [];
   const byRank = (list) => (rank.length ? [...list].sort((a, b) => ((rank.indexOf(a.id) + 1 || 1e9) - (rank.indexOf(b.id) + 1 || 1e9))) : list);
-  if (picked.length) return byRank(picked).slice(0, limit);
-  if (kind !== 'best') return listProducts({ sort: 'newest', limit }).rows;
+  // Ticked products come first; the rest of the row still fills by itself, so ticking one product
+  // never empties the row of the others.
   const out = [];
   const add = (p) => { if (p && p.active && out.length < limit && !out.some((x) => x.id === p.id)) out.push(p); };
+  for (const p of byRank(picked)) add(p);
+  if (kind !== 'best') {
+    for (const p of listProducts({ sort: 'newest', limit: limit * 2 }).rows) add(p);
+    return out;
+  }
   for (const id of rank) add(getProductById(id));
   for (const p of listProducts({ featured: true, sort: 'newest', limit }).rows) add(p);
   for (const p of listProducts({ sort: 'newest', limit: limit * 2 }).rows) add(p);

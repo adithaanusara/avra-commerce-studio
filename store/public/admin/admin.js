@@ -650,7 +650,7 @@ async function productForm(idArg) {
         <input type="file" id="sg-file" accept="image/jpeg,image/png,image/webp" hidden>
       </div>
       <div class="card stack"><h2>Show on homepage</h2>
-        <p class="hint">Tick where this product appears on the homepage. If nothing is ticked for a row, the shop fills it by itself (newest items / most sold).</p>
+        <p class="hint">Tick to pin this product to the front of a homepage row. The rest of the row fills by itself (newest items / most sold), so nothing else drops out.</p>
         <label class="check"><input type="checkbox" name="showNew" ${p?.showNew ? 'checked' : ''}> New arrivals</label>
         <label class="check"><input type="checkbox" name="showBest" ${p?.showBest ? 'checked' : ''}> Best sellers</label>
         <p class="hint"><b>Sale:</b> shown in the sale automatically when <b>Original price</b> is higher than the price. <b>Category:</b> choose it at the top of this page.</p>
